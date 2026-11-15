@@ -1,0 +1,19 @@
+# Corrector con IA · Cloudflare Worker
+# Secrets (no van en este archivo; se guardan con `npx wrangler secret put NOMBRE`):
+#   ANTHROPIC_API_KEY  llave de la API de Anthropic
+#   ACCESS_KEY         llave de acceso personal que pegas en la app
+name = "english20-corrector"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+MODEL = "claude-opus-5-5"
+DAILY_LIMIT = "60"
+
+# Límite diario fiable entre ejecuciones: crea el espacio con
+#   npx wrangler kv namespace create LIMITS
+# y pega aquí el id que te devuelve (quita los #):
+# [[kv_namespaces]]
+# binding = "LIMITS"
+# id = "PEGA_AQUI_EL_ID"

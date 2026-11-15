@@ -3,3 +3,6 @@
 Thumbs.db
 *.log
 progreso/
+worker/node_modules/
+worker/.wrangler/
+worker/.dev.vars

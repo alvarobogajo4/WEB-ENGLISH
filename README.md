@@ -26,6 +26,64 @@ En el panel eliges el nivel.
 
 La dificultad se adapta: la app te propone subir a C1 cuando superas el 85 % en 5 sesiones seguidas en B2. Si en C1 encadenas 3 sesiones por debajo del 60 %, te sugiere consolidar unos días en B2. Con preguntas de opción múltiple, la zona en la que más se aprende está entre el 70 y el 85 % de aciertos.
 
+## Gimnasio: zonas de 5 minutos
+
+La sesión de 20 minutos entrena lo general. El **Gimnasio** sirve para entrenar **a propósito** una destreza concreta, en drills de unos 5 minutos que haces cuando quieras. No cuentan para la racha.
+
+| Zona | Qué te da | Ejemplo |
+|---|---|---|
+| **Conectores y discurso** | Enlazar ideas como un C1: contraste, concesión, causa, consecuencia, reformular… con su registro (hablado o escrito) | *That said, I'd like to see the numbers first.* |
+| **Phrasal verbs** | Los que de verdad usan los nativos en el trabajo y fuera de él | *We need to **cut down on** travel.* |
+| **Reformular** | Decir lo mismo con otra estructura, usando una palabra clave (rango gramatical) | *They will announce… → The results **will be announced**…* |
+| **Expresiones e idioms** | Idioms actuales, con su registro: con amigos, en el trabajo, en una presentación | *Let's address **the elephant in the room**.* |
+
+**Cada drill tiene 3 pasos**, de reconocer a producir:
+1. **Reconoce:** un hueco con opciones exigentes.
+2. **Produce:** lo dices tú, hablando o escribiendo, con el elemento de la zona.
+3. **Úsalo:** una frase tuya, de tu trabajo o de tu vida. Es el paso que convierte lo que reconoces en lo que dices. Esta frase también llega a `/fluidez-activa`.
+
+**Cómo se corrige lo que produces:**
+- Si coincide con la respuesta esperada (sin contar mayúsculas, puntuación ni contracciones), está bien al momento.
+- Si no coincide y tienes la **corrección con IA** conectada, Claude la corrige: qué falla, por qué (en español) y cómo lo diría un nativo. Acepta cualquier respuesta correcta, no solo la modelo.
+- Sin IA (o sin conexión), ves la respuesta modelo y te autoevalúas: *No era así* / *Casi* / *Igual de bien* (teclas `1`–`3`).
+
+**La zona de hoy:** la app sugiere cada día la zona más débil, teniendo en cuenta tu acierto, tus errores activos y los días que llevas sin tocarla. Además, mete 1 ítem de esa zona en el repaso exprés de la sesión diaria. Los fallos del Gimnasio son patrones de error como los demás: salen en «Tus errores recurrentes» y en «Repasar mis errores».
+
+**Contenido:** 126 ítems para empezar (32 conectores, 32 phrasal verbs, 32 de reformular y 30 idioms). Con un drill de cada zona cada dos días, dan para **1 semana de ítems nuevos**; después siguen los repasos. `npm run runway` avisa de cuándo pedir más a `/generar-contenido`.
+
+## Corrección con IA (opcional)
+
+**Cómo funciona, con una analogía:** la app es la web pública, así que no puede guardar la llave de pago de la IA, porque cualquiera podría verla. Por eso hay un **portero** (un pequeño servidor gratuito en Cloudflare, carpeta `worker/`). La app le pasa tu frase junto con *tu* llave de acceso personal. El portero comprueba que eres tú, añade la llave de Anthropic, que solo él conoce, y te devuelve la corrección.
+
+```
+App (iPhone / PC) ──frase + llave de acceso──▶ Portero (Cloudflare Worker) ──▶ Claude
+                  ◀────── corrección ──────────  (guarda la llave de Anthropic)
+```
+
+**Coste:** cada corrección con `claude-opus-5-5` (esfuerzo bajo) cuesta aproximadamente **1 céntimo de dólar**. Con unas 20 al día, salen **unos 6–7 $ al mes**. Solo se llama a la IA cuando tu frase no coincide con la esperada. Para gastar mucho menos, puedes cambiar `MODEL` a `claude-haiku-5-5` en `worker/wrangler.toml` (corrige peor los matices). Protecciones:
+- solo responde a la web publicada y a tu ordenador;
+- exige tu llave de acceso;
+- tiene un límite de 60 correcciones al día (`DAILY_LIMIT`);
+- no acepta frases de más de 400 caracteres.
+
+Pon además un límite de gasto mensual en la consola de Anthropic.
+
+**Puesta en marcha (una sola vez, unos 15 minutos, desde el ordenador):**
+1. Crea una llave de API en [console.anthropic.com](https://console.anthropic.com) (Settings → API keys) y ponle un límite de gasto (Settings → Limits).
+2. Crea una cuenta gratuita en [Cloudflare](https://dash.cloudflare.com/sign-up).
+3. En una terminal, dentro de la carpeta `worker/`:
+   ```bash
+   npm install
+   npx wrangler login                      # abre el navegador para autorizar
+   npx wrangler kv namespace create LIMITS # copia el id y pégalo en wrangler.toml (quita los #)
+   npx wrangler secret put ANTHROPIC_API_KEY   # pega la llave de Anthropic
+   npx wrangler secret put ACCESS_KEY          # inventa una llave larga (20+ caracteres) y guárdala
+   npx wrangler deploy                      # te da la dirección: https://english20-corrector.<tu-usuario>.workers.dev
+   ```
+4. En la app (en cada dispositivo): Gimnasio → **Activar la corrección con IA** → pega la dirección y tu llave de acceso → **Conectar**.
+
+**Privacidad:** a la IA solo van tu frase y el ejercicio. La llave de acceso se queda en el dispositivo y no viaja en las copias exportadas. No escribas datos reales de la empresa.
+
 ## Funcionalidades
 
 - **Dilo antes de verlo:** en las frases de reunión y conversación (y en el registro C1) primero produces la frase, hablando o escribiendo, y luego eliges entre las opciones. Recuperar algo de memoria fija mucho más que reconocerlo, y es justo el paso de vocabulario pasivo a activo. La nota SM-2 combina las dos cosas: si eliges bien pero tu versión se parece poco a la buena, el ítem vuelve antes. Se puede desactivar en el panel.
@@ -52,9 +110,10 @@ La dificultad se adapta: la app te propone subir a C1 cuando superas el 85 % en 
 
 ```
 index.html          Shell de la app (Tailwind CDN, tema oscuro)
-js/core.js          Núcleo puro y testeable: Util, SRS (SM-2), Errors, Mastery, Level, racha, estado/importación, muletillas
+js/core.js          Núcleo puro y testeable: Util, SRS (SM-2), Errors, Mastery, Level, racha, estado/importación, muletillas, Answer (corrección offline), Gym (zona sugerida)
 js/data_c1.js       Contenido base: 300 ítems en 10 pools, más configuración de sesión y niveles
-js/content/         Lotes de contenido (lote-NN.js) que añaden ítems a los pools
+js/content/         Lotes de contenido (lote-NN.js) que añaden ítems a los pools (lote-04 y lote-05: Gimnasio)
+worker/             Corrector con IA (Cloudflare Worker): logic.js y handler.js (probados con node:test), index.js (llama a Claude)
 js/app.js           App: Store, Content, Stats, Speech, Voice, Session, Views, App
 manifest.json       Manifest PWA
 sw.js               Service worker (network-first con timeout de 3 s)
@@ -175,7 +234,7 @@ Clave `e20_c1_v1`. Se mantiene desde la v1 y cada versión migra la anterior, as
 
 ```js
 {
-  version: 5,
+  version: 6,
   streak:      { current, best, lastDate },
   items:       { "MM-007": { ef, reps, interval, due, seen, correct, lapses, lastSeen } }, // SM-2
   errors:      { "g:Present perfect": { label, n, ok, run, last, lastOk, dates, examples } },
@@ -184,7 +243,8 @@ Clave `e20_c1_v1`. Se mantiene desde la v1 y cada versión migra la anterior, as
   nivel:       [ /* chequeos de /chequeo-nivel */ ],
   fluidez:     { fecha, activos, enUso, sesiones, espontaneoPct, criterios },
   delivery:    [{ date, secs, words, wpm, fillers, authority, social }],
-  productions: [{ date, id, scenario, brief, text, spoken, secs, wpm, score, social }], // últimos 30 retos
+  productions: [{ date, id, scenario, brief, text, spoken, secs, wpm, score, social }], // últimos 30 retos y frases de «Úsalo»
+  gym:         { last: { connectors: "YYYY-MM-DD", … } },          // último día de cada zona del Gimnasio
   settings:    { tts, voice: "en-GB" | "en-US" | "en-AU", level: "b2" | "c1", lastExport, produceFirst, synced }
 }
 ```
