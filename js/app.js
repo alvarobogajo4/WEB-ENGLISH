@@ -38,8 +38,14 @@
   };
   /* Skills Lab: zonas fuera de la sesión diaria (ver GYM_ZONES en data_c1.js). */
   const GYM = D.GYM_ZONES || [];
-  const zoneOf = (id) => GYM.find((z) => z.id === id) || null;
-  const zoneOfPool = (pool) => GYM.find((z) => z.pool === pool) || null;
+  /* «Para ti»: ejercicios nuevos sobre tus fallos que prepara /plan-del-dia en el PC.
+   * Solo aparece cuando hay alguno. Cada ítem lleva src = el pool de origen. */
+  const PERSONAL_ZONE = { id: "personal", pool: "personal", title: "Para ti", subtitle: "Ejercicios nuevos sobre tus fallos, preparados por tu tutor", accent: "rose", recognize: 3, produce: 4 };
+  const PERSONAL_PER_SESSION = 2; // ejercicios «Para ti» en el repaso de la sesión diaria
+  const allZones = () => [...GYM, ...(Store.state.personal.length ? [PERSONAL_ZONE] : [])];
+  const zoneOf = (id) => allZones().find((z) => z.id === id) || null;
+  const zoneOfPool = (pool) => allZones().find((z) => z.pool === pool) || null;
+  const srcPool = (pool, it) => (pool === "personal" ? it.src : pool);
   // Un ítem del Skills Lab se reconoce (hueco con opciones) si tiene sentence; si no, se produce.
   const gymKind = (it) => (it.sentence ? "gap" : "transform");
   const TASK_KINDS = ["transform", "free"]; // producción corregida offline / con IA / autoevaluada
@@ -62,7 +68,8 @@
     amber:   { text: "text-amber-400",   bg: "bg-amber-400",   soft: "bg-amber-400/10",   border: "border-amber-400/40" },
     sky:     { text: "text-sky-400",     bg: "bg-sky-400",     soft: "bg-sky-400/10",     border: "border-sky-400/40" },
     violet:  { text: "text-violet-400",  bg: "bg-violet-400",  soft: "bg-violet-400/10",  border: "border-violet-400/40" },
-    emerald: { text: "text-emerald-400", bg: "bg-emerald-400", soft: "bg-emerald-400/10", border: "border-emerald-400/40" }
+    emerald: { text: "text-emerald-400", bg: "bg-emerald-400", soft: "bg-emerald-400/10", border: "border-emerald-400/40" },
+    rose:    { text: "text-rose-400",    bg: "bg-rose-400",    soft: "bg-rose-400/10",    border: "border-rose-400/40" }
   };
   const accentOf = (block) => {
     const z = block === "gym" && typeof Session !== "undefined" && Session.s ? zoneOf(Session.s.zone) : null;
@@ -144,7 +151,7 @@
         if (st.settings.synced.includes(f.name)) continue;
         try {
           const parsed = C.State.parseFile(JSON.stringify(f.data));
-          if (parsed.kind === "bank" || parsed.kind === "nivel") notes.push(App.applyFile(parsed));
+          if (parsed.kind === "bank" || parsed.kind === "nivel" || parsed.kind === "plan") notes.push(App.applyFile(parsed));
         } catch (_) { /* archivo no válido: se ignora y no se vuelve a intentar */ }
         st.settings.synced = [...st.settings.synced, f.name].slice(-100);
       }
@@ -251,7 +258,7 @@
             if (!C.Cloud.INBOX_RE.test(name) || Store.state.settings.synced.includes(name)) continue;
             try {
               const parsed = C.State.parseFile(await this.fileText(f));
-              if (parsed.kind === "bank" || parsed.kind === "nivel") notes.push(App.applyFile(parsed));
+              if (parsed.kind === "bank" || parsed.kind === "nivel" || parsed.kind === "plan") notes.push(App.applyFile(parsed));
             } catch (_) { /* archivo no válido: se ignora */ }
             Store.state.settings.synced = [...Store.state.settings.synced, name].slice(-100);
             Store.save();
@@ -340,6 +347,7 @@
   const Content = {
     pool(name) {
       if (name === "custom") return Store.state.custom.map((w) => ({ ...w, domain: "mine", level: "b2" }));
+      if (name === "personal") return Store.state.personal;
       return D.BLOCKS[name] || [];
     },
     levelOf(it, pool) { return it.level || D.POOL_DEFAULT_LEVEL[pool]; },
@@ -369,6 +377,7 @@
           ? { key: "c:social", label: "Producción · Conversación social" }
           : { key: "c:work", label: "Producción · Trabajo" };
         case "custom": return { key: "u:bank", label: "Mi banco de vocabulario" };
+        case "personal": return this.patternOf(it.src, it); // mismo patrón que su zona de origen
         case "connectors": return { key: `d:${it.fn}`, label: `Conectores · ${D.CONNECTOR_FUNCTIONS[it.fn] || it.fn}` };
         case "phrasalVerbs": return { key: `pv:${it.base}`, label: `Phrasal verbs · ${it.base}` };
         case "transformations": return { key: `x:${it.structure}`, label: `Reformular · ${it.structure}` };
@@ -473,7 +482,7 @@
     zones() {
       const today = Util.today(), items = Store.state.items;
       const active = new Set(C.Errors.ranked(Store.state.errors, today).map((x) => x.key));
-      return GYM.map((z) => {
+      return allZones().map((z) => {
         const list = Content.pool(z.pool), v = { ok: 0, total: 0, mastered: 0, size: list.length }, keys = new Set();
         for (const it of list) {
           keys.add(Content.patternOf(z.pool, it).key);
@@ -749,6 +758,11 @@
               const have = new Set(entries.map((e) => e.it.id));
               entries.push(...SRS.pick(gz.pool, 1, level, false, weak).filter((it) => !have.has(it.id)).map((it) => ({ pool: gz.pool, kind: gymKind(it), it })));
             }
+            // Ejercicios «Para ti» (plan del día): así se asientan con el repaso espaciado.
+            if (mode === "full" && Store.state.personal.length) {
+              const have = new Set(entries.map((e) => e.it.id));
+              entries.push(...SRS.pick("personal", PERSONAL_PER_SESSION, level, false, weak).filter((it) => !have.has(it.id)).map((it) => ({ pool: "personal", kind: gymKind(it), it })));
+            }
             entries.push(...SRS.pick("custom", CUSTOM_PER_SESSION, level, true).map((it) => ({ pool: "custom", kind: "card", it })));
           }
           queue[k] = k === "listening" || k === "fluency" ? entries : Util.shuffle(entries);
@@ -811,12 +825,12 @@
     taskOf(entry = this.entry) {
       const { pool, it, kind } = entry;
       if (kind !== "free") return it.task;
-      if (pool === "transformations") return {
+      if (srcPool(pool, it) === "transformations") return {
         free: true, ask: `Escribe una frase tuya (de tu trabajo o tu vida) con esta estructura: ${it.structure}.`,
         prompt: `Como en: ${it.task.model}`, target: it.structure, model: it.task.model
       };
       return {
-        free: true, ask: `Escribe una frase tuya (de tu trabajo o tu vida) con «${it.answer}»${pool === "connectors" ? " o con otro conector de la misma función" : ""}.`,
+        free: true, ask: `Escribe una frase tuya (de tu trabajo o tu vida) con «${it.answer}»${srcPool(pool, it) === "connectors" ? " o con otro conector de la misma función" : ""}.`,
         prompt: it.example || it.task.model, target: it.answer, uses: it.task.uses, model: it.example || it.task.model
       };
     },
@@ -1581,6 +1595,8 @@
 
         ${c1Hint}
 
+        ${this.tutorCard()}
+
         ${this.gymCard()}
 
         ${levelCard}
@@ -1881,6 +1897,7 @@
       return this.badge(`${n} · ${t}`, "bg-zinc-100/10 text-zinc-200");
     },
     gymBadge(pool, it) {
+      pool = srcPool(pool, it);
       if (pool === "connectors") return this.badge(D.CONNECTOR_FUNCTIONS[it.fn] || it.fn, "bg-sky-500/10 text-sky-300");
       if (pool === "idioms") return this.badge(D.IDIOM_REGISTERS[it.register] || it.register, "bg-emerald-500/10 text-emerald-300");
       if (pool === "transformations") return this.badge(it.structure, "bg-violet-500/10 text-violet-300");
@@ -1956,10 +1973,10 @@
     /* Producción del Skills Lab (Produce / Úsalo): escribir o dictar → comprobar → feedback. */
     taskItem() {
       const S = Session, { pool, it, kind } = S.entry, c = S.s.current, t = S.taskOf(), free = kind === "free";
-      const kt = pool === "transformations" && !free;
+      const sp = srcPool(pool, it), kt = sp === "transformations" && !free;
       const head = this.itemHead([this.stepBadge(), free ? "" : this.gymBadge(pool, it)]);
       const ask = t.ask || (kt ? "Completa la segunda frase para que signifique lo mismo que la primera. Usa la palabra clave sin cambiarla." : "");
-      const label = free ? "Ejemplo" : kt ? "Frase original" : pool === "idioms" ? "Situación" : "Dilo de otra forma";
+      const label = free ? "Ejemplo" : kt ? "Frase original" : sp === "idioms" ? "Situación" : "Dilo de otra forma";
       const fill = (txt, cls) => Util.esc(t.frame.split("___")[0]) + `<span class="${cls}">${txt}</span>` + Util.esc(t.frame.split("___")[1]);
       const frame = kt ? `<div class="flex items-center gap-2"><span class="text-[11px] uppercase tracking-wider text-zinc-500">Palabra clave</span>
             <span class="rounded-md border border-violet-400/40 bg-violet-400/10 px-2 py-0.5 font-mono text-sm font-semibold text-violet-200">${Util.esc(t.key)}</span></div>
@@ -1969,7 +1986,7 @@
       const card = `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 mb-5 space-y-3">
           ${ask ? `<p class="text-sm text-zinc-300">${Util.esc(ask)}</p>` : ""}
           <div><div class="text-[11px] uppercase tracking-wider text-zinc-500">${label}</div>
-          <p class="mt-1.5 text-lg text-zinc-100" ${pool === "idioms" && !free ? "" : `lang="en"`}>${Util.esc(t.prompt)}</p></div>
+          <p class="mt-1.5 text-lg text-zinc-100" ${sp === "idioms" && !free ? "" : `lang="en"`}>${Util.esc(t.prompt)}</p></div>
           ${frame}
         </div>`;
 
@@ -2025,6 +2042,7 @@
           ${yours}${aiHtml}
           <p class="text-sm"><span class="text-zinc-500">${kt ? "Frase completa" : "Modelo"}:</span> <span class="text-zinc-100" lang="en">${Util.esc(t.model)}</span></p>
           ${!free && it.meaningEs ? `<p class="text-sm leading-relaxed text-zinc-400">${Util.esc(it.meaningEs)}</p>` : ""}
+          ${it.why ? `<p class="text-xs text-rose-200/80">Por qué te toca: ${Util.esc(it.why)}</p>` : ""}
           <div class="flex gap-4">${this.speakBtn(f && f.corrected && v !== "ok" ? f.corrected : t.model)}</div>
           ${v !== "ok" ? `<p class="text-xs text-zinc-500">Repite la versión buena en voz alta 2 veces: volverá en tus próximos repasos.</p>` : ""}
         </div>
@@ -2418,6 +2436,65 @@
       return `<div class="mt-5"><button data-action="gym" data-zone="${next.id}" class="rounded-full border border-zinc-700 px-4 py-1.5 text-sm text-zinc-200 hover:border-zinc-500 transition">Otra zona: ${Util.esc(next.title)} →</button></div>`;
     },
 
+    /* ---- Plan del día y práctica por tu cuenta ---- */
+    topicList(topics) {
+      return `<ol class="space-y-3">${topics.map((t, i) => `<li class="flex gap-3">
+          <span class="mt-0.5 font-mono text-xs text-zinc-500">${i + 1}</span>
+          <div class="min-w-0">
+            <div class="text-sm text-zinc-100">${Util.esc(t.pregunta)}</div>
+            <div class="text-xs text-zinc-500">${Util.esc(t.tema)}</div>
+            ${t.chunks.length ? `<div class="mt-1.5 flex flex-wrap gap-1.5">${t.chunks.map((c) => `<span class="rounded-md border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-xs text-emerald-200" lang="en">${Util.esc(c)}</span>`).join("")}</div>` : ""}
+          </div></li>`).join("")}</ol>`;
+    },
+
+    tutorCard() {
+      const p = Store.state.plan;
+      if (!p || (!p.tips.length && !p.topics.length)) return "";
+      const old = Util.daysBetween(p.fecha, Util.today());
+      const tips = p.tips.map((t) => `<li class="py-3 border-b border-zinc-800/80 last:border-0">
+          <div class="text-sm font-medium text-zinc-100">${Util.esc(t.titulo)}</div>
+          <p class="mt-1 text-sm leading-relaxed text-zinc-400">${Util.esc(t.texto)}</p>
+          ${t.ejemplo ? `<p class="mt-1 text-sm italic text-rose-200" lang="en">“${Util.esc(t.ejemplo)}”</p>` : ""}</li>`).join("");
+      return `<div class="rounded-2xl border border-rose-400/25 bg-zinc-900/40 p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-sm font-semibold text-zinc-200">Consejos de tu tutor</h2>
+            <span class="text-xs ${old > 3 ? "text-amber-300" : "text-zinc-500"}">${old === 0 ? "Plan de hoy" : `Plan de hace ${Util.plural(old, "día", "días")}`}${old > 3 ? " · prepara uno nuevo con /plan-del-dia" : ""}</span>
+          </div>
+          ${tips ? `<ul class="mt-2">${tips}</ul>` : ""}
+          ${p.topics.length ? `<div class="mt-4"><h3 class="mb-2 text-[11px] uppercase tracking-wider text-zinc-500">Para hablar por tu cuenta</h3>${this.topicList(p.topics.slice(0, 3))}</div>` : ""}
+        </div>`;
+    },
+
+    /* Tres temas para hablar en voz alta después de la sesión, con lo que acabas de
+     * trabajar (sin IA ni conexión): el reto de hoy, lo que fallaste y el plan del día. */
+    practiceTopics(s) {
+      const out = [];
+      const ch = (s.queue.fluency || [])[0];
+      if (ch) out.push({ tema: "Cuenta otra vez el reto de hoy, 1 minuto y sin mirar", pregunta: ch.it.brief, chunks: ch.it.mustUse.map((u) => u.t) });
+      const exprOf = ({ kind, it }) => ({
+        register: it.chunks && it.chunks[0], move: it.answer, gap: it.answer, trap: it.right, card: it.en,
+        transform: it.answer || (it.task && it.task.accepted && it.task.accepted[0]), free: it.answer || it.structure
+      })[kind];
+      const missed = [...new Set(s.misses.map(exprOf).filter(Boolean))].filter((x) => x.length <= 60).slice(0, 3);
+      if (missed.length) out.push({ tema: "Lo que hoy no te salió", pregunta: "Haz una frase tuya con cada una, sobre tu día o tu trabajo.", chunks: missed });
+      if (s.mode === "gym") {
+        const z = zoneOf(s.zone), used = [...new Set(s.queue.gym.map((e) => e.it.answer).filter(Boolean))].filter((x) => !missed.includes(x)).slice(0, 4);
+        if (used.length) out.push({ tema: `${z ? z.title : "Skills Lab"}: úsalas hablando`, pregunta: "Talk for one minute about your week and use all of these.", chunks: used });
+      }
+      const plan = Store.state.plan;
+      if (plan) for (const t of plan.topics) { if (out.length >= 3) break; out.push(t); }
+      return out.slice(0, 3);
+    },
+    practiceCard(s) {
+      const topics = this.practiceTopics(s);
+      if (!topics.length) return "";
+      return `<div class="rounded-2xl border border-emerald-400/25 bg-zinc-900/40 p-6">
+          <h2 class="text-sm font-semibold text-zinc-200">Para practicar por tu cuenta</h2>
+          <p class="mt-1 mb-4 text-xs text-zinc-500">De camino, en la moto o andando: habla en voz alta un minuto de cada tema. Decirlo otra vez sin mirar es lo que lo fija.</p>
+          ${this.topicList(topics)}
+        </div>`;
+    },
+
     /* ---- SUMMARY ---- */
     summary() {
       const s = Session.s;
@@ -2485,6 +2562,7 @@
         </div>
         <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-4">${rows}</div>
         ${patternCard}
+        ${this.practiceCard(s)}
         <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
           <h2 class="text-sm font-semibold text-zinc-200 mb-1">Para repasar</h2>
           <p class="text-xs text-zinc-500 mb-2">Volverán a aparecer en tus próximas sesiones.</p>
@@ -2561,7 +2639,7 @@
         const z = document.getElementById("backup-zone");
         if (!z) return;
         // Archivos que solo AÑADEN (no hace falta confirmar): no tocan el resto del progreso.
-        if (parsed.kind === "bank" || parsed.kind === "nivel") {
+        if (parsed.kind === "bank" || parsed.kind === "nivel" || parsed.kind === "plan") {
           const msg = this.applyFile(parsed);
           this.pendingImport = null;
           this.go("home");
@@ -2587,6 +2665,14 @@
     /* Aplica un archivo que solo AÑADE (de /fluidez-activa o /chequeo-nivel) y devuelve el mensaje. */
     applyFile(parsed) {
       const st = Store.state;
+      if (parsed.kind === "plan") {
+        // /plan-del-dia: ejercicios nuevos para «Para ti» + consejos y temas del día.
+        const { plan } = parsed, r = C.Plan.mergeItems(st.personal, plan.items);
+        st.personal = r.personal;
+        if (!st.plan || plan.fecha >= st.plan.fecha) st.plan = C.Plan.normalizeStored(plan);
+        Store.save();
+        return `Plan del día listo: ${Util.plural(r.added, "ejercicio nuevo", "ejercicios nuevos")} en «Para ti»${plan.tips.length ? ` y ${Util.plural(plan.tips.length, "consejo", "consejos")}` : ""}. Tu progreso no cambia.`;
+      }
       if (parsed.kind === "bank") {
         // /fluidez-activa: chunks nuevos para el banco + resumen para «Tu nivel».
         const r = C.Bank.merge(st.custom, parsed.words, Util.today());

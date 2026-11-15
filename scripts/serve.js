@@ -29,7 +29,7 @@ const DIR = process.env.FLUIDEZ_DIR ? path.resolve(process.env.FLUIDEZ_DIR) : pa
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = "127.0.0.1";
 const MAX_BODY = 5 * 1024 * 1024;
-const INBOX_RE = /^(banco|nivel)-para-app-\d{4}-\d{2}-\d{2}\.json$/;
+const INBOX_RE = /^(banco|nivel|plan)-para-app-\d{4}-\d{2}-\d{2}\.json$/;
 
 /* Solo los ficheros de la app (nunca progreso/, .git, scripts…). */
 const PUBLIC = new Set(["index.html", "manifest.json", "sw.js"]);

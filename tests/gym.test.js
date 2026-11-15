@@ -63,7 +63,7 @@ test("Gym.suggest: la zona más débil, sin repetir la de hoy", () => {
 test("State v6: gym.last se conserva y se limpia", () => {
   assert.deepEqual(State.fresh().gym, { last: {} });
   const s = State.normalize({ version: 5, items: {}, gym: { last: { connectors: "2026-11-14", bad: "ayer", "../x": "2026-11-14" } } });
-  assert.equal(s.version, 6);
+  assert.equal(s.version, 7);
   assert.deepEqual(s.gym.last, { connectors: "2026-11-14" });
   assert.deepEqual(State.normalize({ items: {} }).gym, { last: {} });
 });

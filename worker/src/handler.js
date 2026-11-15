@@ -3,11 +3,11 @@
  * Variables del Worker (wrangler.toml / secrets):
  *   ACCESS_KEY        secret · llave de acceso personal que se pega en la app
  *   ANTHROPIC_API_KEY secret · llave de la API de Anthropic (nunca sale de aquí)
- *   MODEL             opcional · por defecto claude-opus-5-5
+ *   MODEL             opcional · por defecto claude-haiku-5-5 (claude-opus-5-5: mejor y ~40× más caro)
  *   DAILY_LIMIT       opcional · correcciones al día (por defecto 60)
  *   ALLOWED_ORIGINS   opcional · orígenes extra separados por comas
  *   LIMITS            opcional · espacio KV para contar las correcciones del día */
-import { originAllowed, corsHeaders, sameKey, parsePayload, buildRequest, readFeedback, dayKey } from "./logic.js";
+import { originAllowed, corsHeaders, sameKey, parsePayload, buildRequest, readFeedback, dayKey, DEFAULT_MODEL } from "./logic.js";
 
 export function createHandler(send) {
   return async function handle(request, env = {}) {
@@ -43,7 +43,7 @@ export function createHandler(send) {
     }
 
     let message;
-    try { message = await send(buildRequest(data, env.MODEL || "claude-opus-5-5"), env); }
+    try { message = await send(buildRequest(data, env.MODEL || DEFAULT_MODEL), env); }
     catch (e) { return json({ error: "El modelo no ha respondido." }, 502); }
     const feedback = readFeedback(message);
     if (!feedback) return json({ error: "Respuesta del modelo no válida." }, 502);

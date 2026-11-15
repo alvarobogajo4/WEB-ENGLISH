@@ -57,11 +57,17 @@ test("worker: ping, validación y respuesta correcta", async () => {
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("Access-Control-Allow-Origin"), ORIGIN);
   assert.deepEqual(await r.json(), FB);
-  assert.equal(sent.model, "claude-opus-5-5");
+  assert.equal(sent.model, "claude-haiku-5-5", "por defecto, el modelo barato");
   assert.equal(sent.output_config.effort, "low");
   assert.equal(sent.output_config.format.type, "json_schema");
   assert.equal(sent.system[0].cache_control.type, "ephemeral");
+  assert.deepEqual(sent.thinking, { type: "disabled" }, "Haiku sin pensamiento: menos tokens");
+  assert.ok(sent.max_tokens <= 600);
+  const opus = createHandler(async (params) => { sent = params; return okMessage(FB); });
+  await opus(req(payload), { ...ENV, MODEL: "claude-opus-5-5" });
+  assert.equal(sent.model, "claude-opus-5-5");
   assert.equal(sent.fallbacks, "default");
+  assert.equal(sent.thinking, undefined);
   assert.match(sent.messages[0].content, /cut down costs/);
 });
 
@@ -86,5 +92,5 @@ test("worker: límite diario con KV", async () => {
 test("worker: Haiku va sin fallback (no lo admite)", async () => {
   const { buildRequest } = await load("logic.js");
   assert.equal(buildRequest({ text: "x" }, "claude-haiku-5-5").fallbacks, undefined);
-  assert.deepEqual(buildRequest({ text: "x" }).betas, ["server-side-fallback-2026-07-01"]);
+  assert.deepEqual(buildRequest({ text: "x" }, "claude-opus-5-5").betas, ["server-side-fallback-2026-07-01"]);
 });

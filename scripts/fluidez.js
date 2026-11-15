@@ -344,11 +344,16 @@ function levelFocus() {
 }
 
 /* -------------------------------------------------------------------- main */
-const cmd = process.argv[2];
-if (cmd === "estado") cmdEstado();
-else if (cmd === "registrar") cmdRegistrar();
-else if (cmd === "banco") cmdBanco();
-else {
-  console.log("Uso: node scripts/fluidez.js <estado|registrar <archivo>|banco [--todo]> [--export ruta.json]");
-  process.exit(cmd ? 1 : 0);
+if (require.main === module) {
+  const cmd = process.argv[2];
+  if (cmd === "estado") cmdEstado();
+  else if (cmd === "registrar") cmdRegistrar();
+  else if (cmd === "banco") cmdBanco();
+  else {
+    console.log("Uso: node scripts/fluidez.js <estado|registrar <archivo>|banco [--todo]> [--export ruta.json]");
+    process.exit(cmd ? 1 : 0);
+  }
 }
+
+// scripts/plan.js reutiliza la búsqueda del progreso de la app.
+module.exports = { readExport, DIR };

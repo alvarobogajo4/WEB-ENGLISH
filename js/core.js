@@ -14,6 +14,7 @@
  *   Hedges     → detección de muletillas que restan autoridad
  *   Answer     → corrección offline de lo que escribe el alumno (Skills Lab)
  *   Gym        → zona del Skills Lab sugerida para hoy
+ *   Plan       → plan del día de /plan-del-dia (consejos, temas y ejercicios nuevos)
  * Se expone en window.E20_CORE (navegador) y en module.exports (tests con Node).
  * ========================================================================== */
 (function (root) {
@@ -312,11 +313,11 @@
   const str = (v, max = 300) => (typeof v === "string" ? v.slice(0, max) : "");
 
   const State = {
-    VERSION: 6,
+    VERSION: 7,
     VOICES: ["en-GB", "en-US", "en-AU"],
     fresh() {
       return {
-        version: 6,
+        version: 7,
         streak: { current: 0, best: 0, lastDate: null },
         items: {},       // id → registro SM-2 (ver SRS)
         errors: {},      // patrón → registro de errores (ver Errors)
@@ -327,6 +328,8 @@
         delivery: [],    // métricas de los retos hablados: { date, secs, words, wpm, fillers, authority, social }
         productions: [], // texto de los últimos retos (para el feedback del tutor): ver normalizeProduction
         gym: { last: {} }, // Skills Lab: última fecha en que se entrenó cada zona { zoneId: "YYYY-MM-DD" }
+        plan: null,        // último plan del día de /plan-del-dia: { fecha, tips, topics }
+        personal: [],      // ejercicios personalizados de los planes (zona «Para ti»), ver Plan
         settings: { tts: true, voice: "en-GB", level: "b2", lastExport: null, produceFirst: true, synced: [] }
       };
     },
@@ -419,8 +422,10 @@
       const st = isObj(parsed.streak) ? parsed.streak : {};
       return {
         ...base,
-        version: 6,
+        version: 7,
         gym: State.normalizeGym(parsed.gym),
+        plan: Plan.normalizeStored(parsed.plan),
+        personal: Array.isArray(parsed.personal) ? parsed.personal.map((it) => Plan.cleanItem(it)).filter(Boolean).slice(-Plan.MAX_ITEMS) : [],
         errors,
         nivel: Array.isArray(parsed.nivel) ? Nivel.merge([], parsed.nivel.map(Nivel.tryNormalize).filter(Boolean)) : [],
         fluidez: Bank.summary(parsed.fluidez),
@@ -465,6 +470,7 @@
       try { data = JSON.parse(text); } catch (_) { throw new Error("El archivo no es un JSON válido."); }
       if (isObj(data) && data.app === "english-20-minutes" && data.kind === Bank.KIND) return { kind: "bank", words: Bank.parse(data), fluidez: Bank.summary(data.fluidez) };
       if (isObj(data) && data.app === "english-20-minutes" && data.kind === Nivel.KIND) return { kind: "nivel", entries: Nivel.parse(data) };
+      if (isObj(data) && data.app === "english-20-minutes" && data.kind === Plan.KIND) return { kind: "plan", plan: Plan.parse(data) };
       return { kind: "state", state: State.fromImport(text) };
     },
 
@@ -866,6 +872,91 @@
     }
   };
 
+  /* ------------------------------------------------------------------ Plan */
+  /* Plan del día que prepara /plan-del-dia (Claude Code en el PC, sin coste de API)
+   * a partir de tus fallos reales. La app lo AÑADE (nunca reemplaza tu progreso):
+   *   { app: "english-20-minutes", format: 1, kind: "plan", fecha,
+   *     tips:   [{ titulo, texto, ejemplo }]          consejos concretos (es + ejemplo en)
+   *     topics: [{ tema, pregunta, chunks: [..] }]    para hablar por tu cuenta
+   *     items:  [{ id, src, … }] }                    ejercicios nuevos con el formato del
+   *                                                   Skills Lab; src = pool de origen
+   * Los ejercicios forman el pool "personal" (zona «Para ti») y entran en el SM-2. */
+  const PLAN_SRC = { connectors: "fn", phrasalVerbs: "base", transformations: "structure", idioms: "register" };
+  const Plan = {
+    KIND: "plan",
+    MAX_ITEMS: 300,
+    ID_RE: /^P-\d{8}-\d{2}$/,
+    cleanTask(t, transform) {
+      if (!isObj(t)) return null;
+      const out = { ask: str(t.ask, 300), prompt: str(t.prompt, 300).trim(), model: str(t.model, 300).trim() };
+      if (!out.prompt || !out.model) return null;
+      if (transform) {
+        out.key = str(t.key, 30).trim(); out.frame = str(t.frame, 300);
+        out.accepted = Array.isArray(t.accepted) ? t.accepted.map((a) => str(a, 80).trim()).filter(Boolean).slice(0, 8) : [];
+        if (!out.key || out.frame.split("___").length !== 2 || !out.accepted.length) return null;
+        if (!out.accepted.some((a) => Answer.norm(out.frame.replace("___", a)) === Answer.norm(out.model))) return null;
+      } else {
+        out.uses = Array.isArray(t.uses) ? t.uses.map((u) => str(u, 60).trim()).filter(Boolean).slice(0, 15) : [];
+        if (!out.uses.length || !Answer.uses(out.model, out.uses)) return null;
+      }
+      return out;
+    },
+    /* Un ejercicio válido o null: si algo falla, se descarta ese ejercicio y no el plan entero. */
+    cleanItem(it, domains = null) {
+      if (!isObj(it) || !Plan.ID_RE.test(it.id) || !(it.src in PLAN_SRC)) return null;
+      const tag = PLAN_SRC[it.src], transform = it.src === "transformations";
+      const out = {
+        id: it.id, src: it.src, [tag]: str(it[tag], 40).trim(),
+        level: it.level === "c1" ? "c1" : "b2",
+        domain: typeof it.domain === "string" && (!domains || it.domain in domains) ? it.domain : "everyday",
+        meaningEs: str(it.meaningEs, 300).trim(), why: str(it.why, 200).trim()
+      };
+      if (!out[tag] || !out.meaningEs) return null;
+      if (it.src === "phrasalVerbs") { out.particle = str(it.particle, 30).trim(); if (!out.particle) return null; }
+      out.task = Plan.cleanTask(it.task, transform);
+      if (!out.task) return null;
+      if (!transform) {
+        const sentence = str(it.sentence, 300), answer = str(it.answer, 80);
+        const options = Array.isArray(it.options) ? it.options.map((o) => str(o, 120)).filter(Boolean).slice(0, 4) : [];
+        if (sentence.split("___").length !== 2 || !answer || options.length < 2 || !options.includes(answer) || new Set(options.map((o) => o.toLowerCase())).size !== options.length) return null;
+        Object.assign(out, { sentence, answer, options, example: str(it.example, 200) });
+      }
+      return out;
+    },
+    cleanTips(list) {
+      return (Array.isArray(list) ? list : []).filter(isObj).slice(0, 5)
+        .map((t) => ({ titulo: str(t.titulo, 80).trim(), texto: str(t.texto, 400).trim(), ejemplo: str(t.ejemplo, 200).trim() }))
+        .filter((t) => t.titulo && t.texto);
+    },
+    cleanTopics(list) {
+      return (Array.isArray(list) ? list : []).filter(isObj).slice(0, 5)
+        .map((t) => ({ tema: str(t.tema, 80).trim(), pregunta: str(t.pregunta, 200).trim(), chunks: Array.isArray(t.chunks) ? t.chunks.map((c) => str(c, 60).trim()).filter(Boolean).slice(0, 5) : [] }))
+        .filter((t) => t.tema && t.pregunta);
+    },
+    /* Archivo → { fecha, tips, topics, items, dropped }. dropped = ejercicios descartados. */
+    parse(data, domains = null) {
+      if (!isObj(data) || !isDate(data.fecha)) throw new Error("El plan no tiene fecha.");
+      const raw = Array.isArray(data.items) ? data.items.slice(0, 40) : [];
+      const items = raw.map((it) => Plan.cleanItem(it, domains)).filter(Boolean);
+      const out = { fecha: data.fecha, tips: Plan.cleanTips(data.tips), topics: Plan.cleanTopics(data.topics), items, dropped: raw.length - items.length };
+      if (!out.items.length && !out.tips.length && !out.topics.length) throw new Error("El plan está vacío.");
+      return out;
+    },
+    toFile(plan, now = new Date()) {
+      return { app: "english-20-minutes", format: 1, kind: Plan.KIND, exportedAt: now.toISOString(), fecha: plan.fecha, tips: plan.tips, topics: plan.topics, items: plan.items };
+    },
+    /* Lo que se guarda en el estado: el último plan (consejos y temas) y todos los ejercicios. */
+    normalizeStored(p) {
+      if (!isObj(p) || !isDate(p.fecha)) return null;
+      return { fecha: p.fecha, tips: Plan.cleanTips(p.tips), topics: Plan.cleanTopics(p.topics) };
+    },
+    mergeItems(personal, items) {
+      const have = new Set(personal.map((x) => x.id));
+      const add = items.filter((x) => !have.has(x.id));
+      return { personal: [...personal, ...add].slice(-Plan.MAX_ITEMS), added: add.length };
+    }
+  };
+
   /* ----------------------------------------------------------------- Cloud */
   /* Guardado automático en la nube (un gist secreto de GitHub del alumno).
    * decide(): qué hacer al abrir la app con la copia de la nube delante.
@@ -875,7 +966,7 @@
   const Cloud = {
     DESCRIPTION: "english20-datos · progreso de English 20 Minutes (no borrar)",
     STATE_FILE: "estado.json",
-    INBOX_RE: /^(banco|nivel)-para-app-\d{4}-\d{2}-\d{2}\.json$/,
+    INBOX_RE: /^(banco|nivel|plan)-para-app-\d{4}-\d{2}-\d{2}\.json$/,
     decide({ remote, device, lastSyncAt = 0, localChangedAt = 0, localEmpty = false }) {
       if (!remote || !remote.exportedAt) return "push";
       const remoteAt = Date.parse(remote.exportedAt) || 0;
@@ -910,7 +1001,7 @@
       .filter((h) => h.n);
   }
 
-  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Gym, Cloud, HEDGES, countHedges };
+  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Gym, Plan, Cloud, HEDGES, countHedges };
   root.E20_CORE = Core;
   if (typeof module !== "undefined" && module.exports) module.exports = Core;
 })(typeof window !== "undefined" ? window : globalThis);

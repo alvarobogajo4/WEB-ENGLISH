@@ -8,7 +8,8 @@ compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-MODEL = "claude-opus-5-5"
+# claude-haiku-5-5 ≈ 0,02 céntimos por corrección · claude-opus-5-5 ≈ 1 céntimo (mejores matices)
+MODEL = "claude-haiku-5-5"
 DAILY_LIMIT = "60"
 
 # Límite diario fiable entre ejecuciones: crea el espacio con

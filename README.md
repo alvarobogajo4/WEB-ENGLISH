@@ -51,6 +51,19 @@ La sesión de 20 minutos entrena lo general. El **Skills Lab** sirve para entren
 
 **Contenido:** 126 ítems para empezar (32 conectores, 32 phrasal verbs, 32 de reformular y 30 idioms). Con un drill de cada zona cada dos días, dan para **1 semana de ítems nuevos**; después siguen los repasos. `npm run runway` avisa de cuándo pedir más a `/generar-contenido`.
 
+## Plan del día (`/plan-del-dia`) y práctica por tu cuenta
+
+Para que lo de cada sesión se **asiente**, el tutor del ordenador prepara cada día un plan a partir de **tus fallos y tus frases reales**. Lo hace con tu suscripción de Claude Code, **sin gastar tokens de API**.
+
+1. En el PC, abre Claude Code en esta carpeta y escribe `/plan-del-dia` (opcionalmente con un foco: `conectores`, `phrasal`…). Tarda un par de minutos.
+2. Lee tu progreso de la nube y deja en ella `plan-para-app-AAAA-MM-DD.json` con:
+   - **2–3 consejos** sobre errores tuyos concretos («Dijiste *explain me*…»), con una frase lista para usar;
+   - **6–10 ejercicios nuevos** sobre esos fallos, que forman la zona **«Para ti»** del Skills Lab. Cada día entran 2 en el repaso exprés, con repetición espaciada, hasta que se fijan;
+   - **3 temas para hablar** en voz alta, con las expresiones que tienes que meter.
+3. En el móvil no tienes que hacer nada: la app lo añade al abrirse. Nunca reemplaza tu progreso.
+
+**Al terminar cada sesión o drill**, la tarjeta **«Para practicar por tu cuenta»** te da 3 temas para hablar un minuto en voz alta (de camino, en la moto, andando): el reto de hoy contado otra vez sin mirar, lo que no te salió y los temas del plan. Se monta con lo que acabas de hacer, sin IA y sin conexión.
+
 ## Corrección con IA (opcional)
 
 **Cómo funciona, con una analogía:** la app es la web pública, así que no puede guardar la llave de pago de la IA, porque cualquiera podría verla. Por eso hay un **portero** (un pequeño servidor gratuito en Cloudflare, carpeta `worker/`). La app le pasa tu frase junto con *tu* llave de acceso personal. El portero comprueba que eres tú, añade la llave de Anthropic, que solo él conoce, y te devuelve la corrección.
@@ -60,7 +73,7 @@ App (iPhone / PC) ──frase + llave de acceso──▶ Portero (Cloudflare Wor
                   ◀────── corrección ──────────  (guarda la llave de Anthropic)
 ```
 
-**Coste:** cada corrección con `claude-opus-5-5` (esfuerzo bajo) cuesta aproximadamente **1 céntimo de dólar**. Con unas 20 al día, salen **unos 6–7 $ al mes**. Solo se llama a la IA cuando tu frase no coincide con la esperada. Para gastar mucho menos, puedes cambiar `MODEL` a `claude-haiku-5-5` en `worker/wrangler.toml` (corrige peor los matices). Protecciones:
+**Coste mínimo:** se usa `claude-haiku-5-5`, sin «pensamiento», con esfuerzo bajo y respuestas cortas: unos 900 tokens de entrada y 150 de salida, es decir, **unas 0,02 centésimas de dólar por corrección (menos de 0,15 $ al mes con 20 al día)**. Solo se llama a la IA cuando tu frase no coincide con la esperada. Si algún día quieres más matiz, cambia `MODEL` a `claude-opus-5-5` en `worker/wrangler.toml` (unas 40 veces más caro). Protecciones:
 - solo responde a la web publicada y a tu ordenador;
 - exige tu llave de acceso;
 - tiene un límite de 60 correcciones al día (`DAILY_LIMIT`);
