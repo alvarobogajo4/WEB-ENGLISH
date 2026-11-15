@@ -30,6 +30,7 @@ for (const f of scripts) {
 const D = sandbox.window.E20_DATA;
 const isStr = (v) => typeof v === "string" && v.trim().length > 0;
 const LEVELS = ["b2", "c1"];
+const ACCENT_KEYS = ["amber", "sky", "violet", "emerald"];
 
 /* ---- Configuración ---- */
 for (const pool of Object.keys(D.BLOCKS)) {
@@ -142,6 +143,46 @@ for (const it of D.BLOCKS.challenges || []) {
   if (it.context !== undefined && it.context !== "social") err(it.id, `context no válido "${it.context}" (solo "social")`);
   const h = countHedges(it.modelAnswer || "", { social: it.context === "social" });
   if (h.length) warn(it.id, `la modelAnswer contiene muletillas: ${h.map((x) => x.t).join(", ")}`);
+}
+
+/* ---- Gimnasio ---- */
+const { Answer } = require("../js/core.js");
+const GYM_POOLS = { connectors: "fn", phrasalVerbs: "base", transformations: "structure", idioms: "register" };
+for (const z of D.GYM_ZONES || []) {
+  if (!D.BLOCKS[z.pool]) err(`GYM_ZONES.${z.id}`, `pool desconocido "${z.pool}"`);
+  else if (D.POOL_BLOCK[z.pool] !== "gym") err(`GYM_ZONES.${z.id}`, `"${z.pool}" no pertenece al bloque gym`);
+  if (!ACCENT_KEYS.includes(z.accent)) err(`GYM_ZONES.${z.id}`, `accent no válido "${z.accent}"`);
+  if (!Number.isInteger(z.recognize) || !Number.isInteger(z.produce) || z.recognize + z.produce < 1) err(`GYM_ZONES.${z.id}`, "recognize / produce no válidos");
+}
+const seenExpr = new Map(); // misma expresión en dos pools → repaso duplicado
+for (const pool of ["collocations", "everydayVocab", "hrVocab"]) for (const it of D.BLOCKS[pool] || []) if (it.answer) seenExpr.set(it.answer.toLowerCase(), it.id);
+for (const [pool, tag] of Object.entries(GYM_POOLS)) {
+  for (const it of D.BLOCKS[pool] || []) {
+    if (!isStr(it[tag])) err(it.id, `falta ${tag}`);
+    if (pool === "connectors" && !D.CONNECTOR_FUNCTIONS[it.fn]) err(it.id, `fn desconocida "${it.fn}"`);
+    if (pool === "idioms" && !D.IDIOM_REGISTERS[it.register]) err(it.id, `register desconocido "${it.register}"`);
+    if (pool === "phrasalVerbs" && !isStr(it.particle)) err(it.id, "falta particle");
+    const t = it.task;
+    if (!t || !isStr(t.prompt) || !isStr(t.model)) { err(it.id, "falta task con prompt y model"); continue; }
+    if (pool === "transformations") {
+      if (!isStr(t.key) || !isStr(t.frame) || (t.frame.split("___").length - 1) !== 1) err(it.id, "task.key y task.frame (con un solo ___) son obligatorios");
+      if (!Array.isArray(t.accepted) || !t.accepted.length) err(it.id, "task.accepted vacío");
+      else {
+        if (!t.accepted.some((a) => Answer.norm(a).includes(Answer.norm(t.key)))) err(it.id, `ninguna respuesta aceptada contiene la palabra clave ${t.key}`);
+        if (isStr(t.frame) && !t.accepted.some((a) => Answer.norm(t.frame.replace("___", a)) === Answer.norm(t.model))) err(it.id, "la modelo no coincide con el frame relleno con una respuesta aceptada");
+      }
+      if (!isStr(it.meaningEs)) err(it.id, "falta meaningEs (la regla)");
+    } else {
+      const gaps = (it.sentence || "").split("___").length - 1;
+      if (gaps !== 1) err(it.id, `sentence debe tener exactamente un "___" (tiene ${gaps})`);
+      options(it.id, it.options, it.answer);
+      if (!isStr(it.meaningEs)) err(it.id, "falta meaningEs");
+      if (!Array.isArray(t.uses) || !t.uses.length) err(it.id, "task.uses vacío");
+      else if (!Answer.uses(t.model, t.uses)) err(it.id, `la modelo no contiene ninguna de task.uses (${t.uses.slice(0, 3).join(", ")}…)`);
+      const dup = it.answer && seenExpr.get(it.answer.toLowerCase());
+      if (dup && pool !== "connectors") err(it.id, `«${it.answer}» ya está en ${dup}: se repasaría dos veces (elige otra expresión)`);
+    }
+  }
 }
 
 /* ---- Informe ---- */

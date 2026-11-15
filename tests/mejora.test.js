@@ -62,7 +62,7 @@ test("State v5: guarda producciones válidas y descarta las rotas", () => {
       { date: "mal", text: "x" }, { date: "2026-11-13", text: "  " }, null
     ]
   });
-  assert.equal(s.version, 5);
+  assert.equal(s.version, 6);
   assert.equal(s.productions.length, 1);
   assert.equal(s.productions[0].reviewed, false);
 });
@@ -162,8 +162,9 @@ test("fluidez: usa app-estado.json, muestra los retos sin feedback y no repite l
 /* ------------------------------------------------------------ Sesión v2 */
 test("sesión v2: 3 bloques (repaso 4 · oído 4 · soltura 12) y todos los pools tienen bloque", () => {
   const D = loadData();
-  assert.deepEqual(Object.keys(D.BLOCK_META), ["review", "listening", "fluency"]);
-  assert.equal(Object.values(D.BLOCK_META).reduce((a, m) => a + m.seconds, 0), 20 * 60);
+  // La sesión diaria son 3 bloques de 20 min; "gym" es el Gimnasio, fuera de la sesión.
+  assert.deepEqual(Object.keys(D.BLOCK_META), ["review", "listening", "fluency", "gym"]);
+  assert.equal(["review", "listening", "fluency"].reduce((a, k) => a + D.BLOCK_META[k].seconds, 0), 20 * 60);
   for (const [pool, b] of Object.entries(D.POOL_BLOCK)) assert.ok(D.BLOCK_META[b], `${pool} → ${b}`);
   for (const lv of ["b2", "c1"]) {
     const review = Object.values(D.SESSION_MIX[lv].review).reduce((a, n) => a + n, 0);

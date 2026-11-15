@@ -31,6 +31,10 @@ if (fs.existsSync(exportPath)) {
 const mix = JSON.parse(JSON.stringify(D.SESSION_MIX[level]));
 const rot = (D.SESSION_ROTATION || {})[level] || [];
 for (const pool of rot) mix.review[pool] = (mix.review[pool] || 0) + 1 / rot.length;
+// Gimnasio: se supone un drill de cada zona cada 2 días, más el ítem diario de la
+// zona sugerida (repartido entre todas las zonas).
+const zones = D.GYM_ZONES || [];
+if (zones.length) mix.gym = Object.fromEntries(zones.map((z) => [z.pool, (z.recognize + z.produce) / 2 + 1 / zones.length]));
 const rows = [];
 for (const [block, pools] of Object.entries(mix)) {
   for (const [pool, perDay] of Object.entries(pools)) {

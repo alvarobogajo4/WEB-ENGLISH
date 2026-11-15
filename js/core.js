@@ -12,6 +12,8 @@
  *   Streak     → racha diaria
  *   State      → estado inicial, normalización y validación de importaciones
  *   Hedges     → detección de muletillas que restan autoridad
+ *   Answer     → corrección offline de lo que escribe el alumno (Gimnasio)
+ *   Gym        → zona del Gimnasio sugerida para hoy
  * Se expone en window.E20_CORE (navegador) y en module.exports (tests con Node).
  * ========================================================================== */
 (function (root) {
@@ -310,11 +312,11 @@
   const str = (v, max = 300) => (typeof v === "string" ? v.slice(0, max) : "");
 
   const State = {
-    VERSION: 5,
+    VERSION: 6,
     VOICES: ["en-GB", "en-US", "en-AU"],
     fresh() {
       return {
-        version: 5,
+        version: 6,
         streak: { current: 0, best: 0, lastDate: null },
         items: {},       // id → registro SM-2 (ver SRS)
         errors: {},      // patrón → registro de errores (ver Errors)
@@ -324,6 +326,7 @@
         fluidez: null,   // último resumen de /fluidez-activa (ver Bank.summary)
         delivery: [],    // métricas de los retos hablados: { date, secs, words, wpm, fillers, authority, social }
         productions: [], // texto de los últimos retos (para el feedback del tutor): ver normalizeProduction
+        gym: { last: {} }, // Gimnasio: última fecha en que se entrenó cada zona { zoneId: "YYYY-MM-DD" }
         settings: { tts: true, voice: "en-GB", level: "b2", lastExport: null, produceFirst: true, synced: [] }
       };
     },
@@ -377,6 +380,14 @@
       };
     },
 
+    normalizeGym(g) {
+      const last = {};
+      if (isObj(g) && isObj(g.last)) {
+        for (const [k, d] of Object.entries(g.last)) if (/^[a-z][a-zA-Z0-9_-]{0,29}$/.test(k) && isDate(d)) last[k] = d;
+      }
+      return { last };
+    },
+
     normalizeError(p) {
       return {
         label: str(p.label, 120),
@@ -408,7 +419,8 @@
       const st = isObj(parsed.streak) ? parsed.streak : {};
       return {
         ...base,
-        version: 5,
+        version: 6,
+        gym: State.normalizeGym(parsed.gym),
         errors,
         nivel: Array.isArray(parsed.nivel) ? Nivel.merge([], parsed.nivel.map(Nivel.tryNormalize).filter(Boolean)) : [],
         fluidez: Bank.summary(parsed.fluidez),
@@ -763,6 +775,97 @@
     }
   };
 
+  /* ---------------------------------------------------------------- Answer */
+  /* Corrección offline de lo que escribe el alumno en el Gimnasio.
+   *   accepts(input, accepted) → coincide con alguna respuesta aceptada (reformular):
+   *     ignora mayúsculas, puntuación y contracciones (wasn't = was not) y admite
+   *     una errata en respuestas de 8+ letras.
+   *   uses(input, phrases) → la frase contiene alguna de las expresiones (conectores,
+   *     phrasal verbs, idioms). El verbo admite terminaciones (cut → cutting, cuts) y
+   *     hasta 3 palabras entre el verbo y la partícula (put the meeting off).
+   *   evaluate(input, task) → { empty, exact, used } para decidir si hace falta la IA. */
+  const Answer = {
+    norm(s) { return normTokens(s).join(" "); },
+    accepts(input, accepted) {
+      const a = Answer.norm(input);
+      if (!a || !Array.isArray(accepted)) return false;
+      return accepted.some((x) => {
+        const b = Answer.norm(x);
+        if (!b) return false;
+        if (a === b) return true;
+        return b.replace(/ /g, "").length >= 8 && Dictation.distance(a, b) <= 1;
+      });
+    },
+    phraseIn(tokens, phrase) {
+      const ph = normTokens(phrase);
+      if (!ph.length) return false;
+      // Solo el verbo de una expresión de varias palabras admite terminaciones
+      // (cut → cutting); una palabra suelta (so, as, however) tiene que coincidir.
+      const head = ph[0], stem = head.length > 3 ? head.replace(/e$/, "") : head;
+      const inflect = ph.length > 1 && head.length >= 3;
+      const headOk = (t) => t === head || (inflect && t.startsWith(stem) && t.length <= head.length + 4);
+      for (let i = 0; i < tokens.length; i++) {
+        if (!headOk(tokens[i])) continue;
+        let pos = i + 1, ok = true;
+        for (let k = 1; k < ph.length; k++) {
+          // Entre el verbo y la partícula caben hasta 3 palabras; después, seguidas.
+          const maxGap = k === 1 ? 3 : 0;
+          let found = -1;
+          for (let j = pos; j <= Math.min(tokens.length - 1, pos + maxGap); j++) if (tokens[j] === ph[k]) { found = j; break; }
+          if (found < 0) { ok = false; break; }
+          pos = found + 1;
+        }
+        if (ok) return true;
+      }
+      return false;
+    },
+    uses(input, phrases) {
+      const tokens = normTokens(input);
+      if (!tokens.length || !Array.isArray(phrases)) return false;
+      return phrases.some((p) => Answer.phraseIn(tokens, p));
+    },
+    evaluate(input, task = {}) {
+      const empty = !String(input || "").trim();
+      const exact = !empty && Array.isArray(task.accepted) && task.accepted.length > 0 && Answer.accepts(input, task.accepted);
+      const used = Array.isArray(task.uses) && task.uses.length ? !empty && Answer.uses(input, task.uses) : null;
+      return { empty, exact, used };
+    },
+    /* Veredicto (de la IA o de la autoevaluación) → calidad SM-2. */
+    VERDICT_Q: { ok: 5, almost: 3, wrong: 1 },
+    quality(verdict) { return Answer.VERDICT_Q[verdict] || 1; },
+    /* Respuesta del corrector con IA, validada: un campo raro no rompe la sesión. */
+    feedback(raw) {
+      if (!isObj(raw) || !(raw.verdict in Answer.VERDICT_Q)) return null;
+      const s = (v, n = 400) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+      return {
+        verdict: raw.verdict, corrected: s(raw.corrected), why_es: s(raw.why_es, 600),
+        more_natural: s(raw.more_natural), register_note: s(raw.register_note, 300), used_target: raw.used_target !== false
+      };
+    }
+  };
+
+  /* ------------------------------------------------------------------- Gym */
+  /* Zona del Gimnasio sugerida para hoy: la más débil, con un empujón a la que
+   * llevas más días sin tocar. Las zonas ya hechas hoy pasan al final.
+   *   zones: [{ id, ok, total, errors, last }]  (errors = patrones de error activos)
+   * Una zona con menos de 5 respuestas cuenta con un 50 % de acierto: sin datos,
+   * ni es fuerte ni es débil. */
+  const Gym = {
+    MIN_ANSWERS: 5,
+    score(z, today) {
+      const acc = z.total >= Gym.MIN_ANSWERS ? z.ok / z.total : 0.5;
+      const days = isDate(z.last) ? Math.max(0, Util.daysBetween(z.last, today)) : 7; // nunca hecha = como hace una semana
+      return (1 - acc) + 0.15 * Math.min(4, z.errors || 0) + 0.02 * Math.min(30, days);
+    },
+    suggest(zones, today) {
+      if (!Array.isArray(zones) || !zones.length) return null;
+      const ranked = zones
+        .map((z, i) => ({ id: z.id, i, doneToday: z.last === today, s: Gym.score(z, today) }))
+        .sort((a, b) => (a.doneToday - b.doneToday) || (b.s - a.s) || (a.i - b.i));
+      return ranked[0].id;
+    }
+  };
+
   /* ----------------------------------------------------------------- Cloud */
   /* Guardado automático en la nube (un gist secreto de GitHub del alumno).
    * decide(): qué hacer al abrir la app con la copia de la nube delante.
@@ -807,7 +910,7 @@
       .filter((h) => h.n);
   }
 
-  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Cloud, HEDGES, countHedges };
+  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Gym, Cloud, HEDGES, countHedges };
   root.E20_CORE = Core;
   if (typeof module !== "undefined" && module.exports) module.exports = Core;
 })(typeof window !== "undefined" ? window : globalThis);

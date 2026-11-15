@@ -33,8 +33,16 @@
   const PRODUCE_KINDS = ["move", "register"]; // ítems con «dilo antes de verlo»
   const POOL_KIND = {
     registerUpgrade: "register", collocations: "gap", hrVocab: "gap", everydayVocab: "gap", grammar: "gap",
-    meetingMoves: "move", conversation: "move", traps: "trap", listening: "listen", challenges: "challenge", custom: "card"
+    meetingMoves: "move", conversation: "move", traps: "trap", listening: "listen", challenges: "challenge", custom: "card",
+    connectors: "gap", phrasalVerbs: "gap", idioms: "gap", transformations: "transform"
   };
+  /* Gimnasio: zonas fuera de la sesión diaria (ver GYM_ZONES en data_c1.js). */
+  const GYM = D.GYM_ZONES || [];
+  const zoneOf = (id) => GYM.find((z) => z.id === id) || null;
+  const zoneOfPool = (pool) => GYM.find((z) => z.pool === pool) || null;
+  // Un ítem del Gimnasio se reconoce (hueco con opciones) si tiene sentence; si no, se produce.
+  const gymKind = (it) => (it.sentence ? "gap" : "transform");
+  const TASK_KINDS = ["transform", "free"]; // producción corregida offline / con IA / autoevaluada
   const VOCAB_TYPE = { phrasal: "Phrasal verb", idiom: "Expresión", collocation: "Colocación", word: "Palabra" };
   const ERROR_STATUS = {
     critical: { label: "Crítico", cls: "bg-rose-500/15 text-rose-300" },
@@ -56,7 +64,10 @@
     violet:  { text: "text-violet-400",  bg: "bg-violet-400",  soft: "bg-violet-400/10",  border: "border-violet-400/40" },
     emerald: { text: "text-emerald-400", bg: "bg-emerald-400", soft: "bg-emerald-400/10", border: "border-emerald-400/40" }
   };
-  const accentOf = (block) => ACCENT[D.BLOCK_META[block].accent];
+  const accentOf = (block) => {
+    const z = block === "gym" && typeof Session !== "undefined" && Session.s ? zoneOf(Session.s.zone) : null;
+    return ACCENT[z ? z.accent : D.BLOCK_META[block].accent] || ACCENT.sky;
+  };
 
   /* ------------------------------------------------------------------ Util */
   const Util = C.Util;
@@ -270,6 +281,61 @@
     refresh() { if (App.view === "home") Views.render(); }
   };
 
+  /* -------------------------------------------------------------------- AI */
+  /* Corrección con IA (Claude) a través de un servidor intermedio propio (worker/):
+   * la llave de Anthropic vive allí; aquí solo se guarda la dirección del servidor
+   * y una llave de acceso personal. Ninguna de las dos viaja en las copias
+   * exportadas (están en su propia clave de localStorage, como la de la nube).
+   * Sin conexión, sin llave o si el servidor falla, la app corrige sin IA. */
+  const AI = {
+    KEY: "e20_ai",
+    TIMEOUT: 15000,
+    cfg: {},
+    load() { try { const c = JSON.parse(localStorage.getItem(this.KEY) || "{}"); this.cfg = c && typeof c === "object" ? c : {}; } catch (_) { this.cfg = {}; } },
+    save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.cfg)); } catch (_) { /* sin almacenamiento */ } },
+    get on() { return !!(this.cfg.url && this.cfg.key); },
+    ready() { return this.on && navigator.onLine !== false; },
+    validUrl(url) {
+      try {
+        const u = new URL(url);
+        return u.protocol === "https:" || (u.protocol === "http:" && ["127.0.0.1", "localhost"].includes(u.hostname));
+      } catch (_) { return false; }
+    },
+    async request(body, cfg = this.cfg) {
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), this.TIMEOUT);
+      let r;
+      try {
+        r = await fetch(cfg.url, {
+          method: "POST", signal: ctrl.signal,
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.key}` },
+          body: JSON.stringify(body)
+        });
+      } catch (e) {
+        throw new Error(e.name === "AbortError" ? "El corrector ha tardado demasiado." : "No se pudo contactar con el corrector (¿sin conexión?).");
+      } finally { clearTimeout(timer); }
+      if (r.status === 401 || r.status === 403) throw new Error("La llave de acceso no es válida.");
+      if (r.status === 429) throw new Error("Has llegado al límite diario de correcciones con IA.");
+      if (!r.ok) throw new Error(`El corrector no ha podido responder (${r.status}).`);
+      try { return await r.json(); } catch (_) { throw new Error("Respuesta del corrector ilegible."); }
+    },
+    async connect(url, key) {
+      url = String(url || "").trim(); key = String(key || "").trim();
+      if (!this.validUrl(url)) throw new Error("La dirección debe empezar por https://");
+      if (key.length < 16) throw new Error("La llave de acceso es demasiado corta.");
+      const cfg = { url, key };
+      const res = await this.request({ ping: true }, cfg);
+      if (!res || res.ok !== true) throw new Error("Ese servidor no parece el corrector de English 20.");
+      this.cfg = cfg;
+      this.save();
+    },
+    disconnect() { this.cfg = {}; this.save(); },
+    async check(payload) {
+      const fb = C.Answer.feedback(await this.request(payload));
+      if (!fb) throw new Error("El corrector ha devuelto una respuesta incompleta.");
+      return fb;
+    }
+  };
+
   /* --------------------------------------------------------------- Content */
   const Content = {
     pool(name) {
@@ -303,6 +369,10 @@
           ? { key: "c:social", label: "Producción · Conversación social" }
           : { key: "c:work", label: "Producción · Trabajo" };
         case "custom": return { key: "u:bank", label: "Mi banco de vocabulario" };
+        case "connectors": return { key: `d:${it.fn}`, label: `Conectores · ${D.CONNECTOR_FUNCTIONS[it.fn] || it.fn}` };
+        case "phrasalVerbs": return { key: `pv:${it.base}`, label: `Phrasal verbs · ${it.base}` };
+        case "transformations": return { key: `x:${it.structure}`, label: `Reformular · ${it.structure}` };
+        case "idioms": return { key: `i:${it.register}`, label: `Expresiones · ${D.IDIOM_REGISTERS[it.register] || it.register}` };
         default: return { key: `p:${pool}`, label: D.POOL_LABEL[pool] || pool };
       }
     },
@@ -380,7 +450,7 @@
     aggregate() {
       const index = Content.index();
       const byBlock = {}, byDomain = {};
-      BLOCK_ORDER.forEach((k) => (byBlock[k] = { ok: 0, total: 0, mastered: 0, size: 0 }));
+      Object.keys(D.BLOCK_META).forEach((k) => (byBlock[k] = { ok: 0, total: 0, mastered: 0, size: 0 }));
       Object.keys(D.DOMAINS).forEach((k) => (byDomain[k] = { ok: 0, total: 0, mastered: 0, size: 0 }));
       for (const meta of Object.values(index)) {
         byBlock[meta.block].size++;
@@ -398,6 +468,22 @@
       for (const v of [...Object.values(byBlock), ...Object.values(byDomain)]) v.stars = C.Mastery.stars(v);
       return { byBlock, byDomain, mastered, totalItems: Object.keys(index).length };
     },
+
+    /* Gimnasio: dominio, patrones de error activos y último día de cada zona. */
+    zones() {
+      const today = Util.today(), items = Store.state.items;
+      const active = new Set(C.Errors.ranked(Store.state.errors, today).map((x) => x.key));
+      return GYM.map((z) => {
+        const list = Content.pool(z.pool), v = { ok: 0, total: 0, mastered: 0, size: list.length }, keys = new Set();
+        for (const it of list) {
+          keys.add(Content.patternOf(z.pool, it).key);
+          const r = items[it.id];
+          if (r) { v.ok += r.correct; v.total += r.seen; if (C.SRS.isMastered(r)) v.mastered++; }
+        }
+        return { ...z, ...v, stars: C.Mastery.stars(v), errors: [...keys].filter((k) => active.has(k)).length, last: Store.state.gym.last[z.id] || null };
+      });
+    },
+    suggestedZone() { return C.Gym.suggest(this.zones(), Util.today()); },
 
     /* Patrones de error activos, los peores primero. */
     recurringErrors() { return C.Errors.ranked(Store.state.errors, Util.today()); },
@@ -640,6 +726,7 @@
       const weak = SRS.weakKeys();
       let queue = {};
       if (mode === "errors") queue = this.errorQueue(weak);
+      else if (mode === "gym") { const z = zoneOf(onlyBlock); if (z) queue = { gym: this.gymQueue(z, level, weak) }; }
       else {
         const blocks = mode === "full" ? BLOCK_ORDER.slice() : [onlyBlock];
         for (const k of blocks) {
@@ -656,6 +743,12 @@
               const have = new Set(entries.map((e) => e.it.id));
               entries.push(...SRS.pick(pool, 1, level, false, weak).filter((it) => !have.has(it.id)).map((it) => ({ pool, kind: POOL_KIND[pool], it })));
             }
+            // Zona del Gimnasio sugerida hoy: 1 ítem más en la sesión diaria.
+            const gz = mode === "full" ? zoneOf(Stats.suggestedZone()) : null;
+            if (gz) {
+              const have = new Set(entries.map((e) => e.it.id));
+              entries.push(...SRS.pick(gz.pool, 1, level, false, weak).filter((it) => !have.has(it.id)).map((it) => ({ pool: gz.pool, kind: gymKind(it), it })));
+            }
             entries.push(...SRS.pick("custom", CUSTOM_PER_SESSION, level, true).map((it) => ({ pool: "custom", kind: "card", it })));
           }
           queue[k] = k === "listening" || k === "fluency" ? entries : Util.shuffle(entries);
@@ -664,7 +757,7 @@
       const usable = Object.keys(queue).filter((k) => queue[k].length);
       if (!usable.length) { App.go("home"); return; }
       this.s = {
-        mode, level, blocks: usable, queue,
+        mode, level, blocks: usable, queue, zone: mode === "gym" ? onlyBlock : null,
         statusBefore: C.Errors.statuses(Store.state.errors, Util.today()),
         blockIdx: 0, itemIdx: 0,
         results: Object.fromEntries(usable.map((k) => [k, { ok: 0, total: 0 }])),
@@ -689,8 +782,10 @@
       for (const k of ERROR_BLOCKS) {
         const entries = [];
         for (const pool of Object.keys(D.POOL_BLOCK)) {
-          if (D.POOL_BLOCK[pool] !== k) continue;
-          for (const it of Content.pool(pool)) if (weak.has(Content.patternOf(pool, it).key)) entries.push({ pool, kind: POOL_KIND[pool], it });
+          // Los patrones del Gimnasio también se repasan aquí (en su formato de reconocer o producir).
+          const gym = D.POOL_BLOCK[pool] === "gym";
+          if (D.POOL_BLOCK[pool] !== k && !(gym && k === "review")) continue;
+          for (const it of Content.pool(pool)) if (weak.has(Content.patternOf(pool, it).key)) entries.push({ pool, kind: gym ? gymKind(it) : POOL_KIND[pool], it });
         }
         const byId = new Map(entries.map((e) => [e.it.id, e]));
         const picked = SRS.pickFrom(entries.map((e) => e.it), ERRORS_PER_BLOCK);
@@ -698,6 +793,98 @@
       }
       return queue;
     },
+    /* Drill de una zona: Reconoce (huecos) → Produce (lo dices tú) → Úsalo (una frase tuya). */
+    gymQueue(z, level, weak) {
+      const recog = z.recognize ? SRS.pick(z.pool, z.recognize, level, false, weak).filter((it) => it.sentence) : [];
+      const have = new Set(recog.map((it) => it.id));
+      const prod = SRS.pick(z.pool, z.produce + recog.length, level, false, weak).filter((it) => !have.has(it.id)).slice(0, z.produce);
+      const entries = [
+        ...recog.map((it) => ({ pool: z.pool, kind: "gap", it })),
+        ...prod.map((it) => ({ pool: z.pool, kind: "transform", it }))
+      ];
+      const seed = prod.length ? prod : recog;
+      if (seed.length) entries.push({ pool: z.pool, kind: "free", it: seed[Math.floor(Math.random() * seed.length)] });
+      return entries;
+    },
+
+    /* Tarea de producción del ítem actual: la del contenido o, en «Úsalo», una frase libre. */
+    taskOf(entry = this.entry) {
+      const { pool, it, kind } = entry;
+      if (kind !== "free") return it.task;
+      if (pool === "transformations") return {
+        free: true, ask: `Escribe una frase tuya (de tu trabajo o tu vida) con esta estructura: ${it.structure}.`,
+        prompt: `Como en: ${it.task.model}`, target: it.structure, model: it.task.model
+      };
+      return {
+        free: true, ask: `Escribe una frase tuya (de tu trabajo o tu vida) con «${it.answer}»${pool === "connectors" ? " o con otro conector de la misma función" : ""}.`,
+        prompt: it.example || it.task.model, target: it.answer, uses: it.task.uses, model: it.example || it.task.model
+      };
+    },
+
+    /* Comprueba la producción: exacta → bien · IA conectada → la corrige · si no, autoevaluación. */
+    checkTask() {
+      const c = this.s && this.s.current;
+      if (!c || c.checked || !TASK_KINDS.includes(this.kind)) return;
+      const ta = document.getElementById("attempt-text");
+      if (ta && !Voice.active) c.text = ta.value;
+      Voice.stop(() => {
+        if (!Session.s || Session.s.current !== c || c.checked) return;
+        c.checked = true; c.locked = true;
+        const task = this.taskOf();
+        const ev = C.Answer.evaluate(c.text, this.kind === "free" ? { uses: task.uses } : task);
+        c.eval = ev;
+        if (ev.empty) return this.finishTask("wrong", "skip");
+        if (ev.exact) return this.finishTask("ok", "offline");
+        if (!AI.ready()) { Views.render(); return; }
+        c.pending = true;
+        Views.render();
+        AI.check(this.aiPayload(task, c.text)).then((fb) => {
+          if (!Session.s || Session.s.current !== c) return;
+          c.pending = false; c.ai = fb;
+          this.finishTask(fb.verdict, "ai");
+        }).catch((e) => {
+          if (!Session.s || Session.s.current !== c) return;
+          c.pending = false; c.aiError = e.message;
+          Views.render();
+        });
+      });
+    },
+    aiPayload(task, text) {
+      const { pool, it } = this.entry, z = zoneOfPool(pool);
+      return {
+        zone: z ? z.title : D.POOL_LABEL[pool], step: this.kind === "free" ? "use" : "produce", level: this.s.level,
+        task: { ask: task.ask || "", prompt: task.prompt || "", key: task.key || "", frame: task.frame || "", target: task.target || it.answer || it.structure || "", model: task.model || "" },
+        text: String(text).slice(0, 400)
+      };
+    },
+    /* Autoevaluación (sin IA): 1 «No era así» · 2 «Casi» · 3 «Igual de bien». */
+    gradeTask(verdict) {
+      const c = this.s && this.s.current;
+      if (!c || !c.checked || c.pending || this.s.answered || !TASK_KINDS.includes(this.kind)) return;
+      this.finishTask(verdict, "self");
+    },
+    finishTask(verdict, source) {
+      const s = this.s, c = s.current;
+      if (s.answered) return;
+      c.verdict = verdict; c.source = source;
+      s.answered = true;
+      const q = C.Answer.quality(verdict), task = this.taskOf();
+      this.score(q >= 3, q, q < 3 ? { given: c.text.trim() || "(en blanco)", expected: task.model } : null);
+      if (this.kind === "free" && c.text.trim()) this.logGymProduction(c, task, q);
+      Views.render();
+    },
+    /* La frase libre de «Úsalo» llega al tutor (/fluidez-activa) como las de los retos. */
+    logGymProduction(c, task, q) {
+      const z = zoneOfPool(this.entry.pool), spoken = !!(c.voice && c.voice.ms >= 3000);
+      const p = C.State.normalizeProduction({
+        date: Util.today(), id: this.item.id, scenario: `Gimnasio · ${z ? z.title : ""}`, brief: task.ask, text: c.text,
+        spoken, secs: spoken ? Math.round(c.voice.ms / 1000) : 0, wpm: 0, score: q * 20, social: false
+      });
+      if (!p) return;
+      Store.state.productions = [...Store.state.productions, p].slice(-C.State.MAX_PRODUCTIONS);
+      Store.save();
+    },
+
     errorQueueSize() { return Object.values(this.errorQueue()).reduce((n, es) => n + es.length, 0); },
 
     /* ---- Persistencia de la sesión en curso (sobrevive a una recarga) ----
@@ -736,6 +923,8 @@
       this.s = { ...rest, queue, misses: (snap.misses || []).map(find).filter(Boolean), pausedAt: null };
       if (this.s.blockStartedAt) this.s.blockStartedAt += away;
       this.s.startedAt += away;
+      const cur = this.s.current;
+      if (cur && cur.pending) Object.assign(cur, { pending: false, checked: false, locked: false }); // la corrección se cortó al recargar
       if (this.s.phase === "item") this.startTimer();
       return true;
     },
@@ -785,6 +974,7 @@
         if (rec && rec.seen > 0) Object.assign(c, { mode: "dictation", dict: C.Dictation.pick(it.lines), gapAnswers: null });
       }
       if (kind === "card")      Object.assign(c, { revealed: false, text: "", voice: { ms: 0, words: 0 } });
+      if (TASK_KINDS.includes(kind)) Object.assign(c, { text: "", voice: { ms: 0, words: 0 }, checked: false });
       this.s.current = c;
       this.s.answered = false;
     },
@@ -1036,6 +1226,7 @@
       const s = this.s;
       this.stopTimer();
       Speech.stop();
+      if (s.mode === "gym" && s.zone) { Store.state.gym.last[s.zone] = Util.today(); Store.save(); }
       if (s.mode === "full") {
         Stats.registerSessionDay();
         Store.state.sessions.push({ date: Util.today(), ts: Date.now(), level: s.level, score: s.results });
@@ -1390,6 +1581,8 @@
 
         ${c1Hint}
 
+        ${this.gymCard()}
+
         ${levelCard}
 
         ${errorsCard}
@@ -1479,7 +1672,7 @@
         <div class="sticky top-0 z-10 -mx-4 sm:mx-0 px-4 sm:px-0 pt-4 pb-3 bg-zinc-950/90 backdrop-blur">
           <div class="flex items-center justify-between gap-3">
             <button data-action="abort" class="text-xs text-zinc-400 hover:text-zinc-100 transition">✕ Salir <kbd class="hidden sm:inline font-mono text-[10px] text-zinc-500">Esc</kbd></button>
-            <span class="font-mono text-[11px] ${a.text}">BLOQUE ${m.n} · MIN ${m.minutes}</span>
+            <span class="font-mono text-[11px] ${a.text}">${k === "gym" ? `GIMNASIO · ${Util.esc(((zoneOf(s.zone) || {}).title || "").toUpperCase())}` : `BLOQUE ${m.n} · MIN ${m.minutes}`}</span>
             <div id="timer" class="font-mono text-sm tabular-nums text-zinc-300 w-14 text-right">${Util.mmss(S.remaining())}</div>
           </div>
           <div id="exit-ask" role="alertdialog" aria-label="Confirmar salida" class="hidden mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
@@ -1501,6 +1694,7 @@
     },
 
     blockIntro(k) {
+      if (k === "gym" && Session.s.mode === "gym") return this.gymIntro();
       const m = D.BLOCK_META[k], a = accentOf(k), n = Session.blockLength;
       const unit = { review: "ítems", listening: n === 1 ? "audio" : "audios", fluency: n === 1 ? "reto" : "retos" }[k];
       const errMode = Session.s.mode === "errors";
@@ -1534,7 +1728,7 @@
       const used = blockSeconds(k) - Session.remaining();
       return `
         <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
-          <div class="font-mono text-xs ${a.text}">BLOQUE ${m.n} COMPLETADO</div>
+          <div class="font-mono text-xs ${a.text}">${k === "gym" ? "GIMNASIO COMPLETADO" : `BLOQUE ${m.n} COMPLETADO`}</div>
           <div class="mt-4 text-5xl font-semibold tabular-nums text-zinc-50">${p}%</div>
           <div class="mt-1 text-sm text-zinc-400">${r.ok} de ${r.total} correctos · ${Util.mmss(used)} min</div>
         </div>
@@ -1623,7 +1817,9 @@
       const filled = S.s.answered
         ? `<span class="${ok ? "text-emerald-300" : "text-sky-300"} font-semibold underline decoration-2 underline-offset-4">${Util.esc(it.answer)}</span>`
         : `<span class="inline-block min-w-[5rem] border-b-2 border-dashed border-sky-400/60 mx-1">&nbsp;</span>`;
-      const extra = pool === "grammar" ? [this.badge(it.topic, "bg-sky-500/10 text-sky-300")] : it.type && VOCAB_TYPE[it.type] ? [this.badge(VOCAB_TYPE[it.type] || it.type)] : [];
+      const extra = pool === "grammar" ? [this.badge(it.topic, "bg-sky-500/10 text-sky-300")]
+        : zoneOfPool(pool) ? [this.stepBadge(), this.gymBadge(pool, it)]
+        : it.type && VOCAB_TYPE[it.type] ? [this.badge(VOCAB_TYPE[it.type] || it.type)] : [];
       const info = pool === "grammar"
         ? `<p class="text-sm leading-relaxed text-zinc-200"><span class="font-semibold text-sky-300">Regla:</span> ${Util.esc(it.rule)}</p>`
         : `<div class="flex items-baseline gap-2 flex-wrap"><span class="text-lg font-semibold text-sky-300">${Util.esc(it.answer)}</span><span class="text-sm text-zinc-400">— ${Util.esc(it.meaningEs)}</span></div>
@@ -1675,6 +1871,164 @@
             <div class="text-emerald-300">${Util.esc(it.right)}</div>
           </div>${this.speakBtn(it.right)}`) : ""}
         ${this.footer("Siguiente", S.s.answered)}`;
+    },
+
+    /* ---- Gimnasio ---- */
+    stepBadge() {
+      if (!Session.s || Session.s.mode !== "gym") return "";
+      const k = Session.kind;
+      const [n, t] = k === "free" ? ["3", "Úsalo"] : k === "transform" ? ["2", "Produce"] : ["1", "Reconoce"];
+      return this.badge(`${n} · ${t}`, "bg-zinc-100/10 text-zinc-200");
+    },
+    gymBadge(pool, it) {
+      if (pool === "connectors") return this.badge(D.CONNECTOR_FUNCTIONS[it.fn] || it.fn, "bg-sky-500/10 text-sky-300");
+      if (pool === "idioms") return this.badge(D.IDIOM_REGISTERS[it.register] || it.register, "bg-emerald-500/10 text-emerald-300");
+      if (pool === "transformations") return this.badge(it.structure, "bg-violet-500/10 text-violet-300");
+      return "";
+    },
+
+    gymCard() {
+      if (!GYM.length) return "";
+      const zones = Stats.zones(), today = Util.today(), sug = C.Gym.suggest(zones, today);
+      const cells = zones.map((z) => {
+        const a = ACCENT[z.accent] || ACCENT.sky, done = z.last === today, isSug = z.id === sug;
+        const tag = done ? `<span class="text-emerald-400">✓ hoy</span>`
+          : isSug ? `<span class="rounded-full ${a.soft} ${a.text} px-2 py-0.5 text-[11px] font-semibold">Hoy te toca</span>`
+          : `<span class="text-zinc-600 group-hover:text-zinc-300 transition">→</span>`;
+        return `<button data-action="gym" data-zone="${z.id}" class="group text-left rounded-xl border ${isSug && !done ? a.border : "border-zinc-800"} bg-zinc-900/60 hover:border-zinc-600 hover:bg-zinc-900 p-4 transition">
+          <div class="flex items-center justify-between gap-2"><span class="text-sm font-medium ${a.text}">${Util.esc(z.title)}</span><span class="text-xs shrink-0">${tag}</span></div>
+          <div class="mt-1 text-xs text-zinc-500 leading-snug">${Util.esc(z.subtitle)}</div>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+            <span>${z.stars === null ? "Sin datos aún" : this.stars(z.stars)}</span>
+            <span class="tabular-nums">${z.mastered}/${z.size} dominados${z.errors ? ` · <span class="text-rose-300">${Util.plural(z.errors, "patrón", "patrones")} a vigilar</span>` : ""}</span>
+          </div></button>`;
+      }).join("");
+      const field = "rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40";
+      const ai = AI.on
+        ? `<div class="mt-4 flex flex-wrap items-center gap-3 text-xs"><span class="text-emerald-300">✓ Corrección con IA conectada</span>
+            <button data-action="ai-off" class="text-zinc-500 hover:text-rose-300 transition">Desconectar este dispositivo</button></div>`
+        : `<details class="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/40 p-4 text-xs text-zinc-400">
+            <summary class="cursor-pointer text-zinc-300">Activar la corrección con IA (opcional)</summary>
+            <p class="mt-2 leading-relaxed">Con la IA, tus frases de «Produce» y «Úsalo» reciben una corrección de verdad: qué falla, por qué y cómo lo diría un nativo. Sin ella, ves la respuesta modelo y te autoevalúas. Se configura una vez (README · Corrección con IA) y la llave se queda solo en este dispositivo.</p>
+            <div class="mt-3 grid gap-2 sm:grid-cols-[1.4fr_1fr_auto]">
+              <input id="ai-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…workers.dev" class="${field}">
+              <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Llave de acceso" class="${field}">
+              <button data-action="ai-connect" class="rounded-lg bg-sky-300 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-sky-200 transition">Conectar</button>
+            </div>
+            <p id="ai-msg" class="mt-2 empty:hidden"></p>
+          </details>`;
+      return `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-sm font-semibold text-zinc-200">Gimnasio <span class="font-normal text-zinc-500">· 5 min por zona</span></h2>
+            <span class="text-xs text-zinc-500">Fuera de la sesión diaria · la zona de hoy mete 1 ítem en tu repaso</span>
+          </div>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">${cells}</div>
+          ${ai}
+        </div>`;
+    },
+
+    gymIntro() {
+      const s = Session.s, z = zoneOf(s.zone), a = accentOf("gym"), q = s.queue.gym;
+      const nR = q.filter((e) => e.kind === "gap").length, nP = q.filter((e) => e.kind === "transform").length;
+      const produce = z.pool === "transformations"
+        ? "reescribe la frase con la palabra clave, sin cambiarla (2–5 palabras)."
+        : "dilo tú, hablando o escribiendo, con el elemento de la zona.";
+      return `
+        <div class="rounded-2xl border ${a.border} ${a.soft} p-6 sm:p-8">
+          <div class="font-mono text-xs ${a.text}">GIMNASIO · ${q.length} ítems · unos 5 min · NIVEL ${s.level.toUpperCase()}</div>
+          <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-50">${Util.esc(z.title)}</h2>
+          <p class="mt-1 text-sm text-zinc-400">${Util.esc(z.subtitle)}</p>
+          <ol class="mt-5 space-y-2 text-sm leading-relaxed text-zinc-300">
+            ${nR ? `<li><strong class="text-zinc-100">1 · Reconoce</strong> (${nR}): elige la opción que diría un nativo.</li>` : ""}
+            ${nP ? `<li><strong class="text-zinc-100">2 · Produce</strong> (${nP}): ${produce}</li>` : ""}
+            <li><strong class="text-zinc-100">3 · Úsalo</strong> (1): una frase tuya, de tu trabajo o de tu vida. Es el paso que convierte lo que reconoces en lo que dices.</li>
+          </ol>
+          <p class="mt-4 text-xs text-zinc-500">${AI.on
+            ? "Tus frases las corrige la IA (Claude) si no coinciden con la respuesta esperada. No escribas datos reales de la empresa."
+            : "Sin corrección con IA: si tu frase no coincide con la esperada, verás la modelo y te autoevalúas. Puedes activar la IA en el panel."}</p>
+        </div>
+        ${this.footer("Empezar", true)}`;
+    },
+
+    item_transform() { return this.taskItem(); },
+    item_free() { return this.taskItem(); },
+
+    /* Producción del Gimnasio (Produce / Úsalo): escribir o dictar → comprobar → feedback. */
+    taskItem() {
+      const S = Session, { pool, it, kind } = S.entry, c = S.s.current, t = S.taskOf(), free = kind === "free";
+      const kt = pool === "transformations" && !free;
+      const head = this.itemHead([this.stepBadge(), free ? "" : this.gymBadge(pool, it)]);
+      const ask = t.ask || (kt ? "Completa la segunda frase para que signifique lo mismo que la primera. Usa la palabra clave sin cambiarla." : "");
+      const label = free ? "Ejemplo" : kt ? "Frase original" : pool === "idioms" ? "Situación" : "Dilo de otra forma";
+      const fill = (txt, cls) => Util.esc(t.frame.split("___")[0]) + `<span class="${cls}">${txt}</span>` + Util.esc(t.frame.split("___")[1]);
+      const frame = kt ? `<div class="flex items-center gap-2"><span class="text-[11px] uppercase tracking-wider text-zinc-500">Palabra clave</span>
+            <span class="rounded-md border border-violet-400/40 bg-violet-400/10 px-2 py-0.5 font-mono text-sm font-semibold text-violet-200">${Util.esc(t.key)}</span></div>
+          <p class="text-lg leading-relaxed text-zinc-200" lang="en">${S.s.answered
+            ? fill(Util.esc(t.accepted[0]), "font-semibold text-emerald-300 underline decoration-2 underline-offset-4")
+            : fill("&nbsp;", "inline-block min-w-[6rem] border-b-2 border-dashed border-violet-400/60 mx-1")}</p>` : "";
+      const card = `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 mb-5 space-y-3">
+          ${ask ? `<p class="text-sm text-zinc-300">${Util.esc(ask)}</p>` : ""}
+          <div><div class="text-[11px] uppercase tracking-wider text-zinc-500">${label}</div>
+          <p class="mt-1.5 text-lg text-zinc-100" ${pool === "idioms" && !free ? "" : `lang="en"`}>${Util.esc(t.prompt)}</p></div>
+          ${frame}
+        </div>`;
+
+      if (!c.checked) {
+        const ph = kt ? "Lo que va en el hueco (2–5 palabras, con la palabra clave)…" : "Tu frase en inglés… (Enter para comprobar)";
+        return `${head}${card}
+          ${this.voiceControls("attempt")}
+          <textarea id="attempt-text" rows="2" lang="en" spellcheck="false" autocomplete="off" placeholder="${ph}"
+            class="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40">${Util.esc(c.text || "")}</textarea>
+          ${free && AI.on ? `<p class="mt-2 text-[11px] text-zinc-500">🔒 La frase se envía a la IA para corregirla: no escribas datos reales de la empresa.</p>` : ""}
+          ${this.footer("Comprobar", true, "check-task", "En blanco = no lo sé")}`;
+      }
+
+      if (c.pending) return `${head}${card}
+        <div class="rounded-xl border border-sky-400/30 bg-sky-400/5 p-5 text-sm text-sky-100"><span class="animate-pulse">Corrigiendo con IA…</span></div>
+        ${this.footer("Siguiente", false, "next", "Un momento")}`;
+
+      const yours = c.text.trim() ? `<p class="text-sm"><span class="text-zinc-500">Tu versión:</span> <span class="text-zinc-100">${Util.esc(c.text)}</span></p>` : "";
+      const expected = kt ? t.accepted.join(" / ") : t.model;
+
+      if (!S.s.answered) {
+        const used = c.eval && c.eval.used === false
+          ? `<p class="text-xs text-amber-300">No veo ninguna de las expresiones que se pedían (${Util.esc((t.uses || []).slice(0, 4).join(", "))}…).</p>`
+          : c.eval && c.eval.used ? `<p class="text-xs text-emerald-300">✓ Has usado una expresión de las que se pedían.</p>` : "";
+        return `${head}${card}
+          <div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3 fade-in">
+            ${c.aiError ? `<p class="text-xs text-amber-300">${Util.esc(c.aiError)} Compárala tú con la modelo.</p>` : ""}
+            ${yours}${used}
+            <p class="text-sm"><span class="text-zinc-500">${kt ? "Respuesta esperada" : "Una versión modelo"}:</span> <span class="text-emerald-200" lang="en">${Util.esc(expected)}</span></p>
+            <p class="text-xs text-zinc-500">¿La tuya dice lo mismo y es correcta?</p>
+            <div class="grid grid-cols-3 gap-2 sm:gap-3">
+              <button data-action="grade-task" data-v="wrong" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-sm font-medium text-rose-200 hover:bg-rose-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-rose-300/60 mr-1">1</kbd>No era así</button>
+              <button data-action="grade-task" data-v="almost" class="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-3 text-sm font-medium text-amber-200 hover:bg-amber-400/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-amber-300/60 mr-1">2</kbd>Casi</button>
+              <button data-action="grade-task" data-v="ok" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-3 text-sm font-medium text-emerald-200 hover:bg-emerald-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-emerald-300/60 mr-1">3</kbd>Igual de bien</button>
+            </div>
+          </div>
+          ${this.footer("Siguiente", false, "next", "¿Cómo te ha salido?")}`;
+      }
+
+      const v = c.verdict, tone = v === "ok" ? "emerald" : v === "almost" ? "amber" : "rose";
+      const title = c.source === "skip" ? "Sin respuesta" : v === "ok" ? "Correcto" : v === "almost" ? "Casi" : "No exactamente";
+      const source = { ai: "Corregido con IA", offline: "Coincide con la respuesta esperada", self: "Autoevaluado" }[c.source] || "";
+      const f = c.ai;
+      const aiHtml = f ? `
+          ${f.corrected && C.Answer.norm(f.corrected) !== C.Answer.norm(c.text) ? `<p class="text-sm"><span class="text-zinc-500">Corrección:</span> <span class="text-zinc-50" lang="en">${Util.esc(f.corrected)}</span></p>` : ""}
+          ${f.why_es ? `<p class="text-sm leading-relaxed text-zinc-300">${Util.esc(f.why_es)}</p>` : ""}
+          ${f.more_natural ? `<p class="text-sm"><span class="text-zinc-500">Más natural:</span> <span class="text-sky-200" lang="en">${Util.esc(f.more_natural)}</span></p>` : ""}
+          ${f.register_note ? `<p class="text-xs text-zinc-400">${Util.esc(f.register_note)}</p>` : ""}` : "";
+      const colors = { emerald: "border-emerald-500/30 bg-emerald-500/5 text-emerald-400", amber: "border-amber-400/30 bg-amber-400/5 text-amber-300", rose: "border-rose-500/30 bg-rose-500/5 text-rose-400" }[tone].split(" ");
+      return `${head}${card}
+        <div class="rounded-xl border ${colors[0]} ${colors[1]} p-5 space-y-3 fade-in">
+          <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-semibold uppercase tracking-wider ${colors[2]}">${title}</span>${source ? `<span class="text-[11px] text-zinc-500">${source}</span>` : ""}</div>
+          ${yours}${aiHtml}
+          <p class="text-sm"><span class="text-zinc-500">${kt ? "Frase completa" : "Modelo"}:</span> <span class="text-zinc-100" lang="en">${Util.esc(t.model)}</span></p>
+          ${!free && it.meaningEs ? `<p class="text-sm leading-relaxed text-zinc-400">${Util.esc(it.meaningEs)}</p>` : ""}
+          <div class="flex gap-4">${this.speakBtn(f && f.corrected && v !== "ok" ? f.corrected : t.model)}</div>
+          ${v !== "ok" ? `<p class="text-xs text-zinc-500">Repite la versión buena en voz alta 2 veces: volverá en tus próximos repasos.</p>` : ""}
+        </div>
+        ${this.footer("Siguiente", true)}`;
     },
 
     /* Shadowing: cada frase con su voz; se repite en voz alta justo detrás. */
@@ -2057,6 +2411,13 @@
           <div class="text-[11px] uppercase tracking-wider text-zinc-500">Delivery</div>${pace}${hedgeHtml}</div>`;
     },
 
+    /* Tras un drill del Gimnasio: la siguiente zona sugerida, si queda alguna por hacer hoy. */
+    gymNext() {
+      const zones = Stats.zones(), today = Util.today(), next = zoneOf(C.Gym.suggest(zones, today));
+      if (!next || next.id === Session.s.zone || (zones.find((z) => z.id === next.id) || {}).last === today) return "";
+      return `<div class="mt-5"><button data-action="gym" data-zone="${next.id}" class="rounded-full border border-zinc-700 px-4 py-1.5 text-sm text-zinc-200 hover:border-zinc-500 transition">Otra zona: ${Util.esc(next.title)} →</button></div>`;
+    },
+
     /* ---- SUMMARY ---- */
     summary() {
       const s = Session.s;
@@ -2070,7 +2431,8 @@
 
       const rows = s.blocks.map((k) => {
         const m = D.BLOCK_META[k], a = accentOf(k), r = s.results[k], bp = Util.pct(r.ok, r.total);
-        return `<div class="space-y-2"><div class="flex justify-between text-sm"><span><span class="font-mono text-xs ${a.text}">B${m.n}</span> <span class="text-zinc-200">${m.title}</span></span>
+        const title = k === "gym" ? `Gimnasio · ${Util.esc((zoneOf(s.zone) || {}).title || "")}` : m.title;
+        return `<div class="space-y-2"><div class="flex justify-between text-sm"><span><span class="font-mono text-xs ${a.text}">${k === "gym" ? "G" : `B${m.n}`}</span> <span class="text-zinc-200">${title}</span></span>
           <span class="tabular-nums text-zinc-300">${r.ok}/${r.total}</span></div>${this.bar(bp, a.bg)}</div>`;
       }).join("");
 
@@ -2083,6 +2445,8 @@
           case "listen": return `<span class="text-zinc-100">Audio: ${Util.esc(it.title)}</span> <span class="text-zinc-500">· volverá para que lo escuches de nuevo</span>`;
           case "challenge": return `<span class="text-zinc-100">Reto: ${Util.esc(D.SCENARIOS[it.scenario])}</span> <span class="text-zinc-500">· repásalo con la respuesta modelo</span>`;
           case "card": return `<span class="text-zinc-500">${Util.esc(it.es)}</span> → <span class="text-zinc-100">${Util.esc(it.en)}</span>`;
+          case "transform": return `<span class="text-zinc-500">${Util.esc(it.task.prompt)}</span> → <span class="text-zinc-100">${Util.esc(it.task.model)}</span>`;
+          case "free": return `<span class="text-zinc-100">Tu frase con «${Util.esc(it.answer || it.structure)}»</span> <span class="text-zinc-500">· vuelve a intentarlo en el próximo drill</span>`;
           default: return "";
         }
       };
@@ -2108,7 +2472,7 @@
               <ol class="mt-2 space-y-1.5 text-sm text-zinc-300 list-decimal list-inside">${focus.map((f) => `<li>${Util.esc(f.p.label)} <span class="text-xs text-zinc-500">· ${Util.plural(f.active, "fallo", "fallos")}</span></li>`).join("")}</ol></div>` : ""}
           </div>`
         : "";
-      const modeLabel = { full: "Sesión completada", drill: "Refuerzo completado", errors: "Repaso de errores completado" }[s.mode] || "Completado";
+      const modeLabel = { full: "Sesión completada", drill: "Refuerzo completado", errors: "Repaso de errores completado", gym: "Gimnasio completado" }[s.mode] || "Completado";
 
       return `
       <section class="max-w-2xl mx-auto space-y-6 fade-in pt-4">
@@ -2116,6 +2480,7 @@
           <p class="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">${modeLabel} · ${minutes} min · ${s.level.toUpperCase()}</p>
           <div class="mt-4 text-6xl font-semibold tabular-nums text-zinc-50">${p}%</div>
           <p class="mt-2 text-sm text-zinc-400">${verdict}</p>
+          ${s.mode === "gym" ? this.gymNext() : ""}
           ${s.mode === "full" ? `<div class="mt-5 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-4 py-1.5 text-sm text-amber-200">Racha: <strong class="tabular-nums">${st.current}</strong> ${st.current === 1 ? "día" : "días"}</div>` : ""}
         </div>
         <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-4">${rows}</div>
@@ -2139,6 +2504,7 @@
     init() {
       Store.load();
       Nube.load();
+      AI.load();
       Store.requestPersist();
       Speech.init();
       this.bind();
@@ -2259,6 +2625,18 @@
           case "reveal": Session.revealCard(); break;
           case "grade": Session.gradeCard(Number(el.dataset.q)); break;
           case "drill-errors": Session.start("errors"); break;
+          case "gym": Session.s = null; Session.clearSnapshot(); Session.start("gym", el.dataset.zone); break;
+          case "check-task": Session.checkTask(); break;
+          case "grade-task": Session.gradeTask(el.dataset.v); break;
+          case "ai-connect": {
+            const msg = document.getElementById("ai-msg");
+            if (msg) { msg.className = "mt-2 text-zinc-400"; msg.textContent = "Conectando…"; }
+            AI.connect((document.getElementById("ai-url") || {}).value, (document.getElementById("ai-key") || {}).value)
+              .then(() => this.go("home"))
+              .catch((err) => { const m = document.getElementById("ai-msg"); if (m) { m.className = "mt-2 text-rose-300"; m.textContent = err.message; } });
+            break;
+          }
+          case "ai-off": AI.disconnect(); this.go("home"); break;
           case "next": Session.next(); break;
           case "evaluate": Session.evaluateChallenge(); break;
           case "finish-challenge": Session.finishChallenge(); break;
@@ -2357,7 +2735,9 @@
         if (e.key === "Escape") { e.preventDefault(); Session.requestExit(); return; }
         if (e.target.id === "attempt-text" && e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
-          if (Session.kind === "card") Session.revealCard(); else Session.showOptions();
+          if (Session.kind === "card") Session.revealCard();
+          else if (TASK_KINDS.includes(Session.kind)) Session.checkTask();
+          else Session.showOptions();
           return;
         }
         if (e.target.dataset && e.target.dataset.gap !== undefined && e.key === "Enter") {
@@ -2369,6 +2749,7 @@
         if (typing) return;
         if (/^[1-4]$/.test(e.key) && OPTION_KINDS.includes(Session.kind)) { Session.choose(Number(e.key) - 1); return; }
         if (/^[1-3]$/.test(e.key) && Session.kind === "card" && Session.s.current.revealed && !Session.s.answered) { Session.gradeCard([1, 3, 5][Number(e.key) - 1]); return; }
+        if (/^[1-3]$/.test(e.key) && TASK_KINDS.includes(Session.kind) && Session.s.current.checked && !Session.s.answered) { Session.gradeTask(["wrong", "almost", "ok"][Number(e.key) - 1]); return; }
         if (e.key === "Enter") {
           const btn = document.getElementById("primary-btn");
           if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }

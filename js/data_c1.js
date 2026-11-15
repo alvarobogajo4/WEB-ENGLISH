@@ -47,7 +47,42 @@ window.E20_DATA = {
   BLOCK_META: {
     review:    { n: 1, minutes: "00–04", seconds: 240, title: "Repaso exprés", subtitle: "Frases, vocabulario y gramática: primero lo dices, luego lo compruebas", accent: "amber" },
     listening: { n: 2, minutes: "04–08", seconds: 240, title: "Oído", subtitle: "Mark, Sarah y Jake: entender, dictado y shadowing", accent: "violet" },
-    fluency:   { n: 3, minutes: "08–20", seconds: 720, title: "Soltura 4/3/2", subtitle: "Lo mismo tres veces, cada vez más rápido y con los mismos chunks", accent: "emerald" }
+    fluency:   { n: 3, minutes: "08–20", seconds: 720, title: "Soltura 4/3/2", subtitle: "Lo mismo tres veces, cada vez más rápido y con los mismos chunks", accent: "emerald" },
+    // Fuera de la sesión diaria: micro-drills de una zona (ver GYM_ZONES).
+    gym:       { n: "G", minutes: "0–5", seconds: 300, title: "Gimnasio", subtitle: "Reconoce, produce y úsalo en una frase tuya", accent: "sky" }
+  },
+
+  /* Gimnasio: zonas de 5 minutos para entrenar una destreza a propósito, fuera de
+   * la sesión de 20. Cada drill: «Reconoce» (hueco con opciones) → «Produce»
+   * (lo dices tú con el elemento de la zona) → «Úsalo» (una frase tuya, corregida
+   * con IA si está conectada). Cada día la app sugiere la zona más débil y mete
+   * 1 ítem suyo en el repaso exprés de la sesión diaria. */
+  GYM_ZONES: [
+    { id: "connectors", pool: "connectors", title: "Conectores y discurso", subtitle: "Enlaza ideas como un C1: contraste, concesión, causa, consecuencia…", accent: "sky", recognize: 4, produce: 4 },
+    { id: "phrasal", pool: "phrasalVerbs", title: "Phrasal verbs", subtitle: "Los que de verdad usan los nativos, en contexto y con su significado", accent: "amber", recognize: 4, produce: 4 },
+    { id: "reformulate", pool: "transformations", title: "Reformular", subtitle: "Di lo mismo de otra forma con una palabra clave: rango gramatical", accent: "violet", recognize: 0, produce: 7 },
+    { id: "idioms", pool: "idioms", title: "Expresiones e idioms", subtitle: "Idioms actuales, no de libro antiguo, con el registro adecuado", accent: "emerald", recognize: 4, produce: 3 }
+  ],
+
+  CONNECTOR_FUNCTIONS: {
+    contrast:   "Contraste",
+    concession: "Concesión",
+    cause:      "Causa",
+    result:     "Consecuencia",
+    addition:   "Añadir",
+    example:    "Ejemplificar",
+    sequence:   "Ordenar",
+    conclusion: "Concluir",
+    reformulate: "Reformular",
+    condition:  "Condición",
+    purpose:    "Finalidad"
+  },
+
+  IDIOM_REGISTERS: {
+    friends:      "Con amigos",
+    work:         "En el trabajo",
+    presentation: "En una presentación",
+    any:          "Cualquier contexto"
   },
 
   /* Pool → bloque de la sesión y nivel por defecto si el ítem no lo indica. */
@@ -55,11 +90,13 @@ window.E20_DATA = {
     meetingMoves: "review", conversation: "review", everydayVocab: "review", hrVocab: "review", registerUpgrade: "review", collocations: "review", custom: "review",
     grammar: "review", traps: "review",
     listening: "listening",
-    challenges: "fluency"
+    challenges: "fluency",
+    connectors: "gym", phrasalVerbs: "gym", transformations: "gym", idioms: "gym"
   },
   POOL_DEFAULT_LEVEL: {
     meetingMoves: "b2", conversation: "b2", everydayVocab: "b2", hrVocab: "b2", registerUpgrade: "c1", collocations: "c1", custom: "b2",
-    grammar: "b2", traps: "b2", listening: "b2", challenges: "c1"
+    grammar: "b2", traps: "b2", listening: "b2", challenges: "c1",
+    connectors: "b2", phrasalVerbs: "b2", transformations: "b2", idioms: "b2"
   },
 
   /* Cuántos ítems de cada pool entran en una sesión, según el nivel elegido.
@@ -78,7 +115,8 @@ window.E20_DATA = {
   POOL_LABEL: {
     meetingMoves: "Frase de reunión", conversation: "Conversación", everydayVocab: "Vocabulario amplio", hrVocab: "HR Analytics", registerUpgrade: "Registro C1",
     collocations: "Phrasal / colocación", custom: "Mi vocabulario", grammar: "Gramática", traps: "Trampa del español",
-    listening: "Listening", challenges: "Reto"
+    listening: "Listening", challenges: "Reto",
+    connectors: "Conector", phrasalVerbs: "Phrasal verb", transformations: "Reformular", idioms: "Expresión"
   },
 
   SPEAKERS: {
@@ -2326,7 +2364,21 @@ window.E20_DATA = {
           { t: "I'd better dash", es: "tengo que salir corriendo" },
           { t: "grab lunch", es: "comer algo juntos" }
         ] }
-    ]
+    ],
+
+    /* ------------------------------------------------------------------------
+     * GIMNASIO (contenido en js/content/lote-04.js y lote-05.js)
+     * Todos los ítems llevan `task` para el paso «Produce»:
+     *   { prompt, model, accepted?: [..], uses?: [..], key?, frame? }
+     *   accepted → respuestas exactas (reformular: lo que va en el hueco de frame)
+     *   uses     → la frase debe contener alguna de estas expresiones
+     * connectors / phrasalVerbs / idioms llevan además el formato hueco
+     * (sentence con "___", answer, options, meaningEs) para el paso «Reconoce».
+     * --------------------------------------------------------------------- */
+    connectors: [],
+    phrasalVerbs: [],
+    transformations: [],
+    idioms: []
   }
 };
 
