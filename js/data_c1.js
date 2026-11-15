@@ -49,10 +49,10 @@ window.E20_DATA = {
     listening: { n: 2, minutes: "04–08", seconds: 240, title: "Oído", subtitle: "Mark, Sarah y Jake: entender, dictado y shadowing", accent: "violet" },
     fluency:   { n: 3, minutes: "08–20", seconds: 720, title: "Soltura 4/3/2", subtitle: "Lo mismo tres veces, cada vez más rápido y con los mismos chunks", accent: "emerald" },
     // Fuera de la sesión diaria: micro-drills de una zona (ver GYM_ZONES).
-    gym:       { n: "G", minutes: "0–5", seconds: 300, title: "Gimnasio", subtitle: "Reconoce, produce y úsalo en una frase tuya", accent: "sky" }
+    gym:       { n: "G", minutes: "0–5", seconds: 300, title: "Skills Lab", subtitle: "Reconoce, produce y úsalo en una frase tuya", accent: "sky" }
   },
 
-  /* Gimnasio: zonas de 5 minutos para entrenar una destreza a propósito, fuera de
+  /* Skills Lab: zonas de 5 minutos para entrenar una destreza a propósito, fuera de
    * la sesión de 20. Cada drill: «Reconoce» (hueco con opciones) → «Produce»
    * (lo dices tú con el elemento de la zona) → «Úsalo» (una frase tuya, corregida
    * con IA si está conectada). Cada día la app sugiere la zona más débil y mete
@@ -2367,7 +2367,7 @@ window.E20_DATA = {
     ],
 
     /* ------------------------------------------------------------------------
-     * GIMNASIO (contenido en js/content/lote-04.js y lote-05.js)
+     * SKILLS LAB (contenido en js/content/lote-04.js y lote-05.js)
      * Todos los ítems llevan `task` para el paso «Produce»:
      *   { prompt, model, accepted?: [..], uses?: [..], key?, frame? }
      *   accepted → respuestas exactas (reformular: lo que va en el hueco de frame)

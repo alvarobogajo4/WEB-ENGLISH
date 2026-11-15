@@ -145,7 +145,7 @@ for (const it of D.BLOCKS.challenges || []) {
   if (h.length) warn(it.id, `la modelAnswer contiene muletillas: ${h.map((x) => x.t).join(", ")}`);
 }
 
-/* ---- Gimnasio ---- */
+/* ---- Skills Lab ---- */
 const { Answer } = require("../js/core.js");
 const GYM_POOLS = { connectors: "fn", phrasalVerbs: "base", transformations: "structure", idioms: "register" };
 for (const z of D.GYM_ZONES || []) {

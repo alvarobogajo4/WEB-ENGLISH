@@ -2,7 +2,7 @@
   "name": "english20-corrector",
   "private": true,
   "type": "module",
-  "description": "Corrector con IA (Claude) para el Gimnasio de English 20 Minutes",
+  "description": "Corrector con IA (Claude) para el Skills Lab de English 20 Minutes",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"

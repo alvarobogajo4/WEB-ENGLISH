@@ -1,4 +1,4 @@
-/* Lote 04 · noviembre 2026 — Gimnasio: Conectores y discurso + Phrasal verbs.
+/* Lote 04 · noviembre 2026 — Skills Lab: Conectores y discurso + Phrasal verbs.
  * Conectores: por función (contraste, concesión, causa…), con el registro en
  * meaningEs (hablado / escrito / formal). Phrasal verbs: los de uso real en el
  * trabajo y en la vida diaria, separados de las colocaciones del repaso.

@@ -36,11 +36,11 @@
     meetingMoves: "move", conversation: "move", traps: "trap", listening: "listen", challenges: "challenge", custom: "card",
     connectors: "gap", phrasalVerbs: "gap", idioms: "gap", transformations: "transform"
   };
-  /* Gimnasio: zonas fuera de la sesión diaria (ver GYM_ZONES en data_c1.js). */
+  /* Skills Lab: zonas fuera de la sesión diaria (ver GYM_ZONES en data_c1.js). */
   const GYM = D.GYM_ZONES || [];
   const zoneOf = (id) => GYM.find((z) => z.id === id) || null;
   const zoneOfPool = (pool) => GYM.find((z) => z.pool === pool) || null;
-  // Un ítem del Gimnasio se reconoce (hueco con opciones) si tiene sentence; si no, se produce.
+  // Un ítem del Skills Lab se reconoce (hueco con opciones) si tiene sentence; si no, se produce.
   const gymKind = (it) => (it.sentence ? "gap" : "transform");
   const TASK_KINDS = ["transform", "free"]; // producción corregida offline / con IA / autoevaluada
   const VOCAB_TYPE = { phrasal: "Phrasal verb", idiom: "Expresión", collocation: "Colocación", word: "Palabra" };
@@ -469,7 +469,7 @@
       return { byBlock, byDomain, mastered, totalItems: Object.keys(index).length };
     },
 
-    /* Gimnasio: dominio, patrones de error activos y último día de cada zona. */
+    /* Skills Lab: dominio, patrones de error activos y último día de cada zona. */
     zones() {
       const today = Util.today(), items = Store.state.items;
       const active = new Set(C.Errors.ranked(Store.state.errors, today).map((x) => x.key));
@@ -743,7 +743,7 @@
               const have = new Set(entries.map((e) => e.it.id));
               entries.push(...SRS.pick(pool, 1, level, false, weak).filter((it) => !have.has(it.id)).map((it) => ({ pool, kind: POOL_KIND[pool], it })));
             }
-            // Zona del Gimnasio sugerida hoy: 1 ítem más en la sesión diaria.
+            // Zona del Skills Lab sugerida hoy: 1 ítem más en la sesión diaria.
             const gz = mode === "full" ? zoneOf(Stats.suggestedZone()) : null;
             if (gz) {
               const have = new Set(entries.map((e) => e.it.id));
@@ -782,7 +782,7 @@
       for (const k of ERROR_BLOCKS) {
         const entries = [];
         for (const pool of Object.keys(D.POOL_BLOCK)) {
-          // Los patrones del Gimnasio también se repasan aquí (en su formato de reconocer o producir).
+          // Los patrones del Skills Lab también se repasan aquí (en su formato de reconocer o producir).
           const gym = D.POOL_BLOCK[pool] === "gym";
           if (D.POOL_BLOCK[pool] !== k && !(gym && k === "review")) continue;
           for (const it of Content.pool(pool)) if (weak.has(Content.patternOf(pool, it).key)) entries.push({ pool, kind: gym ? gymKind(it) : POOL_KIND[pool], it });
@@ -877,7 +877,7 @@
     logGymProduction(c, task, q) {
       const z = zoneOfPool(this.entry.pool), spoken = !!(c.voice && c.voice.ms >= 3000);
       const p = C.State.normalizeProduction({
-        date: Util.today(), id: this.item.id, scenario: `Gimnasio · ${z ? z.title : ""}`, brief: task.ask, text: c.text,
+        date: Util.today(), id: this.item.id, scenario: `Skills Lab · ${z ? z.title : ""}`, brief: task.ask, text: c.text,
         spoken, secs: spoken ? Math.round(c.voice.ms / 1000) : 0, wpm: 0, score: q * 20, social: false
       });
       if (!p) return;
@@ -1672,7 +1672,7 @@
         <div class="sticky top-0 z-10 -mx-4 sm:mx-0 px-4 sm:px-0 pt-4 pb-3 bg-zinc-950/90 backdrop-blur">
           <div class="flex items-center justify-between gap-3">
             <button data-action="abort" class="text-xs text-zinc-400 hover:text-zinc-100 transition">✕ Salir <kbd class="hidden sm:inline font-mono text-[10px] text-zinc-500">Esc</kbd></button>
-            <span class="font-mono text-[11px] ${a.text}">${k === "gym" ? `GIMNASIO · ${Util.esc(((zoneOf(s.zone) || {}).title || "").toUpperCase())}` : `BLOQUE ${m.n} · MIN ${m.minutes}`}</span>
+            <span class="font-mono text-[11px] ${a.text}">${k === "gym" ? `SKILLS LAB · ${Util.esc(((zoneOf(s.zone) || {}).title || "").toUpperCase())}` : `BLOQUE ${m.n} · MIN ${m.minutes}`}</span>
             <div id="timer" class="font-mono text-sm tabular-nums text-zinc-300 w-14 text-right">${Util.mmss(S.remaining())}</div>
           </div>
           <div id="exit-ask" role="alertdialog" aria-label="Confirmar salida" class="hidden mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
@@ -1728,7 +1728,7 @@
       const used = blockSeconds(k) - Session.remaining();
       return `
         <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
-          <div class="font-mono text-xs ${a.text}">${k === "gym" ? "GIMNASIO COMPLETADO" : `BLOQUE ${m.n} COMPLETADO`}</div>
+          <div class="font-mono text-xs ${a.text}">${k === "gym" ? "SKILLS LAB COMPLETADO" : `BLOQUE ${m.n} COMPLETADO`}</div>
           <div class="mt-4 text-5xl font-semibold tabular-nums text-zinc-50">${p}%</div>
           <div class="mt-1 text-sm text-zinc-400">${r.ok} de ${r.total} correctos · ${Util.mmss(used)} min</div>
         </div>
@@ -1873,7 +1873,7 @@
         ${this.footer("Siguiente", S.s.answered)}`;
     },
 
-    /* ---- Gimnasio ---- */
+    /* ---- Skills Lab ---- */
     stepBadge() {
       if (!Session.s || Session.s.mode !== "gym") return "";
       const k = Session.kind;
@@ -1919,7 +1919,7 @@
           </details>`;
       return `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 class="text-sm font-semibold text-zinc-200">Gimnasio <span class="font-normal text-zinc-500">· 5 min por zona</span></h2>
+            <h2 class="text-sm font-semibold text-zinc-200">Skills Lab <span class="font-normal text-zinc-500">· 5 min por zona</span></h2>
             <span class="text-xs text-zinc-500">Fuera de la sesión diaria · la zona de hoy mete 1 ítem en tu repaso</span>
           </div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2">${cells}</div>
@@ -1935,7 +1935,7 @@
         : "dilo tú, hablando o escribiendo, con el elemento de la zona.";
       return `
         <div class="rounded-2xl border ${a.border} ${a.soft} p-6 sm:p-8">
-          <div class="font-mono text-xs ${a.text}">GIMNASIO · ${q.length} ítems · unos 5 min · NIVEL ${s.level.toUpperCase()}</div>
+          <div class="font-mono text-xs ${a.text}">SKILLS LAB · ${q.length} ítems · unos 5 min · NIVEL ${s.level.toUpperCase()}</div>
           <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-50">${Util.esc(z.title)}</h2>
           <p class="mt-1 text-sm text-zinc-400">${Util.esc(z.subtitle)}</p>
           <ol class="mt-5 space-y-2 text-sm leading-relaxed text-zinc-300">
@@ -1953,7 +1953,7 @@
     item_transform() { return this.taskItem(); },
     item_free() { return this.taskItem(); },
 
-    /* Producción del Gimnasio (Produce / Úsalo): escribir o dictar → comprobar → feedback. */
+    /* Producción del Skills Lab (Produce / Úsalo): escribir o dictar → comprobar → feedback. */
     taskItem() {
       const S = Session, { pool, it, kind } = S.entry, c = S.s.current, t = S.taskOf(), free = kind === "free";
       const kt = pool === "transformations" && !free;
@@ -2411,7 +2411,7 @@
           <div class="text-[11px] uppercase tracking-wider text-zinc-500">Delivery</div>${pace}${hedgeHtml}</div>`;
     },
 
-    /* Tras un drill del Gimnasio: la siguiente zona sugerida, si queda alguna por hacer hoy. */
+    /* Tras un drill del Skills Lab: la siguiente zona sugerida, si queda alguna por hacer hoy. */
     gymNext() {
       const zones = Stats.zones(), today = Util.today(), next = zoneOf(C.Gym.suggest(zones, today));
       if (!next || next.id === Session.s.zone || (zones.find((z) => z.id === next.id) || {}).last === today) return "";
@@ -2431,7 +2431,7 @@
 
       const rows = s.blocks.map((k) => {
         const m = D.BLOCK_META[k], a = accentOf(k), r = s.results[k], bp = Util.pct(r.ok, r.total);
-        const title = k === "gym" ? `Gimnasio · ${Util.esc((zoneOf(s.zone) || {}).title || "")}` : m.title;
+        const title = k === "gym" ? `Skills Lab · ${Util.esc((zoneOf(s.zone) || {}).title || "")}` : m.title;
         return `<div class="space-y-2"><div class="flex justify-between text-sm"><span><span class="font-mono text-xs ${a.text}">${k === "gym" ? "G" : `B${m.n}`}</span> <span class="text-zinc-200">${title}</span></span>
           <span class="tabular-nums text-zinc-300">${r.ok}/${r.total}</span></div>${this.bar(bp, a.bg)}</div>`;
       }).join("");
@@ -2472,7 +2472,7 @@
               <ol class="mt-2 space-y-1.5 text-sm text-zinc-300 list-decimal list-inside">${focus.map((f) => `<li>${Util.esc(f.p.label)} <span class="text-xs text-zinc-500">· ${Util.plural(f.active, "fallo", "fallos")}</span></li>`).join("")}</ol></div>` : ""}
           </div>`
         : "";
-      const modeLabel = { full: "Sesión completada", drill: "Refuerzo completado", errors: "Repaso de errores completado", gym: "Gimnasio completado" }[s.mode] || "Completado";
+      const modeLabel = { full: "Sesión completada", drill: "Refuerzo completado", errors: "Repaso de errores completado", gym: "Skills Lab completado" }[s.mode] || "Completado";
 
       return `
       <section class="max-w-2xl mx-auto space-y-6 fade-in pt-4">

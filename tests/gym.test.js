@@ -1,4 +1,4 @@
-/* Tests del Gimnasio: corrección offline (Answer), zona sugerida (Gym),
+/* Tests del Skills Lab: corrección offline (Answer), zona sugerida (Gym),
  * estado v6 y coherencia del contenido de las zonas. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -68,7 +68,7 @@ test("State v6: gym.last se conserva y se limpia", () => {
   assert.deepEqual(State.normalize({ items: {} }).gym, { last: {} });
 });
 
-test("Contenido del Gimnasio: cada zona tiene ítems y las respuestas modelo pasan la corrección offline", () => {
+test("Contenido del Skills Lab: cada zona tiene ítems y las respuestas modelo pasan la corrección offline", () => {
   const D = loadData();
   assert.ok(Array.isArray(D.GYM_ZONES) && D.GYM_ZONES.length === 4);
   for (const z of D.GYM_ZONES) {

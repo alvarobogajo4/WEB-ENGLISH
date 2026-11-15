@@ -1,4 +1,4 @@
-/* Lote 05 · noviembre 2026 — Gimnasio: Reformular (key word) + Expresiones e idioms.
+/* Lote 05 · noviembre 2026 — Skills Lab: Reformular (key word) + Expresiones e idioms.
  * Reformular: la frase original y una palabra clave que NO se cambia; escribes lo
  * que va en el hueco de `frame` (2–5 palabras, incluida la clave). Es el ejercicio
  * que más rango gramatical da: decir lo mismo con otra estructura.

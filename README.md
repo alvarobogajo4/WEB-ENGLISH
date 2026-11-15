@@ -26,9 +26,9 @@ En el panel eliges el nivel.
 
 La dificultad se adapta: la app te propone subir a C1 cuando superas el 85 % en 5 sesiones seguidas en B2. Si en C1 encadenas 3 sesiones por debajo del 60 %, te sugiere consolidar unos días en B2. Con preguntas de opción múltiple, la zona en la que más se aprende está entre el 70 y el 85 % de aciertos.
 
-## Gimnasio: zonas de 5 minutos
+## Skills Lab: zonas de 5 minutos
 
-La sesión de 20 minutos entrena lo general. El **Gimnasio** sirve para entrenar **a propósito** una destreza concreta, en drills de unos 5 minutos que haces cuando quieras. No cuentan para la racha.
+La sesión de 20 minutos entrena lo general. El **Skills Lab** sirve para entrenar **a propósito** una destreza concreta, en drills de unos 5 minutos que haces cuando quieras. No cuentan para la racha.
 
 | Zona | Qué te da | Ejemplo |
 |---|---|---|
@@ -47,7 +47,7 @@ La sesión de 20 minutos entrena lo general. El **Gimnasio** sirve para entrenar
 - Si no coincide y tienes la **corrección con IA** conectada, Claude la corrige: qué falla, por qué (en español) y cómo lo diría un nativo. Acepta cualquier respuesta correcta, no solo la modelo.
 - Sin IA (o sin conexión), ves la respuesta modelo y te autoevalúas: *No era así* / *Casi* / *Igual de bien* (teclas `1`–`3`).
 
-**La zona de hoy:** la app sugiere cada día la zona más débil, teniendo en cuenta tu acierto, tus errores activos y los días que llevas sin tocarla. Además, mete 1 ítem de esa zona en el repaso exprés de la sesión diaria. Los fallos del Gimnasio son patrones de error como los demás: salen en «Tus errores recurrentes» y en «Repasar mis errores».
+**La zona de hoy:** la app sugiere cada día la zona más débil, teniendo en cuenta tu acierto, tus errores activos y los días que llevas sin tocarla. Además, mete 1 ítem de esa zona en el repaso exprés de la sesión diaria. Los fallos del Skills Lab son patrones de error como los demás: salen en «Tus errores recurrentes» y en «Repasar mis errores».
 
 **Contenido:** 126 ítems para empezar (32 conectores, 32 phrasal verbs, 32 de reformular y 30 idioms). Con un drill de cada zona cada dos días, dan para **1 semana de ítems nuevos**; después siguen los repasos. `npm run runway` avisa de cuándo pedir más a `/generar-contenido`.
 
@@ -80,7 +80,7 @@ Pon además un límite de gasto mensual en la consola de Anthropic.
    npx wrangler secret put ACCESS_KEY          # inventa una llave larga (20+ caracteres) y guárdala
    npx wrangler deploy                      # te da la dirección: https://english20-corrector.<tu-usuario>.workers.dev
    ```
-4. En la app (en cada dispositivo): Gimnasio → **Activar la corrección con IA** → pega la dirección y tu llave de acceso → **Conectar**.
+4. En la app (en cada dispositivo): Skills Lab → **Activar la corrección con IA** → pega la dirección y tu llave de acceso → **Conectar**.
 
 **Privacidad:** a la IA solo van tu frase y el ejercicio. La llave de acceso se queda en el dispositivo y no viaja en las copias exportadas. No escribas datos reales de la empresa.
 
@@ -112,7 +112,7 @@ Pon además un límite de gasto mensual en la consola de Anthropic.
 index.html          Shell de la app (Tailwind CDN, tema oscuro)
 js/core.js          Núcleo puro y testeable: Util, SRS (SM-2), Errors, Mastery, Level, racha, estado/importación, muletillas, Answer (corrección offline), Gym (zona sugerida)
 js/data_c1.js       Contenido base: 300 ítems en 10 pools, más configuración de sesión y niveles
-js/content/         Lotes de contenido (lote-NN.js) que añaden ítems a los pools (lote-04 y lote-05: Gimnasio)
+js/content/         Lotes de contenido (lote-NN.js) que añaden ítems a los pools (lote-04 y lote-05: Skills Lab)
 worker/             Corrector con IA (Cloudflare Worker): logic.js y handler.js (probados con node:test), index.js (llama a Claude)
 js/app.js           App: Store, Content, Stats, Speech, Voice, Session, Views, App
 manifest.json       Manifest PWA
@@ -244,7 +244,7 @@ Clave `e20_c1_v1`. Se mantiene desde la v1 y cada versión migra la anterior, as
   fluidez:     { fecha, activos, enUso, sesiones, espontaneoPct, criterios },
   delivery:    [{ date, secs, words, wpm, fillers, authority, social }],
   productions: [{ date, id, scenario, brief, text, spoken, secs, wpm, score, social }], // últimos 30 retos y frases de «Úsalo»
-  gym:         { last: { connectors: "YYYY-MM-DD", … } },          // último día de cada zona del Gimnasio
+  gym:         { last: { connectors: "YYYY-MM-DD", … } },          // último día de cada zona del Skills Lab
   settings:    { tts, voice: "en-GB" | "en-US" | "en-AU", level: "b2" | "c1", lastExport, produceFirst, synced }
 }
 ```

@@ -12,8 +12,8 @@
  *   Streak     → racha diaria
  *   State      → estado inicial, normalización y validación de importaciones
  *   Hedges     → detección de muletillas que restan autoridad
- *   Answer     → corrección offline de lo que escribe el alumno (Gimnasio)
- *   Gym        → zona del Gimnasio sugerida para hoy
+ *   Answer     → corrección offline de lo que escribe el alumno (Skills Lab)
+ *   Gym        → zona del Skills Lab sugerida para hoy
  * Se expone en window.E20_CORE (navegador) y en module.exports (tests con Node).
  * ========================================================================== */
 (function (root) {
@@ -326,7 +326,7 @@
         fluidez: null,   // último resumen de /fluidez-activa (ver Bank.summary)
         delivery: [],    // métricas de los retos hablados: { date, secs, words, wpm, fillers, authority, social }
         productions: [], // texto de los últimos retos (para el feedback del tutor): ver normalizeProduction
-        gym: { last: {} }, // Gimnasio: última fecha en que se entrenó cada zona { zoneId: "YYYY-MM-DD" }
+        gym: { last: {} }, // Skills Lab: última fecha en que se entrenó cada zona { zoneId: "YYYY-MM-DD" }
         settings: { tts: true, voice: "en-GB", level: "b2", lastExport: null, produceFirst: true, synced: [] }
       };
     },
@@ -776,7 +776,7 @@
   };
 
   /* ---------------------------------------------------------------- Answer */
-  /* Corrección offline de lo que escribe el alumno en el Gimnasio.
+  /* Corrección offline de lo que escribe el alumno en el Skills Lab.
    *   accepts(input, accepted) → coincide con alguna respuesta aceptada (reformular):
    *     ignora mayúsculas, puntuación y contracciones (wasn't = was not) y admite
    *     una errata en respuestas de 8+ letras.
@@ -845,7 +845,7 @@
   };
 
   /* ------------------------------------------------------------------- Gym */
-  /* Zona del Gimnasio sugerida para hoy: la más débil, con un empujón a la que
+  /* Zona del Skills Lab sugerida para hoy: la más débil, con un empujón a la que
    * llevas más días sin tocar. Las zonas ya hechas hoy pasan al final.
    *   zones: [{ id, ok, total, errors, last }]  (errors = patrones de error activos)
    * Una zona con menos de 5 respuestas cuenta con un 50 % de acierto: sin datos,
