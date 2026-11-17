@@ -4,10 +4,12 @@
  *   ACCESS_KEY        secret · llave de acceso personal que se pega en la app
  *   ANTHROPIC_API_KEY secret · llave de la API de Anthropic (nunca sale de aquí)
  *   MODEL             opcional · por defecto claude-haiku-5-5 (claude-opus-5-5: mejor y ~40× más caro)
+ *   SPEECH_MODEL      opcional · modelo para corregir los retos hablados (por defecto, el de MODEL)
  *   DAILY_LIMIT       opcional · correcciones al día (por defecto 60)
  *   ALLOWED_ORIGINS   opcional · orígenes extra separados por comas
- *   LIMITS            opcional · espacio KV para contar las correcciones del día */
-import { originAllowed, corsHeaders, sameKey, parsePayload, buildRequest, readFeedback, dayKey, DEFAULT_MODEL } from "./logic.js";
+ *   LIMITS            opcional · espacio KV para contar las correcciones del día
+ * Dos modos: frase suelta del Skills Lab (por defecto) y reto hablado (mode: "speech"). */
+import { originAllowed, corsHeaders, sameKey, parsePayload, buildRequest, readFeedback, parseSpeech, buildSpeechRequest, readSpeech, dayKey, DEFAULT_MODEL } from "./logic.js";
 
 export function createHandler(send) {
   return async function handle(request, env = {}) {
@@ -25,12 +27,13 @@ export function createHandler(send) {
     let body;
     try {
       const raw = await request.text();
-      if (raw.length > 8000) return json({ error: "Petición demasiado grande." }, 413);
+      if (raw.length > 12000) return json({ error: "Petición demasiado grande." }, 413);
       body = JSON.parse(raw);
     } catch (_) { return json({ error: "JSON no válido." }, 400); }
     if (body && body.ping === true) return json({ ok: true });
 
-    const { data, error } = parsePayload(body);
+    const speech = !!body && body.mode === "speech";
+    const { data, error } = speech ? parseSpeech(body) : parsePayload(body);
     if (error) return json({ error }, 400);
 
     // Límite diario: un abuso (o un bucle) no puede disparar el coste.
@@ -43,9 +46,10 @@ export function createHandler(send) {
     }
 
     let message;
-    try { message = await send(buildRequest(data, env.MODEL || DEFAULT_MODEL), env); }
+    const model = (speech && env.SPEECH_MODEL) || env.MODEL || DEFAULT_MODEL;
+    try { message = await send(speech ? buildSpeechRequest(data, model) : buildRequest(data, model), env); }
     catch (e) { return json({ error: "El modelo no ha respondido." }, 502); }
-    const feedback = readFeedback(message);
+    const feedback = speech ? readSpeech(message) : readFeedback(message);
     if (!feedback) return json({ error: "Respuesta del modelo no válida." }, 502);
 
     if (env.LIMITS) await env.LIMITS.put(key, String(used + 1), { expirationTtl: 60 * 60 * 48 });

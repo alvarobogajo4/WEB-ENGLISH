@@ -77,7 +77,12 @@ App (iPhone / PC) ──frase + llave de acceso──▶ Portero (Cloudflare Wor
 - solo responde a la web publicada y a tu ordenador;
 - exige tu llave de acceso;
 - tiene un límite de 60 correcciones al día (`DAILY_LIMIT`);
-- no acepta frases de más de 400 caracteres.
+- no acepta frases de más de 400 caracteres (ni retos hablados de más de 2.000).
+
+**Qué corrige:**
+- **Frases del Skills Lab** («Produce» y «Úsalo»): qué falla, por qué y cómo lo diría un nativo.
+- **Tu reto hablado (4/3/2)**: al terminar las 3 rondas, la IA lee la ronda más larga y te devuelve los 2–3 errores que más se notan (🔴🟡🟢, con la regla en español), te pide que **los digas bien antes de ver la solución**, reescribe tu respuesta en **versión B2+** y te da 2–3 expresiones para robar. Está calibrado para un B2 alto: pocos puntos, los que importan. Cuesta algo más que una frase (≈ 0,1 céntimos con Haiku). Con `SPEECH_MODEL = "claude-sonnet-5-5"` en `wrangler.toml` los retos se corrigen con un modelo mejor sin encarecer las frases sueltas.
+- **Tus errores vuelven:** cada error corregido se guarda como tarjeta «Tu corrección» (ves lo que dijiste y tienes que decirlo bien) y entra en el repaso espaciado de la sesión diaria, hasta 3 al día. Sus patrones aparecen como «Tus errores · Gramática», «… · Calco del español», etc.
 
 Pon además un límite de gasto mensual en la consola de Anthropic.
 

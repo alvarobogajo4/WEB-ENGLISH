@@ -6,7 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createHandler } from "./handler.js";
 
 async function send(params, env) {
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 20000 });
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 45000 }); // un reto hablado entero tarda más que una frase
   const { betas, fallbacks, ...rest } = params;
   // Con fallback (Opus/Sonnet) va por el endpoint beta; Haiku, por el normal.
   return betas ? client.beta.messages.create({ ...rest, betas, fallbacks }) : client.messages.create(rest);

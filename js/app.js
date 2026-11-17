@@ -27,13 +27,16 @@
   const ROUNDS = [120, 90, 60];
   const ROUND_MIN_WORDS = [15, 10, 10];
   const CUSTOM_PER_SESSION = 2;
+  const FIXES_PER_SESSION = 3; // tus errores corregidos por la IA que vuelven en el repaso
+  /* Zona del Skills Lab → tipo de error con el que se guarda una corrección de la IA. */
+  const FIX_TYPE_OF = { connectors: "connector", phrasalVerbs: "collocation", idioms: "vocabulary", transformations: "grammar" };
   const ERRORS_PER_BLOCK = 10; // ítems en el repaso de errores
   const ERROR_BLOCKS = ["review"]; // bloque rápido donde se repasan los patrones
   const OPTION_KINDS = ["register", "gap", "move", "trap"];
   const PRODUCE_KINDS = ["move", "register"]; // ítems con «dilo antes de verlo»
   const POOL_KIND = {
     registerUpgrade: "register", collocations: "gap", hrVocab: "gap", everydayVocab: "gap", grammar: "gap",
-    meetingMoves: "move", conversation: "move", traps: "trap", listening: "listen", challenges: "challenge", custom: "card",
+    meetingMoves: "move", conversation: "move", traps: "trap", listening: "listen", challenges: "challenge", custom: "card", fixes: "fix",
     connectors: "gap", phrasalVerbs: "gap", idioms: "gap", transformations: "transform"
   };
   /* Skills Lab: zonas fuera de la sesión diaria (ver GYM_ZONES en data_c1.js). */
@@ -308,8 +311,9 @@
         return u.protocol === "https:" || (u.protocol === "http:" && ["127.0.0.1", "localhost"].includes(u.hostname));
       } catch (_) { return false; }
     },
-    async request(body, cfg = this.cfg) {
-      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), this.TIMEOUT);
+    SPEECH_TIMEOUT: 50000, // un reto hablado entero tarda más que una frase
+    async request(body, cfg = this.cfg, timeout = this.TIMEOUT) {
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);
       let r;
       try {
         r = await fetch(cfg.url, {
@@ -340,6 +344,12 @@
       const fb = C.Answer.feedback(await this.request(payload));
       if (!fb) throw new Error("El corrector ha devuelto una respuesta incompleta.");
       return fb;
+    },
+    /* Corrige un reto hablado entero: errores que más se notan, versión B2+ y expresiones. */
+    async review(payload) {
+      const rv = C.Fix.review(await this.request({ mode: "speech", ...payload }, this.cfg, this.SPEECH_TIMEOUT));
+      if (!rv) throw new Error("El corrector ha devuelto una respuesta incompleta.");
+      return rv;
     }
   };
 
@@ -348,6 +358,7 @@
     pool(name) {
       if (name === "custom") return Store.state.custom.map((w) => ({ ...w, domain: "mine", level: "b2" }));
       if (name === "personal") return Store.state.personal;
+      if (name === "fixes") return Store.state.fixes.map((f) => ({ ...f, domain: "mine", level: "b2" }));
       return D.BLOCKS[name] || [];
     },
     levelOf(it, pool) { return it.level || D.POOL_DEFAULT_LEVEL[pool]; },
@@ -378,6 +389,7 @@
           : { key: "c:work", label: "Producción · Trabajo" };
         case "custom": return { key: "u:bank", label: "Mi banco de vocabulario" };
         case "personal": return this.patternOf(it.src, it); // mismo patrón que su zona de origen
+        case "fixes": return C.Fix.patternOf(it);
         case "connectors": return { key: `d:${it.fn}`, label: `Conectores · ${D.CONNECTOR_FUNCTIONS[it.fn] || it.fn}` };
         case "phrasalVerbs": return { key: `pv:${it.base}`, label: `Phrasal verbs · ${it.base}` };
         case "transformations": return { key: `x:${it.structure}`, label: `Reformular · ${it.structure}` };
@@ -401,6 +413,12 @@
       Store.state.custom.push({ id: `U-${Date.now().toString(36)}`, en, es, example, created: Util.today() });
       Store.save();
       return true;
+    },
+    /* Errores corregidos por la IA → tarjetas del repaso. Devuelve cuántas se añadieron. */
+    addFixes(errors, src) {
+      const r = C.Fix.fromErrors(Store.state.fixes, errors, Util.today(), src);
+      if (r.added) { Store.state.fixes = r.fixes; Store.save(); }
+      return r.added;
     },
     removeWord(id) {
       Store.state.custom = Store.state.custom.filter((w) => w.id !== id);
@@ -764,6 +782,7 @@
               entries.push(...SRS.pick("personal", PERSONAL_PER_SESSION, level, false, weak).filter((it) => !have.has(it.id)).map((it) => ({ pool: "personal", kind: gymKind(it), it })));
             }
             entries.push(...SRS.pick("custom", CUSTOM_PER_SESSION, level, true).map((it) => ({ pool: "custom", kind: "card", it })));
+            entries.push(...SRS.pick("fixes", FIXES_PER_SESSION, level, true).map((it) => ({ pool: "fixes", kind: "fix", it })));
           }
           queue[k] = k === "listening" || k === "fluency" ? entries : Util.shuffle(entries);
         }
@@ -855,6 +874,11 @@
         AI.check(this.aiPayload(task, c.text)).then((fb) => {
           if (!Session.s || Session.s.current !== c) return;
           c.pending = false; c.ai = fb;
+          const better = fb.more_natural || fb.corrected;
+          if (fb.verdict !== "ok" && better && C.Answer.norm(better) !== C.Answer.norm(c.text)) {
+            const z = zoneOfPool(this.entry.pool);
+            Content.addFixes([{ said: c.text, better, why_es: fb.why_es, type: FIX_TYPE_OF[srcPool(this.entry.pool, this.item)] || "grammar" }], `Skills Lab · ${z ? z.title : ""}`);
+          }
           this.finishTask(fb.verdict, "ai");
         }).catch((e) => {
           if (!Session.s || Session.s.current !== c) return;
@@ -939,6 +963,7 @@
       this.s.startedAt += away;
       const cur = this.s.current;
       if (cur && cur.pending) Object.assign(cur, { pending: false, checked: false, locked: false }); // la corrección se cortó al recargar
+      if (cur && cur.review && cur.review.status === "pending") cur.review = { status: "error", msg: "La corrección se cortó al recargar." };
       if (this.s.phase === "item") this.startTimer();
       return true;
     },
@@ -987,7 +1012,7 @@
         const rec = Store.state.items[it.id];
         if (rec && rec.seen > 0) Object.assign(c, { mode: "dictation", dict: C.Dictation.pick(it.lines), gapAnswers: null });
       }
-      if (kind === "card")      Object.assign(c, { revealed: false, text: "", voice: { ms: 0, words: 0 } });
+      if (kind === "card" || kind === "fix") Object.assign(c, { revealed: false, text: "", voice: { ms: 0, words: 0 } });
       if (TASK_KINDS.includes(kind)) Object.assign(c, { text: "", voice: { ms: 0, words: 0 }, checked: false });
       this.s.current = c;
       this.s.answered = false;
@@ -1129,10 +1154,66 @@
     },
     /* Autoevaluación: 1 "No lo sabía" · 3 "Con dudas" · 5 "Lo sabía". */
     gradeCard(q) {
-      if (this.kind !== "card" || !this.s.current.revealed || this.s.answered) return;
+      if (!["card", "fix"].includes(this.kind) || !this.s.current.revealed || this.s.answered) return;
       this.s.answered = true;
       this.s.current.grade = q;
-      this.score(q >= 3, q, { given: this.s.current.text.trim() || "(en blanco)", expected: this.item.en });
+      this.score(q >= 3, q, { given: this.s.current.text.trim() || "(en blanco)", expected: this.kind === "fix" ? this.item.better : this.item.en });
+      Views.render();
+    },
+
+    /* «Tu corrección»: ves lo que dijiste mal y lo dices bien. Si el intento corrige
+     * el error cuenta solo; si no, ves la versión buena y te autoevalúas. */
+    checkFix() {
+      const c = this.s.current;
+      if (this.kind !== "fix" || c.revealed) return;
+      const ta = document.getElementById("attempt-text");
+      if (ta && !Voice.active) c.text = ta.value;
+      Voice.stop(() => {
+        if (!Session.s || Session.s.current !== c || c.revealed) return;
+        const it = this.item;
+        c.revealed = true; c.locked = true;
+        c.res = C.Fix.retry(c.text, it.said, it.better);
+        if (c.res.ok) { this.s.answered = true; c.grade = 5; this.score(true, 5); }
+        Speech.say(it.better, { auto: true });
+        Views.render();
+      });
+    },
+
+    /* Corrección con IA del reto hablado: se pide sola al terminar las 3 rondas.
+     * Se envía la ronda más larga (la que tiene más contenido que corregir). */
+    reviewChallenge() {
+      const c = this.s && this.s.current, it = this.item;
+      if (this.kind !== "challenge" || !c || !c.evaluated || !AI.ready()) return;
+      if (c.review && ["pending", "done"].includes(c.review.status)) return;
+      const text = (c.rounds || []).map((r) => r.text || "").concat(c.text || "").sort((a, b) => Util.words(b) - Util.words(a))[0] || "";
+      if (Util.words(text) < 10) return;
+      c.review = { status: "pending" };
+      Views.render();
+      AI.review({
+        level: this.s.level,
+        task: { scenario: D.SCENARIOS[it.scenario] || it.scenario || "", brief: it.brief || "", chunks: it.mustUse.map((u) => u.t) },
+        text: text.slice(0, 2000)
+      }).then((rv) => {
+        if (!Session.s || Session.s.current !== c) return;
+        c.review = { status: "done", data: rv, sent: text, retries: rv.errors.map(() => ({ text: "", res: null })) };
+        c.review.saved = Content.addFixes(rv.errors, D.SCENARIOS[it.scenario] || "Reto");
+        this.persist();
+        Views.render();
+      }).catch((e) => {
+        if (!Session.s || Session.s.current !== c) return;
+        c.review = { status: "error", msg: e.message };
+        Views.render();
+      });
+    },
+    /* Segundo intento de un error del reto: ¿lo dices bien ahora? */
+    retryError(i) {
+      const c = this.s && this.s.current, rv = c && c.review;
+      if (!rv || rv.status !== "done" || !rv.retries[i]) return;
+      const inp = document.getElementById(`retry-${i}`), e = rv.data.errors[i];
+      rv.retries[i].text = inp ? inp.value : rv.retries[i].text;
+      rv.retries[i].res = C.Fix.retry(rv.retries[i].text, e.said, e.better);
+      if (rv.retries[i].res.ok) Speech.say(e.better, { auto: true });
+      this.persist();
       Views.render();
     },
 
@@ -1159,6 +1240,7 @@
           c.voice = { ms: 0, words: 0 };
         } else c.evaluated = true;
         Views.render();
+        if (c.evaluated) Session.reviewChallenge();
       });
     },
 
@@ -2213,6 +2295,7 @@
             <div class="flex items-center justify-between gap-3"><div class="text-[11px] uppercase tracking-wider text-emerald-400">Respuesta modelo</div>${this.speakBtn(it.modelAnswer)}</div>
             <p class="text-[15px] leading-relaxed text-zinc-100">${this.highlight(it.modelAnswer, it.mustUse.map((u) => u.t))}</p>
           </div>
+          ${this.speechReview(c)}
           ${this.roundsVerdict(c)}
           ${this.deliveryPanel(c)}
           ${S.s.answered ? `<div class="text-center text-sm text-zinc-300">Puntuación del reto: <span class="font-semibold tabular-nums ${c.finalScore >= 60 ? "text-emerald-400" : "text-amber-400"}">${c.finalScore}%</span> <span class="text-zinc-500">(50% chunks · 50% rúbrica)</span></div>` : ""}
@@ -2252,6 +2335,80 @@
         <div class="mt-1.5 flex justify-between text-xs text-zinc-500"><span id="word-count" class="tabular-nums">${words} palabras</span><span>${c.evaluated ? "Tu versión final (ronda 3)" : `Objetivo: ${Util.mmss(ROUNDS[round - 1])} hablando`}</span></div>
         ${evalPanel}
         ${footerBtn}`;
+    },
+
+    /* Corrección con IA del reto: lo que más se nota, segundo intento y versión B2+. */
+    speechReview(c) {
+      const box = (inner, cls = "border-sky-400/30 bg-sky-400/5") => `<div class="rounded-xl border ${cls} p-5 space-y-4 fade-in">${inner}</div>`;
+      const title = `<div class="text-[11px] uppercase tracking-wider text-sky-300">Corrección del profesor · IA</div>`;
+      const rv = c.review;
+      if (!AI.on) return box(`${title}<p class="text-sm text-zinc-300">Con la corrección con IA activada, aquí verías tus 2–3 errores que más se notan, los repetirías bien y tendrías tu respuesta en versión B2+. Se activa en el Skills Lab (panel «Activar la corrección con IA»).</p>`, "border-zinc-800 bg-zinc-900/60");
+      if (!rv) return AI.ready() ? "" : box(`${title}<p class="text-sm text-zinc-400">Sin conexión: la corrección se puede pedir cuando vuelvas a tener internet.</p><button data-action="review-speech" class="rounded-lg border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/10">Corregir ahora</button>`);
+      if (rv.status === "pending") return box(`${title}<p class="text-sm text-sky-100 animate-pulse">Leyendo lo que has dicho… (unos segundos)</p>`);
+      if (rv.status === "error") return box(`${title}<p class="text-sm text-amber-300">${Util.esc(rv.msg || "No se pudo corregir.")}</p><button data-action="review-speech" class="rounded-lg border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/10">Reintentar</button>`);
+      const d = rv.data;
+      const SEV = { high: ["🔴", "Se nota mucho"], medium: ["🟡", "Se nota"], low: ["🟢", "Pulir"] };
+      const errs = d.errors.map((e, i) => {
+        const r = rv.retries[i] || {}, res = r.res, [dot, sev] = SEV[e.severity] || SEV.medium;
+        const head = `<div class="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400"><span>${dot} ${sev}</span><span class="text-zinc-600">·</span><span>${Util.esc(C.Fix.TYPES[e.type] || "")}</span></div>
+          <p class="text-sm"><span class="text-zinc-500">Dijiste:</span> <span class="text-rose-200 line-through decoration-rose-400/50" lang="en">${Util.esc(e.said)}</span></p>
+          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(e.why_es)}</p>`;
+        const solved = res && res.ok;
+        const tried = !!res;
+        const form = solved ? "" : `<div class="flex flex-col sm:flex-row gap-2">
+            <input id="retry-${i}" data-retry="${i}" lang="en" autocomplete="off" spellcheck="false" value="${Util.esc(r.text || "")}" placeholder="Dilo bien tú (escríbelo o díctalo)…"
+              class="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40">
+            <button data-action="retry-error" data-idx="${i}" class="shrink-0 rounded-lg bg-sky-400/15 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-400/25">${tried ? "Otra vez" : "Comprobar"}</button>
+          </div>`;
+        const verdict = !tried ? "" : solved
+          ? `<p class="text-sm text-emerald-300">✓ Bien dicho: <span class="text-zinc-50" lang="en">${Util.esc(e.better)}</span></p>`
+          : `<p class="text-sm text-amber-300">Todavía no. La buena: <span class="text-zinc-50" lang="en">${Util.esc(e.better)}</span> · Repítela en voz alta y escríbela sin mirar.</p>`;
+        return `<li class="rounded-lg border border-zinc-800 bg-zinc-950/40 p-4 space-y-2.5">${head}${form}${verdict}${tried ? `<div>${this.speakBtn(e.better)}</div>` : ""}</li>`;
+      }).join("");
+      const chunks = d.chunks.map((g) => {
+        const saved = Store.state.custom.some((w) => w.en.toLowerCase() === g.en.toLowerCase());
+        return `<li class="flex items-start justify-between gap-3 text-sm"><span><span class="font-semibold text-zinc-100" lang="en">${Util.esc(g.en)}</span> <span class="text-zinc-400">— ${Util.esc(g.es)}</span></span>
+          <button data-action="add-gloss" data-en="${Util.esc(g.en)}" data-es="${Util.esc(g.es)}" ${saved ? "disabled" : ""} class="shrink-0 text-xs ${saved ? "text-emerald-400" : "text-sky-300 hover:text-sky-100"}">${saved ? "✓ En tu banco" : "+ Mi banco"}</button></li>`;
+      }).join("");
+      return box(`${title}
+        ${d.summary_es ? `<p class="text-[15px] leading-relaxed text-zinc-100">${Util.esc(d.summary_es)}</p>` : ""}
+        ${d.strength_es ? `<p class="text-sm text-emerald-300">👍 ${Util.esc(d.strength_es)}</p>` : ""}
+        ${d.errors.length ? `<div><div class="text-xs font-semibold text-zinc-300 mb-2">Lo que más se nota · dilo bien antes de ver la solución</div><ol class="space-y-3">${errs}</ol>
+          ${rv.saved ? `<p class="mt-2 text-[11px] text-zinc-500">${rv.saved === 1 ? "Este error vuelve" : "Estos errores vuelven"} en tus próximos repasos («Tu corrección»).</p>` : ""}</div>` : `<p class="text-sm text-emerald-300">Sin errores que se noten. ¡Muy bien!</p>`}
+        ${d.upgrade ? `<div class="space-y-2"><div class="flex items-center justify-between gap-3"><div class="text-xs font-semibold text-zinc-300">Tu respuesta en versión B2+</div>${this.speakBtn(d.upgrade)}</div>
+          <p class="text-[15px] leading-relaxed text-sky-100" lang="en">${Util.esc(d.upgrade)}</p>
+          <p class="text-[11px] text-zinc-500">Léela en voz alta una vez: son tus ideas, dichas como lo harías dentro de unos meses.</p></div>` : ""}
+        ${chunks ? `<div><div class="text-xs font-semibold text-zinc-300 mb-2">Expresiones para robar</div><ul class="space-y-2">${chunks}</ul></div>` : ""}`);
+    },
+
+    /* «Tu corrección»: un error tuyo (de un reto o del Skills Lab) que vuelve para decirlo bien. */
+    item_fix() {
+      const S = Session, it = S.item, c = S.s.current;
+      const card = `<div class="rounded-2xl border border-sky-400/20 bg-zinc-900/40 p-6 mb-5 space-y-2">
+          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Un día dijiste${it.src ? ` · ${Util.esc(it.src)}` : ""}</div>
+          <p class="text-xl text-rose-200" lang="en">${Util.esc(it.said)}</p>
+          <p class="text-sm text-zinc-400">Dilo bien. ${it.type ? `Pista: ${Util.esc(C.Fix.TYPES[it.type] || "")}.` : ""}</p>
+        </div>`;
+      if (!c.revealed) return `${this.itemHead()}${card}
+        ${this.voiceControls("attempt")}
+        <textarea id="attempt-text" rows="2" lang="en" spellcheck="false" autocomplete="off" placeholder="La frase bien dicha (Enter para comprobar)"
+          class="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40">${Util.esc(c.text)}</textarea>
+        ${this.footer("Comprobar", true, "check-fix", "En blanco = no me acuerdo")}`;
+      const ok = c.res && c.res.ok;
+      return `${this.itemHead()}${card}
+        <div class="rounded-xl border ${ok ? "border-emerald-500/30 bg-emerald-500/5" : "border-zinc-800 bg-zinc-900/60"} p-5 space-y-3 fade-in">
+          ${c.text.trim() ? `<p class="text-sm ${ok ? "text-emerald-300" : "text-zinc-400"}">${ok ? "✓ " : ""}Tu versión: <span lang="en">${Util.esc(c.text)}</span></p>` : ""}
+          <p class="text-xl font-semibold text-sky-100" lang="en">${Util.esc(it.better)}</p>
+          ${it.why_es ? `<p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why_es)}</p>` : ""}
+          <div>${this.speakBtn(it.better)}</div>
+          ${S.s.answered ? "" : `<p class="text-xs text-zinc-500">No coincide del todo. ¿La tuya era correcta?</p>
+          <div class="grid grid-cols-3 gap-2 sm:gap-3">
+            <button data-action="grade" data-q="1" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-sm font-medium text-rose-200 hover:bg-rose-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-rose-300/60 mr-1">1</kbd>No</button>
+            <button data-action="grade" data-q="3" class="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-3 text-sm font-medium text-amber-200 hover:bg-amber-400/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-amber-300/60 mr-1">2</kbd>Casi</button>
+            <button data-action="grade" data-q="5" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-3 text-sm font-medium text-emerald-200 hover:bg-emerald-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-emerald-300/60 mr-1">3</kbd>Sí, también vale</button>
+          </div>`}
+        </div>
+        ${S.s.answered ? this.footer("Siguiente", true) : this.footer("Siguiente", false, "next", "¿Era correcta?")}`;
     },
 
     /* Qué ha cambiado entre la ronda 1 y la 3: la prueba de que gana soltura. */
@@ -2472,7 +2629,7 @@
       const ch = (s.queue.fluency || [])[0];
       if (ch) out.push({ tema: "Cuenta otra vez el reto de hoy, 1 minuto y sin mirar", pregunta: ch.it.brief, chunks: ch.it.mustUse.map((u) => u.t) });
       const exprOf = ({ kind, it }) => ({
-        register: it.chunks && it.chunks[0], move: it.answer, gap: it.answer, trap: it.right, card: it.en,
+        register: it.chunks && it.chunks[0], move: it.answer, gap: it.answer, trap: it.right, card: it.en, fix: it.better,
         transform: it.answer || (it.task && it.task.accepted && it.task.accepted[0]), free: it.answer || it.structure
       })[kind];
       const missed = [...new Set(s.misses.map(exprOf).filter(Boolean))].filter((x) => x.length <= 60).slice(0, 3);
@@ -2522,6 +2679,7 @@
           case "listen": return `<span class="text-zinc-100">Audio: ${Util.esc(it.title)}</span> <span class="text-zinc-500">· volverá para que lo escuches de nuevo</span>`;
           case "challenge": return `<span class="text-zinc-100">Reto: ${Util.esc(D.SCENARIOS[it.scenario])}</span> <span class="text-zinc-500">· repásalo con la respuesta modelo</span>`;
           case "card": return `<span class="text-zinc-500">${Util.esc(it.es)}</span> → <span class="text-zinc-100">${Util.esc(it.en)}</span>`;
+          case "fix": return `<span class="text-zinc-500 line-through">${Util.esc(it.said)}</span> → <span class="text-zinc-100">${Util.esc(it.better)}</span>`;
           case "transform": return `<span class="text-zinc-500">${Util.esc(it.task.prompt)}</span> → <span class="text-zinc-100">${Util.esc(it.task.model)}</span>`;
           case "free": return `<span class="text-zinc-100">Tu frase con «${Util.esc(it.answer || it.structure)}»</span> <span class="text-zinc-500">· vuelve a intentarlo en el próximo drill</span>`;
           default: return "";
@@ -2710,6 +2868,9 @@
           case "rate": Session.setRate(Number(el.dataset.rate)); break;
           case "reveal": Session.revealCard(); break;
           case "grade": Session.gradeCard(Number(el.dataset.q)); break;
+          case "check-fix": Session.checkFix(); break;
+          case "review-speech": Session.reviewChallenge(); break;
+          case "retry-error": Session.retryError(Number(el.dataset.idx)); break;
           case "drill-errors": Session.start("errors"); break;
           case "gym": Session.s = null; Session.clearSnapshot(); Session.start("gym", el.dataset.zone); break;
           case "check-task": Session.checkTask(); break;
@@ -2800,6 +2961,10 @@
           Session.persist();
         }
         if (e.target.id === "attempt-text" && Session.s && !Voice.active) Session.s.current.text = e.target.value;
+        if (e.target.dataset && e.target.dataset.retry !== undefined && Session.s && Session.s.current.review && Session.s.current.review.retries) {
+          const r = Session.s.current.review.retries[Number(e.target.dataset.retry)];
+          if (r) r.text = e.target.value;
+        }
       });
 
       // Reloj en pausa con la pestaña oculta; la sesión se guarda al salir o recargar.
@@ -2822,8 +2987,14 @@
         if (e.target.id === "attempt-text" && e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           if (Session.kind === "card") Session.revealCard();
+          else if (Session.kind === "fix") Session.checkFix();
           else if (TASK_KINDS.includes(Session.kind)) Session.checkTask();
           else Session.showOptions();
+          return;
+        }
+        if (e.target.dataset && e.target.dataset.retry !== undefined && e.key === "Enter") {
+          e.preventDefault();
+          Session.retryError(Number(e.target.dataset.retry));
           return;
         }
         if (e.target.dataset && e.target.dataset.gap !== undefined && e.key === "Enter") {
@@ -2834,7 +3005,7 @@
         }
         if (typing) return;
         if (/^[1-4]$/.test(e.key) && OPTION_KINDS.includes(Session.kind)) { Session.choose(Number(e.key) - 1); return; }
-        if (/^[1-3]$/.test(e.key) && Session.kind === "card" && Session.s.current.revealed && !Session.s.answered) { Session.gradeCard([1, 3, 5][Number(e.key) - 1]); return; }
+        if (/^[1-3]$/.test(e.key) && ["card", "fix"].includes(Session.kind) && Session.s.current.revealed && !Session.s.answered) { Session.gradeCard([1, 3, 5][Number(e.key) - 1]); return; }
         if (/^[1-3]$/.test(e.key) && TASK_KINDS.includes(Session.kind) && Session.s.current.checked && !Session.s.answered) { Session.gradeTask(["wrong", "almost", "ok"][Number(e.key) - 1]); return; }
         if (e.key === "Enter") {
           const btn = document.getElementById("primary-btn");

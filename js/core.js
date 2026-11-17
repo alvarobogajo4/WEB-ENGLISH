@@ -13,6 +13,7 @@
  *   State      → estado inicial, normalización y validación de importaciones
  *   Hedges     → detección de muletillas que restan autoridad
  *   Answer     → corrección offline de lo que escribe el alumno (Skills Lab)
+ *   Fix        → corrección con IA de lo que hablas y tus errores como repaso
  *   Gym        → zona del Skills Lab sugerida para hoy
  *   Plan       → plan del día de /plan-del-dia (consejos, temas y ejercicios nuevos)
  * Se expone en window.E20_CORE (navegador) y en module.exports (tests con Node).
@@ -330,6 +331,7 @@
         gym: { last: {} }, // Skills Lab: última fecha en que se entrenó cada zona { zoneId: "YYYY-MM-DD" }
         plan: null,        // último plan del día de /plan-del-dia: { fecha, tips, topics }
         personal: [],      // ejercicios personalizados de los planes (zona «Para ti»), ver Plan
+        fixes: [],         // tus errores corregidos por la IA, convertidos en repaso (ver Fix)
         settings: { tts: true, voice: "en-GB", level: "b2", lastExport: null, produceFirst: true, synced: [] }
       };
     },
@@ -426,6 +428,7 @@
         gym: State.normalizeGym(parsed.gym),
         plan: Plan.normalizeStored(parsed.plan),
         personal: Array.isArray(parsed.personal) ? parsed.personal.map((it) => Plan.cleanItem(it)).filter(Boolean).slice(-Plan.MAX_ITEMS) : [],
+        fixes: Array.isArray(parsed.fixes) ? parsed.fixes.map(Fix.clean).filter(Boolean).slice(-Fix.MAX) : [],
         errors,
         nivel: Array.isArray(parsed.nivel) ? Nivel.merge([], parsed.nivel.map(Nivel.tryNormalize).filter(Boolean)) : [],
         fluidez: Bank.summary(parsed.fluidez),
@@ -850,6 +853,75 @@
     }
   };
 
+  /* ------------------------------------------------------------------- Fix */
+  /* Corrección de lo que hablas (reto 4/3/2) con IA y errores convertidos en repaso.
+   *   Review: respuesta del corrector a un reto hablado, validada:
+   *     { summary_es, strength_es, errors: [{ severity, type, said, better, why_es }],
+   *       upgrade (tu respuesta en versión B2+), chunks: [{ en, es }] }
+   *   Fix: un error tuyo guardado como tarjeta del repaso espaciado (pool "fixes"):
+   *     { id, said, better, why_es, type, date, src }. En el repaso ves lo que dijiste
+   *     y tienes que decirlo bien; entra en el SM-2 como cualquier otro ítem.
+   *   retry(): ¿el nuevo intento corrige el error? No basta con parecerse a la versión
+   *     buena: tiene que tener las palabras que faltaban y no las que sobraban. */
+  const Fix = {
+    MAX: 300,
+    MAX_ERRORS: 3,
+    MAX_CHUNKS: 3,
+    ID_RE: /^F-[a-z0-9]{4,20}$/,
+    SEVERITY: ["high", "medium", "low"],
+    TYPES: {
+      grammar: "Gramática", vocabulary: "Vocabulario", collocation: "Colocación", spanish: "Calco del español",
+      connector: "Conectores", register: "Registro", word_order: "Orden de palabras"
+    },
+    s(v, n) { return typeof v === "string" ? v.trim().slice(0, n) : ""; },
+    review(raw) {
+      if (!isObj(raw)) return null;
+      const errors = (Array.isArray(raw.errors) ? raw.errors : []).filter(isObj).map((e) => ({
+        severity: Fix.SEVERITY.includes(e.severity) ? e.severity : "medium",
+        type: e.type in Fix.TYPES ? e.type : "grammar",
+        said: Fix.s(e.said, 300), better: Fix.s(e.better, 300), why_es: Fix.s(e.why_es, 400)
+      })).filter((e) => e.said && e.better && Answer.norm(e.said) !== Answer.norm(e.better))
+        .sort((a, b) => Fix.SEVERITY.indexOf(a.severity) - Fix.SEVERITY.indexOf(b.severity))
+        .slice(0, Fix.MAX_ERRORS);
+      const chunks = (Array.isArray(raw.chunks) ? raw.chunks : []).filter(isObj)
+        .map((c) => ({ en: Fix.s(c.en, 80), es: Fix.s(c.es, 120) })).filter((c) => c.en && c.es).slice(0, Fix.MAX_CHUNKS);
+      const out = { summary_es: Fix.s(raw.summary_es, 500), strength_es: Fix.s(raw.strength_es, 300), errors, upgrade: Fix.s(raw.upgrade, 1500), chunks };
+      return out.summary_es || out.upgrade || errors.length ? out : null;
+    },
+    clean(f) {
+      if (!isObj(f) || !Fix.ID_RE.test(f.id) || !isDate(f.date)) return null;
+      const out = {
+        id: f.id, said: Fix.s(f.said, 300), better: Fix.s(f.better, 300), why_es: Fix.s(f.why_es, 400),
+        type: f.type in Fix.TYPES ? f.type : "grammar", date: f.date, src: Fix.s(f.src, 60)
+      };
+      return out.said && out.better ? out : null;
+    },
+    /* Errores de una corrección → tarjetas nuevas (sin repetir una frase que ya tienes). */
+    fromErrors(fixes, errors, today, src = "", idBase = Date.now().toString(36)) {
+      const have = new Set(fixes.map((f) => Answer.norm(f.said)));
+      const add = [];
+      (errors || []).forEach((e, i) => {
+        const f = Fix.clean({ ...e, id: `F-${idBase}${i}`, date: today, src });
+        if (!f || have.has(Answer.norm(f.said))) return;
+        have.add(Answer.norm(f.said));
+        add.push(f);
+      });
+      return { fixes: [...fixes, ...add].slice(-Fix.MAX), added: add.length };
+    },
+    retry(attempt, said, better) {
+      const a = normTokens(attempt);
+      if (!a.length) return { ok: false, empty: true, sim: 0 };
+      const sim = Produce.similarity(attempt, better);
+      if (Answer.norm(attempt) === Answer.norm(better)) return { ok: true, sim: 1 };
+      if (Answer.norm(attempt) === Answer.norm(said)) return { ok: false, sim };
+      const b = new Set(normTokens(better)), s0 = new Set(normTokens(said)), have = new Set(a);
+      const added = [...b].filter((w) => !s0.has(w)), removed = [...s0].filter((w) => !b.has(w));
+      const ok = sim >= 0.8 && added.every((w) => have.has(w)) && removed.every((w) => !have.has(w));
+      return { ok, sim };
+    },
+    patternOf(f) { return { key: `ai:${f.type}`, label: `Tus errores · ${Fix.TYPES[f.type] || f.type}` }; }
+  };
+
   /* ------------------------------------------------------------------- Gym */
   /* Zona del Skills Lab sugerida para hoy: la más débil, con un empujón a la que
    * llevas más días sin tocar. Las zonas ya hechas hoy pasan al final.
@@ -1001,7 +1073,7 @@
       .filter((h) => h.n);
   }
 
-  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Gym, Plan, Cloud, HEDGES, countHedges };
+  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Fix, Gym, Plan, Cloud, HEDGES, countHedges };
   root.E20_CORE = Core;
   if (typeof module !== "undefined" && module.exports) module.exports = Core;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -92,12 +92,13 @@ window.E20_DATA = {
     listening: "listening",
     challenges: "fluency",
     connectors: "gym", phrasalVerbs: "gym", transformations: "gym", idioms: "gym",
+    fixes: "review", // tus errores corregidos por la IA (se guardan en el progreso, no aquí)
     personal: "gym" // «Para ti»: ejercicios de /plan-del-dia (se guardan en el progreso, no aquí)
   },
   POOL_DEFAULT_LEVEL: {
     meetingMoves: "b2", conversation: "b2", everydayVocab: "b2", hrVocab: "b2", registerUpgrade: "c1", collocations: "c1", custom: "b2",
     grammar: "b2", traps: "b2", listening: "b2", challenges: "c1",
-    connectors: "b2", phrasalVerbs: "b2", transformations: "b2", idioms: "b2", personal: "b2"
+    connectors: "b2", phrasalVerbs: "b2", transformations: "b2", idioms: "b2", personal: "b2", fixes: "b2"
   },
 
   /* Cuántos ítems de cada pool entran en una sesión, según el nivel elegido.
@@ -117,7 +118,7 @@ window.E20_DATA = {
     meetingMoves: "Frase de reunión", conversation: "Conversación", everydayVocab: "Vocabulario amplio", hrVocab: "HR Analytics", registerUpgrade: "Registro C1",
     collocations: "Phrasal / colocación", custom: "Mi vocabulario", grammar: "Gramática", traps: "Trampa del español",
     listening: "Listening", challenges: "Reto",
-    connectors: "Conector", phrasalVerbs: "Phrasal verb", transformations: "Reformular", idioms: "Expresión", personal: "Para ti"
+    connectors: "Conector", phrasalVerbs: "Phrasal verb", transformations: "Reformular", idioms: "Expresión", personal: "Para ti", fixes: "Tu corrección"
   },
 
   SPEAKERS: {
