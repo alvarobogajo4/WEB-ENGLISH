@@ -874,13 +874,19 @@
       connector: "Conectores", register: "Registro", word_order: "Orden de palabras"
     },
     s(v, n) { return typeof v === "string" ? v.trim().slice(0, n) : ""; },
-    review(raw) {
-      if (!isObj(raw)) return null;
-      const errors = (Array.isArray(raw.errors) ? raw.errors : []).filter(isObj).map((e) => ({
+    /* Un error { severity, type, said, better, why_es } válido, o null si no corrige nada. */
+    cleanError(e) {
+      if (!isObj(e)) return null;
+      const out = {
         severity: Fix.SEVERITY.includes(e.severity) ? e.severity : "medium",
         type: e.type in Fix.TYPES ? e.type : "grammar",
         said: Fix.s(e.said, 300), better: Fix.s(e.better, 300), why_es: Fix.s(e.why_es, 400)
-      })).filter((e) => e.said && e.better && Answer.norm(e.said) !== Answer.norm(e.better))
+      };
+      return out.said && out.better && Answer.norm(out.said) !== Answer.norm(out.better) ? out : null;
+    },
+    review(raw) {
+      if (!isObj(raw)) return null;
+      const errors = (Array.isArray(raw.errors) ? raw.errors : []).map(Fix.cleanError).filter(Boolean)
         .sort((a, b) => Fix.SEVERITY.indexOf(a.severity) - Fix.SEVERITY.indexOf(b.severity))
         .slice(0, Fix.MAX_ERRORS);
       const chunks = (Array.isArray(raw.chunks) ? raw.chunks : []).filter(isObj)
@@ -950,6 +956,8 @@
    *   { app: "english-20-minutes", format: 1, kind: "plan", fecha,
    *     tips:   [{ titulo, texto, ejemplo }]          consejos concretos (es + ejemplo en)
    *     topics: [{ tema, pregunta, chunks: [..] }]    para hablar por tu cuenta
+   *     fixes:  [{ said, better, why_es, type }]      tus frases reales corregidas (opcional):
+   *                                                   entran como tarjetas «Tu corrección»
    *     items:  [{ id, src, … }] }                    ejercicios nuevos con el formato del
    *                                                   Skills Lab; src = pool de origen
    * Los ejercicios forman el pool "personal" (zona «Para ti») y entran en el SM-2. */
@@ -957,6 +965,7 @@
   const Plan = {
     KIND: "plan",
     MAX_ITEMS: 300,
+    MAX_FIXES: 10,
     ID_RE: /^P-\d{8}-\d{2}$/,
     cleanTask(t, transform) {
       if (!isObj(t)) return null;
@@ -1010,12 +1019,14 @@
       if (!isObj(data) || !isDate(data.fecha)) throw new Error("El plan no tiene fecha.");
       const raw = Array.isArray(data.items) ? data.items.slice(0, 40) : [];
       const items = raw.map((it) => Plan.cleanItem(it, domains)).filter(Boolean);
-      const out = { fecha: data.fecha, tips: Plan.cleanTips(data.tips), topics: Plan.cleanTopics(data.topics), items, dropped: raw.length - items.length };
-      if (!out.items.length && !out.tips.length && !out.topics.length) throw new Error("El plan está vacío.");
+      const rawFixes = Array.isArray(data.fixes) ? data.fixes.slice(0, Plan.MAX_FIXES) : [];
+      const fixes = rawFixes.map(Fix.cleanError).filter(Boolean);
+      const out = { fecha: data.fecha, tips: Plan.cleanTips(data.tips), topics: Plan.cleanTopics(data.topics), items, fixes, dropped: raw.length - items.length, droppedFixes: rawFixes.length - fixes.length };
+      if (!out.items.length && !out.tips.length && !out.topics.length && !out.fixes.length) throw new Error("El plan está vacío.");
       return out;
     },
     toFile(plan, now = new Date()) {
-      return { app: "english-20-minutes", format: 1, kind: Plan.KIND, exportedAt: now.toISOString(), fecha: plan.fecha, tips: plan.tips, topics: plan.topics, items: plan.items };
+      return { app: "english-20-minutes", format: 1, kind: Plan.KIND, exportedAt: now.toISOString(), fecha: plan.fecha, tips: plan.tips, topics: plan.topics, items: plan.items, fixes: plan.fixes || [] };
     },
     /* Lo que se guarda en el estado: el último plan (consejos y temas) y todos los ejercicios. */
     normalizeStored(p) {

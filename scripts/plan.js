@@ -65,6 +65,8 @@ function cmdEstado() {
   if (flojos.length) console.log(`Fallados: ${flojos.slice(-8).map((it) => it.answer || it.structure).join(" · ")}`);
   const recientes = st.personal.slice(-40).map((it) => it.answer || it.structure);
   if (recientes.length) console.log(`No repetir: ${recientes.join(" · ")}`);
+  const yaCorregidas = (st.fixes || []).slice(-30).map((f) => short(f.said, 60));
+  if (yaCorregidas.length) console.log(`\nYa corregidas (no repetir en fixes): ${yaCorregidas.join(" · ")}`);
   console.log(`\nSiguiente id: ${nextId(st.personal, today)(1)} (o deja "id" vacío y lo pongo yo)`);
 }
 
@@ -115,12 +117,13 @@ function cmdPublicar() {
     fs.writeFileSync(file, JSON.stringify(draft, null, 2) + "\n", "utf8"); // con los ids ya puestos
     process.exit(1);
   }
+  if (plan.droppedFixes) console.error(`⚠ ${plan.droppedFixes} corrección(es) descartadas: cada una necesita said y better distintos.`);
   fs.mkdirSync(DIR, { recursive: true });
   const out = path.join(DIR, `plan-para-app-${today}.json`);
   if (fs.existsSync(out)) { console.error(`✖ Ya hay un plan de hoy (${rel(out)}). La app solo coge un plan por día: bórralo si quieres sustituirlo antes de que la app lo lea.`); process.exit(1); }
   fs.writeFileSync(out, JSON.stringify(Plan.toFile(plan), null, 2) + "\n", "utf8");
   const cloud = nube.upload(out), phone = toBridge(out);
-  console.log(`✓ ${rel(out)} · ${plan.items.length} ejercicios · ${plan.tips.length} consejos · ${plan.topics.length} temas`);
+  console.log(`✓ ${rel(out)} · ${plan.items.length} ejercicios · ${plan.fixes.length} correcciones · ${plan.tips.length} consejos · ${plan.topics.length} temas`);
   console.log(cloud
     ? "→ Subido a la nube: la app lo añadirá sola la próxima vez que la abras."
     : phone

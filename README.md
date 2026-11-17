@@ -64,7 +64,15 @@ Para que lo de cada sesión se **asiente**, el tutor del ordenador prepara cada 
 
 **Al terminar cada sesión o drill**, la tarjeta **«Para practicar por tu cuenta»** te da 3 temas para hablar un minuto en voz alta (de camino, en la moto, andando): el reto de hoy contado otra vez sin mirar, lo que no te salió y los temas del plan. Se monta con lo que acabas de hacer, sin IA y sin conexión.
 
-## Corrección con IA (opcional)
+## Corregir lo que dices, gratis
+
+Sin pagar nada, tus frases se corrigen de dos formas:
+- **Autocorrección (en la app):** al terminar el reto hablado comparas tu respuesta con la modelo y escribes 1–2 frases tuyas «lo que dije → cómo lo diría». Se guardan como tarjetas **«Tu corrección»**: vuelven en el repaso diario (hasta 3 al día) y tienes que decirlas bien sin mirar.
+- **Tu tutor (`/plan-del-dia` en Claude Code, con tu suscripción, sin coste extra):** lee tus últimas frases reales, corrige las que más se notan con la regla en español y te las manda a la app también como «Tu corrección», junto con los ejercicios y consejos del día.
+
+La corrección automática con IA de abajo es **opcional y de pago**; la app no la necesita.
+
+## Corrección con IA (opcional, de pago)
 
 **Cómo funciona, con una analogía:** la app es la web pública, así que no puede guardar la llave de pago de la IA, porque cualquiera podría verla. Por eso hay un **portero** (un pequeño servidor gratuito en Cloudflare, carpeta `worker/`). La app le pasa tu frase junto con *tu* llave de acceso personal. El portero comprueba que eres tú, añade la llave de Anthropic, que solo él conoce, y te devuelve la corrección.
 

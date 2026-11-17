@@ -1205,6 +1205,22 @@
         Views.render();
       });
     },
+    /* Autocorrección sin IA: las parejas «lo que dije → cómo lo diría» pasan al repaso. */
+    saveSelfFix() {
+      const c = this.s && this.s.current;
+      if (this.kind !== "challenge" || !c) return;
+      c.selfFix = c.selfFix || { rows: [{ said: "", better: "" }, { said: "", better: "" }], saved: 0 };
+      const rows = c.selfFix.rows.filter((r) => r.said.trim() || r.better.trim());
+      const errors = rows.map((r) => C.Fix.cleanError({ said: r.said, better: r.better, why_es: "Autocorrección: comparada con la respuesta modelo.", type: "grammar", severity: "medium" }));
+      if (!rows.length || errors.some((e) => !e)) {
+        c.selfFix.msg = !rows.length ? "Escribe al menos una pareja." : "Cada pareja necesita las dos frases, y la segunda tiene que cambiar algo.";
+        return Views.render();
+      }
+      c.selfFix.msg = "";
+      c.selfFix.saved = Content.addFixes(errors, `${D.SCENARIOS[this.item.scenario] || "Reto"} · autocorrección`) || errors.length;
+      this.persist();
+      Views.render();
+    },
     /* Segundo intento de un error del reto: ¿lo dices bien ahora? */
     retryError(i) {
       const c = this.s && this.s.current, rv = c && c.review;
@@ -2342,7 +2358,7 @@
       const box = (inner, cls = "border-sky-400/30 bg-sky-400/5") => `<div class="rounded-xl border ${cls} p-5 space-y-4 fade-in">${inner}</div>`;
       const title = `<div class="text-[11px] uppercase tracking-wider text-sky-300">Corrección del profesor · IA</div>`;
       const rv = c.review;
-      if (!AI.on) return box(`${title}<p class="text-sm text-zinc-300">Con la corrección con IA activada, aquí verías tus 2–3 errores que más se notan, los repetirías bien y tendrías tu respuesta en versión B2+. Se activa en el Skills Lab (panel «Activar la corrección con IA»).</p>`, "border-zinc-800 bg-zinc-900/60");
+      if (!AI.on) return this.selfFix(c);
       if (!rv) return AI.ready() ? "" : box(`${title}<p class="text-sm text-zinc-400">Sin conexión: la corrección se puede pedir cuando vuelvas a tener internet.</p><button data-action="review-speech" class="rounded-lg border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/10">Corregir ahora</button>`);
       if (rv.status === "pending") return box(`${title}<p class="text-sm text-sky-100 animate-pulse">Leyendo lo que has dicho… (unos segundos)</p>`);
       if (rv.status === "error") return box(`${title}<p class="text-sm text-amber-300">${Util.esc(rv.msg || "No se pudo corregir.")}</p><button data-action="review-speech" class="rounded-lg border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/10">Reintentar</button>`);
@@ -2379,6 +2395,25 @@
           <p class="text-[15px] leading-relaxed text-sky-100" lang="en">${Util.esc(d.upgrade)}</p>
           <p class="text-[11px] text-zinc-500">Léela en voz alta una vez: son tus ideas, dichas como lo harías dentro de unos meses.</p></div>` : ""}
         ${chunks ? `<div><div class="text-xs font-semibold text-zinc-300 mb-2">Expresiones para robar</div><ul class="space-y-2">${chunks}</ul></div>` : ""}`);
+    },
+
+    /* Autocorrección (gratis, sin IA): comparas tu respuesta con la modelo y reescribes
+     * 1–2 frases tuyas mejor dichas. Se guardan como tarjetas «Tu corrección». */
+    selfFix(c) {
+      const sf = c.selfFix || { rows: [{ said: "", better: "" }, { said: "", better: "" }], saved: 0 };
+      const field = "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40";
+      if (sf.saved) return `<div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-5 text-sm text-emerald-200 fade-in">✓ ${sf.saved === 1 ? "Tu corrección vuelve en los próximos repasos: tendrás que decirla" : `Tus ${sf.saved} correcciones vuelven en los próximos repasos: tendrás que decirlas`} bien sin mirar.</div>`;
+      const rows = sf.rows.map((r, i) => `<div class="space-y-1.5">
+          <input data-selffix="${i}" data-f="said" lang="en" autocomplete="off" spellcheck="false" value="${Util.esc(r.said)}" placeholder="${i + 1}. Lo que dije (cópialo de tu respuesta)" class="${field}">
+          <input data-selffix="${i}" data-f="better" lang="en" autocomplete="off" spellcheck="false" value="${Util.esc(r.better)}" placeholder="Cómo lo diría ahora" class="${field}">
+        </div>`).join("");
+      return `<div class="rounded-xl border border-sky-400/30 bg-sky-400/5 p-5 space-y-3 fade-in">
+          <div class="text-[11px] uppercase tracking-wider text-sky-300">Autocorrección · 1 minuto</div>
+          <p class="text-sm text-zinc-300">Compara con la respuesta modelo (arriba) y busca 1–2 frases tuyas que ahora dirías mejor (una palabra, una preposición, un conector…). Escribe lo que dijiste y cómo lo dirías: volverán en tus repasos hasta que te salgan solas.</p>
+          ${rows}
+          <p id="selffix-msg" class="text-xs text-amber-300 empty:hidden">${Util.esc(sf.msg || "")}</p>
+          <button data-action="save-selffix" class="rounded-lg bg-sky-400/15 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-400/25">Guardar para repasar</button>
+        </div>`;
     },
 
     /* «Tu corrección»: un error tuyo (de un reto o del Skills Lab) que vuelve para decirlo bien. */
@@ -2827,9 +2862,11 @@
         // /plan-del-dia: ejercicios nuevos para «Para ti» + consejos y temas del día.
         const { plan } = parsed, r = C.Plan.mergeItems(st.personal, plan.items);
         st.personal = r.personal;
+        const fx = C.Fix.fromErrors(st.fixes, plan.fixes || [], Util.today(), "Tu tutor");
+        st.fixes = fx.fixes;
         if (!st.plan || plan.fecha >= st.plan.fecha) st.plan = C.Plan.normalizeStored(plan);
         Store.save();
-        return `Plan del día listo: ${Util.plural(r.added, "ejercicio nuevo", "ejercicios nuevos")} en «Para ti»${plan.tips.length ? ` y ${Util.plural(plan.tips.length, "consejo", "consejos")}` : ""}. Tu progreso no cambia.`;
+        return `Plan del día listo: ${Util.plural(r.added, "ejercicio nuevo", "ejercicios nuevos")} en «Para ti»${fx.added ? `, ${Util.plural(fx.added, "corrección tuya", "correcciones tuyas")} para repasar` : ""}${plan.tips.length ? ` y ${Util.plural(plan.tips.length, "consejo", "consejos")}` : ""}. Tu progreso no cambia.`;
       }
       if (parsed.kind === "bank") {
         // /fluidez-activa: chunks nuevos para el banco + resumen para «Tu nivel».
@@ -2871,6 +2908,7 @@
           case "check-fix": Session.checkFix(); break;
           case "review-speech": Session.reviewChallenge(); break;
           case "retry-error": Session.retryError(Number(el.dataset.idx)); break;
+          case "save-selffix": Session.saveSelfFix(); break;
           case "drill-errors": Session.start("errors"); break;
           case "gym": Session.s = null; Session.clearSnapshot(); Session.start("gym", el.dataset.zone); break;
           case "check-task": Session.checkTask(); break;
@@ -2961,6 +2999,12 @@
           Session.persist();
         }
         if (e.target.id === "attempt-text" && Session.s && !Voice.active) Session.s.current.text = e.target.value;
+        if (e.target.dataset && e.target.dataset.selffix !== undefined && Session.s && Session.s.current) {
+          const c = Session.s.current;
+          c.selfFix = c.selfFix || { rows: [{ said: "", better: "" }, { said: "", better: "" }], saved: 0 };
+          const r = c.selfFix.rows[Number(e.target.dataset.selffix)];
+          if (r) r[e.target.dataset.f] = e.target.value;
+        }
         if (e.target.dataset && e.target.dataset.retry !== undefined && Session.s && Session.s.current.review && Session.s.current.review.retries) {
           const r = Session.s.current.review.retries[Number(e.target.dataset.retry)];
           if (r) r.text = e.target.value;

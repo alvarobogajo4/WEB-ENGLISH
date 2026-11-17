@@ -106,3 +106,21 @@ test("worker speech: respuesta rota → 502", async () => {
   const h2 = createHandler(async () => ({ stop_reason: "refusal", content: [] }));
   assert.equal((await h2(req(speech), ENV)).status, 502);
 });
+
+test("Plan: trae correcciones de tus frases (gratis, con /plan-del-dia) y las valida", () => {
+  const plan = C.Plan.parse({
+    fecha: "2026-11-17",
+    fixes: [
+      { said: "it depends of the budget", better: "it depends on the budget", why_es: "Depend va con «on».", type: "spanish" },
+      { said: "igual", better: "igual" },
+      { said: "", better: "algo" }
+    ]
+  });
+  assert.equal(plan.fixes.length, 1, "un plan solo con correcciones ya vale");
+  assert.equal(plan.droppedFixes, 2);
+  assert.equal(C.Plan.toFile(plan).fixes.length, 1);
+  const back = C.State.parseFile(JSON.stringify(C.Plan.toFile(plan)));
+  assert.equal(back.kind, "plan");
+  assert.equal(back.plan.fixes[0].type, "spanish");
+  assert.throws(() => C.Plan.parse({ fecha: "2026-11-17", fixes: [] }), /vacío/);
+});
