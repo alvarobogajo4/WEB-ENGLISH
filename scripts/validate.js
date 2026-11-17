@@ -145,6 +145,34 @@ for (const it of D.BLOCKS.challenges || []) {
   if (h.length) warn(it.id, `la modelAnswer contiene muletillas: ${h.map((x) => x.t).join(", ")}`);
 }
 
+/* ---- Entrenar (lote-06): ejercicios que se hacen solo tocando ---- */
+const { Train } = require("../js/core.js");
+for (const it of D.BLOCKS.errorSpot || []) {
+  for (const k of ["sentence", "wrong", "why", "topic"]) if (!isStr(it[k])) err(it.id, `falta ${k}`);
+  if (typeof it.fix !== "string") err(it.id, "falta fix (\"\" si la palabra sobra)");
+  if (Train.spotIndex(it.sentence || "", it.wrong || "") < 0) err(it.id, `«${it.wrong}» tiene que aparecer exactamente una vez como palabra`);
+  if ((it.fix || "").toLowerCase() === (it.wrong || "").toLowerCase()) err(it.id, "fix igual que wrong");
+}
+for (const it of D.BLOCKS.wordOrder || []) {
+  for (const k of ["sentence", "es", "why", "topic"]) if (!isStr(it[k])) err(it.id, `falta ${k}`);
+  const n = Train.orderTokens(it.sentence || "").toks.length;
+  if (n < 4 || n > 11) err(it.id, `la frase debe tener 4–11 palabras (tiene ${n})`);
+  if (it.alt !== undefined && (!Array.isArray(it.alt) || it.alt.some((a) => Train.normOrder(a).split(" ").sort().join(" ") !== Train.normOrder(it.sentence).split(" ").sort().join(" ")))) err(it.id, "alt debe usar exactamente las mismas palabras");
+}
+for (const it of D.BLOCKS.natural || []) {
+  for (const k of ["natural", "unnatural", "why", "topic"]) if (!isStr(it[k])) err(it.id, `falta ${k}`);
+  options(it.id, [it.natural, it.unnatural]);
+}
+for (const it of D.BLOCKS.match || []) {
+  for (const k of ["why", "topic"]) if (!isStr(it[k])) err(it.id, `falta ${k}`);
+  const ps = Array.isArray(it.pairs) ? it.pairs : [];
+  if (ps.length !== 4 || ps.some((p) => !Array.isArray(p) || p.length !== 2 || !isStr(p[0]) || !isStr(p[1]))) err(it.id, "pairs: 4 parejas [izquierda, derecha]");
+  else {
+    if (new Set(ps.map((p) => p[0].toLowerCase())).size !== 4) err(it.id, "izquierdas repetidas");
+    if (new Set(ps.map((p) => p[1].toLowerCase())).size !== 4) err(it.id, "derechas repetidas");
+  }
+}
+
 /* ---- Skills Lab ---- */
 const { Answer } = require("../js/core.js");
 const GYM_POOLS = { connectors: "fn", phrasalVerbs: "base", transformations: "structure", idioms: "register" };

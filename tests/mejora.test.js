@@ -162,8 +162,8 @@ test("fluidez: usa app-estado.json, muestra los retos sin feedback y no repite l
 /* ------------------------------------------------------------ Sesión v2 */
 test("sesión v2: 3 bloques (repaso 4 · oído 4 · soltura 12) y todos los pools tienen bloque", () => {
   const D = loadData();
-  // La sesión diaria son 3 bloques de 20 min; "gym" es el Skills Lab, fuera de la sesión.
-  assert.deepEqual(Object.keys(D.BLOCK_META), ["review", "listening", "fluency", "gym"]);
+  // La sesión diaria son 3 bloques de 20 min; "gym" (Skills Lab) y "train" (Entrenar en silencio) van aparte.
+  assert.deepEqual(Object.keys(D.BLOCK_META), ["review", "listening", "fluency", "gym", "train"]);
   assert.equal(["review", "listening", "fluency"].reduce((a, k) => a + D.BLOCK_META[k].seconds, 0), 20 * 60);
   for (const [pool, b] of Object.entries(D.POOL_BLOCK)) assert.ok(D.BLOCK_META[b], `${pool} → ${b}`);
   for (const lv of ["b2", "c1"]) {

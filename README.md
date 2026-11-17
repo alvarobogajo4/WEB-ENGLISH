@@ -26,6 +26,18 @@ En el panel eliges el nivel.
 
 La dificultad se adapta: la app te propone subir a C1 cuando superas el 85 % en 5 sesiones seguidas en B2. Si en C1 encadenas 3 sesiones por debajo del 60 %, te sugiere consolidar unos días en B2. Con preguntas de opción múltiple, la zona en la que más se aprende está entre el 70 y el 85 % de aciertos.
 
+## Entrenar en silencio (3 / 5 / 10 min)
+
+Para el gimnasio o el transporte: **todo se hace tocando**, sin hablar, escribir ni escuchar (la voz no suena sola; solo si pulsas «Escuchar»). Cada entrenamiento mezcla, con prioridad a lo que toca repasar y a tus patrones de error:
+- **Encuentra el error**: una frase con un error típico del hispanohablante; tocas la palabra que falla.
+- **Ordena la frase**: tocas las palabras en orden (preguntas indirectas, adverbios, so/such, inversión…).
+- **¿Suena natural?**: la versión de un nativo frente al calco del español.
+- **Une las parejas**: colocaciones, phrasal verbs, conectores, idioms y falsos amigos.
+- Gramática, vocabulario, conectores, phrasal verbs, idioms, trampas del español y frases de reunión y conversación (los ejercicios de opciones de siempre).
+- **Tus correcciones** («¿cuál es la versión correcta?») y tu banco de palabras.
+
+Cada respuesta trae su explicación. Contenido en `js/content/lote-06.js` (pools `errorSpot`, `wordOrder`, `natural`, `match`); lógica en `C.Train` (`js/core.js`).
+
 ## Skills Lab: zonas de 5 minutos
 
 La sesión de 20 minutos entrena lo general. El **Skills Lab** sirve para entrenar **a propósito** una destreza concreta, en drills de unos 5 minutos que haces cuando quieras. No cuentan para la racha.

@@ -32,11 +32,20 @@
   const FIX_TYPE_OF = { connectors: "connector", phrasalVerbs: "collocation", idioms: "vocabulary", transformations: "grammar" };
   const ERRORS_PER_BLOCK = 10; // ítems en el repaso de errores
   const ERROR_BLOCKS = ["review"]; // bloque rápido donde se repasan los patrones
-  const OPTION_KINDS = ["register", "gap", "move", "trap"];
+  const OPTION_KINDS = ["register", "gap", "move", "trap", "natural", "fixpick"];
+  /* «Entrenar» en silencio: todo se hace tocando (gimnasio, transporte…).
+   * Pesos del reparto entre pools; los de 1 entran de vez en cuando. */
+  const TRAIN_MINUTES = [3, 5, 10];
+  const TRAIN_WEIGHTS = {
+    errorSpot: 3, grammar: 3, wordOrder: 2, natural: 2, everydayVocab: 2, traps: 2, connectors: 2, phrasalVerbs: 2,
+    conversation: 1, meetingMoves: 1, collocations: 1, idioms: 1, registerUpgrade: 1, hrVocab: 1, match: 1
+  };
+  const TRAIN_MAX = { match: 2 };
   const PRODUCE_KINDS = ["move", "register"]; // ítems con «dilo antes de verlo»
   const POOL_KIND = {
     registerUpgrade: "register", collocations: "gap", hrVocab: "gap", everydayVocab: "gap", grammar: "gap",
     meetingMoves: "move", conversation: "move", traps: "trap", listening: "listen", challenges: "challenge", custom: "card", fixes: "fix",
+    errorSpot: "spot", wordOrder: "order", natural: "natural", match: "match",
     connectors: "gap", phrasalVerbs: "gap", idioms: "gap", transformations: "transform"
   };
   /* Skills Lab: zonas fuera de la sesión diaria (ver GYM_ZONES en data_c1.js). */
@@ -390,6 +399,10 @@
         case "custom": return { key: "u:bank", label: "Mi banco de vocabulario" };
         case "personal": return this.patternOf(it.src, it); // mismo patrón que su zona de origen
         case "fixes": return C.Fix.patternOf(it);
+        case "errorSpot": return { key: `s:${it.topic}`, label: `Errores típicos · ${it.topic}` };
+        case "wordOrder": return { key: `o:${it.topic}`, label: `Orden de palabras · ${it.topic}` };
+        case "natural": return { key: `n:${it.topic}`, label: `Suena natural · ${it.topic}` };
+        case "match": return { key: `m:${it.topic}`, label: `Parejas · ${it.topic}` };
         case "connectors": return { key: `d:${it.fn}`, label: `Conectores · ${D.CONNECTOR_FUNCTIONS[it.fn] || it.fn}` };
         case "phrasalVerbs": return { key: `pv:${it.base}`, label: `Phrasal verbs · ${it.base}` };
         case "transformations": return { key: `x:${it.structure}`, label: `Reformular · ${it.structure}` };
@@ -586,7 +599,8 @@
 
     /* Lectura puntual. `auto` = disparada por la app (respeta el ajuste de pronunciación automática). */
     say(text, { lang, rate = 0.95, auto = false } = {}) {
-      if (!this.supported || (auto && !Store.state.settings.tts)) return;
+      // En «Entrenar» (en silencio) nada suena solo: solo si pulsas «Escuchar».
+      if (!this.supported || (auto && (!Store.state.settings.tts || (Session.s && Session.s.mode === "train")))) return;
       this.stop();
       const u = this.utter(text, lang || Store.state.settings.voice, rate);
       this.keep = [u];
@@ -754,6 +768,7 @@
       let queue = {};
       if (mode === "errors") queue = this.errorQueue(weak);
       else if (mode === "gym") { const z = zoneOf(onlyBlock); if (z) queue = { gym: this.gymQueue(z, level, weak) }; }
+      else if (mode === "train") queue = { train: this.trainQueue(Number(onlyBlock) || 5, level, weak) };
       else {
         const blocks = mode === "full" ? BLOCK_ORDER.slice() : [onlyBlock];
         for (const k of blocks) {
@@ -791,6 +806,7 @@
       if (!usable.length) { App.go("home"); return; }
       this.s = {
         mode, level, blocks: usable, queue, zone: mode === "gym" ? onlyBlock : null,
+        trainSeconds: mode === "train" ? (Number(onlyBlock) || 5) * 60 : null,
         statusBefore: C.Errors.statuses(Store.state.errors, Util.today()),
         blockIdx: 0, itemIdx: 0,
         results: Object.fromEntries(usable.map((k) => [k, { ok: 0, total: 0 }])),
@@ -804,7 +820,29 @@
       };
       this.prepareItem();
       App.view = "session";
-      Views.render();
+      if (mode === "train") this.beginBlock(); // sin pantalla de introducción: directo al primer ejercicio
+      else Views.render();
+    },
+
+    /* «Entrenar» N minutos: primero tus correcciones y palabras pendientes; el resto,
+     * repartido entre gramática, vocabulario, conectores y los formatos de tocar,
+     * con prioridad a lo que toca repasar y a tus patrones de error. */
+    trainQueue(minutes, level, weak) {
+      const n = Math.max(6, Math.round(minutes * C.Train.ITEMS_PER_MIN));
+      const entries = [], have = new Set();
+      const push = (pool, kind, it) => { if (!have.has(it.id)) { have.add(it.id); entries.push({ pool, kind, it }); } };
+      SRS.pick("fixes", Math.min(3, Math.ceil(n / 4)), level, true).forEach((it) => push("fixes", "fixpick", it));
+      SRS.pick("custom", minutes >= 5 ? 2 : 1, level, true).forEach((it) => push("custom", "card", it));
+      const alloc = C.Train.mix(n - entries.length, TRAIN_WEIGHTS, Math.random, TRAIN_MAX);
+      for (const [pool, k] of Object.entries(alloc)) {
+        const gym = D.POOL_BLOCK[pool] === "gym";
+        let list = SRS.pick(pool, gym ? k * 3 : k, level, false, weak);
+        if (gym) list = list.filter((it) => it.sentence).slice(0, k); // solo los de reconocer (con opciones)
+        list.forEach((it) => push(pool, gym ? "gap" : POOL_KIND[pool], it));
+      }
+      const out = Util.shuffle(entries);
+      if (out.length > 1 && out[0].kind === "match") out.push(out.shift()); // empieza con algo rápido
+      return out;
     },
 
     /* Repaso de errores: ítems de los patrones activos en los bloques rápidos
@@ -816,8 +854,8 @@
         const entries = [];
         for (const pool of Object.keys(D.POOL_BLOCK)) {
           // Los patrones del Skills Lab también se repasan aquí (en su formato de reconocer o producir).
-          const gym = D.POOL_BLOCK[pool] === "gym";
-          if (D.POOL_BLOCK[pool] !== k && !(gym && k === "review")) continue;
+          const gym = D.POOL_BLOCK[pool] === "gym", extra = gym || D.POOL_BLOCK[pool] === "train";
+          if (D.POOL_BLOCK[pool] !== k && !(extra && k === "review")) continue;
           for (const it of Content.pool(pool)) if (weak.has(Content.patternOf(pool, it).key)) entries.push({ pool, kind: gym ? gymKind(it) : POOL_KIND[pool], it });
         }
         const byId = new Map(entries.map((e) => [e.it.id, e]));
@@ -1004,7 +1042,15 @@
       if (kind === "move")      c.options = Util.shuffle([it.answer, ...it.distractors]);
       if (kind === "trap")      c.options = Util.shuffle([it.right, it.wrong, it.alt]);
       // «Dilo antes de verlo»: primero produces y después eliges.
-      if (PRODUCE_KINDS.includes(kind) && Store.state.settings.produceFirst && this.s.mode !== "errors") Object.assign(c, { phase: "produce", text: "", voice: { ms: 0, words: 0 } });
+      if (kind === "natural")   c.options = Util.shuffle([it.natural, it.unnatural]);
+      if (kind === "fixpick")   c.options = Util.shuffle([it.better, it.said]);
+      if (kind === "spot")      c.spot = { picked: null };
+      if (kind === "order") {
+        const { toks } = C.Train.orderTokens(it.sentence);
+        c.order = { toks, pool: C.Train.shuffleOrder(toks.length), picked: [] };
+      }
+      if (kind === "match")     c.match = { right: C.Train.shuffleOrder(it.pairs.length), sel: null, done: [], mistakes: 0, flash: null };
+      if (PRODUCE_KINDS.includes(kind) && Store.state.settings.produceFirst && !["errors", "train"].includes(this.s.mode)) Object.assign(c, { phase: "produce", text: "", voice: { ms: 0, words: 0 } });
       if (kind === "challenge") Object.assign(c, { text: "", evaluated: false, checks: it.selfCheck.map(() => false), voice: { ms: 0, words: 0 }, round: 1, rounds: [] });
       if (kind === "listen") {
         Object.assign(c, { answers: it.questions.map(() => null), plays: 0, rate: 1 });
@@ -1020,7 +1066,7 @@
 
     correctOption() {
       const { kind, it } = this.entry;
-      return { register: it.c1, gap: it.answer, move: it.answer, trap: it.right }[kind];
+      return { register: it.c1, gap: it.answer, move: it.answer, trap: it.right, natural: it.natural, fixpick: it.better }[kind];
     },
 
     beginBlock() {
@@ -1033,7 +1079,7 @@
     startTimer() { this.stopTimer(); this.timerId = setInterval(() => Views.updateTimer(), 1000); },
     stopTimer() { if (this.timerId) clearInterval(this.timerId); this.timerId = null; },
     remaining() {
-      const total = blockSeconds(this.s ? this.blockKey : null);
+      const total = this.s && this.s.trainSeconds ? this.s.trainSeconds : blockSeconds(this.s ? this.blockKey : null);
       if (!this.s || !this.s.blockStartedAt) return total;
       const now = this.s.pausedAt || Date.now();
       return total - Math.floor((now - this.s.blockStartedAt) / 1000);
@@ -1054,6 +1100,59 @@
       if (ok) {
         const it = this.item;
         Speech.say(this.kind === "gap" ? it.sentence.replace("___", it.answer) : choice, { auto: true });
+      }
+      Views.render();
+    },
+
+    /* Encuentra el error: tocas una palabra. */
+    spotPick(i) {
+      const s = this.s, it = this.item;
+      if (this.kind !== "spot" || s.answered) return;
+      const right = C.Train.spotIndex(it.sentence, it.wrong), ok = i === right;
+      s.current.spot.picked = i;
+      s.answered = true;
+      this.score(ok, ok ? 4 : 1, ok ? null : { given: `Tocaste «${C.Train.core(C.Train.tokens(it.sentence)[i] || "")}»`, expected: C.Train.fixed(it.sentence, it.wrong, it.fix) });
+      Views.render();
+    },
+    /* Ordena la frase: mueves palabras entre la bandeja y tu frase. */
+    orderTap(i, from) {
+      const o = this.s.current.order;
+      if (this.kind !== "order" || this.s.answered) return;
+      const [src, dst] = from === "picked" ? [o.picked, o.pool] : [o.pool, o.picked];
+      const at = src.indexOf(i);
+      if (at < 0) return;
+      src.splice(at, 1); dst.push(i);
+      Views.render();
+    },
+    orderReset() {
+      const o = this.s.current.order;
+      if (this.kind !== "order" || this.s.answered) return;
+      o.pool.push(...o.picked); o.picked = [];
+      Views.render();
+    },
+    orderCheck() {
+      const s = this.s, o = s.current.order, it = this.item;
+      if (this.kind !== "order" || s.answered || o.pool.length) return;
+      const mine = o.picked.map((i) => o.toks[i]);
+      const ok = C.Train.orderOk(mine, it.sentence, it.alt);
+      o.ok = ok;
+      s.answered = true;
+      this.score(ok, ok ? 5 : 1, ok ? null : { given: mine.join(" "), expected: it.sentence });
+      Views.render();
+    },
+    /* Une las parejas: izquierda y luego derecha. Cada fallo baja la nota. */
+    matchTap(side, idx) {
+      const s = this.s, m = s.current.match, it = this.item;
+      if (this.kind !== "match" || s.answered || m.done.includes(idx)) return;
+      if (side === "l") { m.sel = m.sel === idx ? null : idx; m.flash = null; return Views.render(); }
+      if (m.sel === null) return;
+      if (idx === m.sel) { m.done.push(idx); m.flash = null; }
+      else { m.mistakes += 1; m.flash = [m.sel, idx]; }
+      m.sel = null;
+      if (m.done.length === it.pairs.length) {
+        s.answered = true;
+        const q = C.Train.matchQuality(m.mistakes);
+        this.score(q >= 4, q, m.mistakes ? { given: `${m.mistakes} ${m.mistakes === 1 ? "fallo" : "fallos"} al unir`, expected: it.pairs.map((p) => `${p[0]} = ${p[1]}`).join(" · ") } : null);
       }
       Views.render();
     },
@@ -1318,7 +1417,8 @@
         s.itemIdx += 1;
         this.prepareItem();
         Views.render();
-      } else {
+      } else if (s.mode === "train") this.finish();
+      else {
         this.stopTimer();
         s.phase = "blockDone";
         Views.render();
@@ -1689,6 +1789,8 @@
           ${dueWords ? `<p class="mt-3 text-xs text-amber-300/90">${Util.plural(dueWords, "palabra", "palabras")} de tu banco ${dueWords === 1 ? "pendiente" : "pendientes"} de repaso.</p>` : ""}
         </div>
 
+        ${this.trainCard()}
+
         ${Nube.on ? "" : cloudCard}
 
         ${c1Hint}
@@ -1786,7 +1888,7 @@
         <div class="sticky top-0 z-10 -mx-4 sm:mx-0 px-4 sm:px-0 pt-4 pb-3 bg-zinc-950/90 backdrop-blur">
           <div class="flex items-center justify-between gap-3">
             <button data-action="abort" class="text-xs text-zinc-400 hover:text-zinc-100 transition">✕ Salir <kbd class="hidden sm:inline font-mono text-[10px] text-zinc-500">Esc</kbd></button>
-            <span class="font-mono text-[11px] ${a.text}">${k === "gym" ? `SKILLS LAB · ${Util.esc(((zoneOf(s.zone) || {}).title || "").toUpperCase())}` : `BLOQUE ${m.n} · MIN ${m.minutes}`}</span>
+            <span class="font-mono text-[11px] ${a.text}">${k === "gym" ? `SKILLS LAB · ${Util.esc(((zoneOf(s.zone) || {}).title || "").toUpperCase())}` : k === "train" ? `ENTRENAR · ${Math.round((s.trainSeconds || 300) / 60)} MIN` : `BLOQUE ${m.n} · MIN ${m.minutes}`}</span>
             <div id="timer" class="font-mono text-sm tabular-nums text-zinc-300 w-14 text-right">${Util.mmss(S.remaining())}</div>
           </div>
           <div id="exit-ask" role="alertdialog" aria-label="Confirmar salida" class="hidden mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
@@ -1848,6 +1950,117 @@
         </div>
         ${this.footer(last ? "Ver resumen" : "Siguiente bloque", true)}`;
     },
+    /* ---- Entrenar: ejercicios de tocar ---- */
+    item_natural() {
+      const S = Session, it = S.item, c = S.s.current;
+      return `${this.itemHead([this.badge(it.topic, "bg-rose-500/10 text-rose-300")])}
+        <p class="text-[15px] text-zinc-200 mb-4">Las dos se entienden, pero solo una la diría un nativo. ¿Cuál?</p>
+        ${this.optionList(c.options, it.natural, c.selected, S.s.answered)}
+        ${S.s.answered ? this.feedbackBox(this.isOk(), `
+          <p class="text-[17px] leading-relaxed text-zinc-50" lang="en">${Util.esc(it.natural)}</p>
+          <p class="text-sm text-zinc-500 line-through" lang="en">${Util.esc(it.unnatural)}</p>
+          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why)}</p>
+          ${this.speakBtn(it.natural)}`) : ""}
+        ${this.footer("Siguiente", S.s.answered)}`;
+    },
+
+    item_fixpick() {
+      const S = Session, it = S.item, c = S.s.current;
+      return `${this.itemHead([this.badge("Tu error", "bg-sky-500/10 text-sky-300")])}
+        <p class="text-[15px] text-zinc-200 mb-1">Esto lo dijiste tú${it.src ? ` <span class="text-zinc-500">(${Util.esc(it.src)})</span>` : ""}. ¿Cuál es la versión correcta?</p>
+        <p class="text-xs text-zinc-500 mb-4">${it.type ? `Pista: ${Util.esc(C.Fix.TYPES[it.type] || "")}` : ""}</p>
+        ${this.optionList(c.options, it.better, c.selected, S.s.answered)}
+        ${S.s.answered ? this.feedbackBox(this.isOk(), `
+          <p class="text-[17px] leading-relaxed text-zinc-50" lang="en">${Util.esc(it.better)}</p>
+          ${it.why_es ? `<p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why_es)}</p>` : ""}
+          ${this.speakBtn(it.better)}`) : ""}
+        ${this.footer("Siguiente", S.s.answered)}`;
+    },
+
+    item_spot() {
+      const S = Session, it = S.item, c = S.s.current, done = S.s.answered;
+      const toks = C.Train.tokens(it.sentence), right = C.Train.spotIndex(it.sentence, it.wrong), ok = done && c.spot.picked === right;
+      const words = toks.map((t, i) => {
+        let cls = "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-rose-400/60 hover:bg-rose-400/10";
+        if (done) cls = i === right ? "border-rose-500/70 bg-rose-500/15 text-rose-100 line-through" : i === c.spot.picked ? "border-amber-400/60 bg-amber-400/10 text-amber-100" : "border-transparent bg-transparent text-zinc-400";
+        return `<button data-action="spot" data-idx="${i}" ${done ? "disabled" : ""} class="rounded-lg border px-2.5 py-2 text-[17px] leading-none transition ${cls}" lang="en">${Util.esc(t)}</button>`;
+      }).join("");
+      const fixed = C.Train.fixed(it.sentence, it.wrong, it.fix);
+      // El tema («Concordancia»…) delataría el error: solo se ve después de responder.
+      return `${this.itemHead(done ? [this.badge(it.topic, "bg-rose-500/10 text-rose-300")] : [])}
+        <p class="text-[15px] text-zinc-200 mb-4">Hay <strong>una</strong> palabra mal. Tócala.</p>
+        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 flex flex-wrap gap-2">${words}</div>
+        ${done ? this.feedbackBox(ok, `
+          <p class="text-sm"><span class="text-zinc-500">La que fallaba:</span> <span class="text-rose-200 font-semibold" lang="en">${Util.esc(it.wrong)}</span> → <span class="text-emerald-300 font-semibold" lang="en">${it.fix ? Util.esc(it.fix) : "(sobra)"}</span></p>
+          <p class="text-[17px] leading-relaxed text-zinc-50" lang="en">${Util.esc(fixed)}</p>
+          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why)}</p>
+          ${this.speakBtn(fixed)}`) : ""}
+        ${this.footer("Siguiente", done, "next", done ? "" : "Toca la palabra")}`;
+    },
+
+    item_order() {
+      const S = Session, it = S.item, o = S.s.current.order, done = S.s.answered;
+      const chip = (i, from, cls) => `<button data-action="order-tap" data-from="${from}" data-idx="${i}" ${done ? "disabled" : ""} class="rounded-lg border px-3 py-2 text-[16px] leading-none transition ${cls}" lang="en">${Util.esc(o.toks[i])}</button>`;
+      const end = C.Train.orderTokens(it.sentence).end;
+      const mine = o.picked.length
+        ? o.picked.map((i) => chip(i, "picked", done ? (o.ok ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-100" : "border-rose-500/40 bg-rose-500/10 text-rose-100") : "border-rose-400/50 bg-rose-400/10 text-zinc-50")).join("") + (done && end ? `<span class="self-end text-lg text-zinc-400">${Util.esc(end)}</span>` : "")
+        : `<span class="text-sm text-zinc-500">Toca las palabras en orden…</span>`;
+      const pool = o.pool.map((i) => chip(i, "pool", "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-zinc-500")).join("");
+      return `${this.itemHead([this.badge(it.topic, "bg-rose-500/10 text-rose-300")])}
+        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 mb-4">
+          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Ordena para decir</div>
+          <p class="mt-1.5 text-lg text-zinc-100">${Util.esc(it.es)}</p>
+        </div>
+        <div class="min-h-[3.5rem] rounded-xl border border-dashed border-zinc-700 p-3 flex flex-wrap gap-2">${mine}</div>
+        ${done ? "" : `<div class="mt-4 flex flex-wrap gap-2">${pool}</div>
+          ${o.picked.length ? `<button data-action="order-reset" class="mt-3 text-xs text-zinc-400 hover:text-zinc-100">↺ Empezar de nuevo</button>` : ""}`}
+        ${done ? this.feedbackBox(o.ok, `
+          <p class="text-[17px] leading-relaxed text-zinc-50" lang="en">${Util.esc(it.sentence)}</p>
+          ${it.alt && it.alt.length ? `<p class="text-xs text-zinc-400">También vale: <span lang="en">${it.alt.map(Util.esc).join(" · ")}</span></p>` : ""}
+          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why)}</p>
+          ${this.speakBtn(it.sentence)}`) : ""}
+        ${done ? this.footer("Siguiente", true) : this.footer("Comprobar", !o.pool.length, "order-check", o.pool.length ? `Faltan ${o.pool.length}` : "")}`;
+    },
+
+    item_match() {
+      const S = Session, it = S.item, m = S.s.current.match, done = S.s.answered;
+      const btn = (side, idx, text) => {
+        const matched = m.done.includes(idx), sel = side === "l" && m.sel === idx;
+        const flash = m.flash && ((side === "l" && m.flash[0] === idx) || (side === "r" && m.flash[1] === idx));
+        const cls = matched ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+          : sel ? "border-rose-400 bg-rose-400/15 text-zinc-50"
+          : flash ? "border-rose-500/60 bg-rose-500/10 text-rose-200"
+          : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-zinc-500";
+        return `<button data-action="match" data-side="${side}" data-idx="${idx}" ${matched || done ? "disabled" : ""} class="w-full min-h-[3rem] rounded-xl border px-3 py-2 text-left text-[15px] leading-snug transition ${cls}">${Util.esc(text)}</button>`;
+      };
+      const left = it.pairs.map((p, i) => btn("l", i, p[0])).join("");
+      const right = m.right.map((j) => btn("r", j, it.pairs[j][1])).join("");
+      return `${this.itemHead([this.badge(it.topic, "bg-rose-500/10 text-rose-300")])}
+        <p class="text-[15px] text-zinc-200 mb-4">Une cada una con su pareja: toca una de la izquierda y luego la de la derecha.</p>
+        <div class="grid grid-cols-2 gap-2.5"><div class="space-y-2.5">${left}</div><div class="space-y-2.5">${right}</div></div>
+        ${m.flash && !done ? `<p class="mt-3 text-xs text-rose-300">Esa no va con esa. Prueba otra.</p>` : ""}
+        ${done ? this.feedbackBox(m.mistakes <= 1, `
+          <p class="text-sm text-zinc-300">${m.mistakes ? `${Util.plural(m.mistakes, "fallo", "fallos")} por el camino.` : "Todas a la primera."}</p>
+          <ul class="text-sm space-y-1">${it.pairs.map((p) => `<li><span class="text-zinc-50 font-semibold" lang="en">${Util.esc(p[0])}</span> <span class="text-zinc-500">+</span> <span class="text-zinc-200">${Util.esc(p[1])}</span></li>`).join("")}</ul>
+          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why)}</p>`) : ""}
+        ${this.footer("Siguiente", done, "next", done ? "" : `${m.done.length}/${it.pairs.length}`)}`;
+    },
+
+    /* Tarjeta de inicio: entrenar en silencio, 3 / 5 / 10 minutos. */
+    trainCard() {
+      const today = Util.today(), items = Store.state.items;
+      const dueFixes = Store.state.fixes.filter((f) => { const r = items[f.id]; return !r || C.SRS.isDue(r, today); }).length;
+      return `<div class="rounded-2xl border border-rose-400/25 bg-zinc-900/40 p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-lg font-semibold text-zinc-50">Entrenar en silencio</h2>
+            <span class="text-[11px] uppercase tracking-wider text-rose-300">Solo tocando</span>
+          </div>
+          <p class="mt-1 text-sm text-zinc-400 leading-relaxed">Para el gimnasio o el transporte: sin hablar ni escribir. Errores típicos, ordenar frases, ¿suena natural?, parejas, gramática, vocabulario y conectores, con la explicación de cada respuesta.</p>
+          ${dueFixes ? `<p class="mt-2 text-xs text-sky-300">${Util.plural(dueFixes, "corrección tuya entra", "correcciones tuyas entran")} hoy.</p>` : ""}
+          <div class="mt-4 grid grid-cols-3 gap-2.5">${TRAIN_MINUTES.map((m) => `<button data-action="train" data-min="${m}" class="rounded-xl border border-rose-400/40 bg-rose-400/10 px-3 py-3.5 text-sm font-semibold text-rose-100 hover:bg-rose-400/20 active:scale-[.98] transition">${m} min<span class="block text-[11px] font-normal text-rose-200/70">≈ ${Math.max(6, Math.round(m * C.Train.ITEMS_PER_MIN))} ejercicios</span></button>`).join("")}</div>
+        </div>`;
+    },
+
 
     optionList(options, correct, selectedIdx, answered) {
       return `<div class="space-y-2.5">${options.map((o, i) => {
@@ -2665,6 +2878,7 @@
       if (ch) out.push({ tema: "Cuenta otra vez el reto de hoy, 1 minuto y sin mirar", pregunta: ch.it.brief, chunks: ch.it.mustUse.map((u) => u.t) });
       const exprOf = ({ kind, it }) => ({
         register: it.chunks && it.chunks[0], move: it.answer, gap: it.answer, trap: it.right, card: it.en, fix: it.better,
+        fixpick: it.better, natural: it.natural,
         transform: it.answer || (it.task && it.task.accepted && it.task.accepted[0]), free: it.answer || it.structure
       })[kind];
       const missed = [...new Set(s.misses.map(exprOf).filter(Boolean))].filter((x) => x.length <= 60).slice(0, 3);
@@ -2701,7 +2915,7 @@
       const rows = s.blocks.map((k) => {
         const m = D.BLOCK_META[k], a = accentOf(k), r = s.results[k], bp = Util.pct(r.ok, r.total);
         const title = k === "gym" ? `Skills Lab · ${Util.esc((zoneOf(s.zone) || {}).title || "")}` : m.title;
-        return `<div class="space-y-2"><div class="flex justify-between text-sm"><span><span class="font-mono text-xs ${a.text}">${k === "gym" ? "G" : `B${m.n}`}</span> <span class="text-zinc-200">${title}</span></span>
+        return `<div class="space-y-2"><div class="flex justify-between text-sm"><span><span class="font-mono text-xs ${a.text}">${k === "gym" ? "G" : k === "train" ? "E" : `B${m.n}`}</span> <span class="text-zinc-200">${title}</span></span>
           <span class="tabular-nums text-zinc-300">${r.ok}/${r.total}</span></div>${this.bar(bp, a.bg)}</div>`;
       }).join("");
 
@@ -2714,6 +2928,11 @@
           case "listen": return `<span class="text-zinc-100">Audio: ${Util.esc(it.title)}</span> <span class="text-zinc-500">· volverá para que lo escuches de nuevo</span>`;
           case "challenge": return `<span class="text-zinc-100">Reto: ${Util.esc(D.SCENARIOS[it.scenario])}</span> <span class="text-zinc-500">· repásalo con la respuesta modelo</span>`;
           case "card": return `<span class="text-zinc-500">${Util.esc(it.es)}</span> → <span class="text-zinc-100">${Util.esc(it.en)}</span>`;
+          case "spot": return `<span class="text-zinc-500">${Util.esc(it.wrong)}</span> → <span class="text-zinc-100">${Util.esc(C.Train.fixed(it.sentence, it.wrong, it.fix))}</span>`;
+          case "order": return `<span class="text-zinc-100">${Util.esc(it.sentence)}</span> <span class="text-zinc-500">· ${Util.esc(it.topic)}</span>`;
+          case "natural": return `<span class="text-zinc-500 line-through">${Util.esc(it.unnatural)}</span> → <span class="text-zinc-100">${Util.esc(it.natural)}</span>`;
+          case "match": return `<span class="text-zinc-100">${it.pairs.map((p) => `${Util.esc(p[0])} + ${Util.esc(p[1])}`).join(" · ")}</span>`;
+          case "fixpick": return `<span class="text-zinc-500 line-through">${Util.esc(it.said)}</span> → <span class="text-zinc-100">${Util.esc(it.better)}</span>`;
           case "fix": return `<span class="text-zinc-500 line-through">${Util.esc(it.said)}</span> → <span class="text-zinc-100">${Util.esc(it.better)}</span>`;
           case "transform": return `<span class="text-zinc-500">${Util.esc(it.task.prompt)}</span> → <span class="text-zinc-100">${Util.esc(it.task.model)}</span>`;
           case "free": return `<span class="text-zinc-100">Tu frase con «${Util.esc(it.answer || it.structure)}»</span> <span class="text-zinc-500">· vuelve a intentarlo en el próximo drill</span>`;
@@ -2906,6 +3125,12 @@
           case "reveal": Session.revealCard(); break;
           case "grade": Session.gradeCard(Number(el.dataset.q)); break;
           case "check-fix": Session.checkFix(); break;
+          case "train": Session.s = null; Session.clearSnapshot(); Session.start("train", el.dataset.min); break;
+          case "spot": Session.spotPick(Number(el.dataset.idx)); break;
+          case "order-tap": Session.orderTap(Number(el.dataset.idx), el.dataset.from); break;
+          case "order-reset": Session.orderReset(); break;
+          case "order-check": Session.orderCheck(); break;
+          case "match": Session.matchTap(el.dataset.side, Number(el.dataset.idx)); break;
           case "review-speech": Session.reviewChallenge(); break;
           case "retry-error": Session.retryError(Number(el.dataset.idx)); break;
           case "save-selffix": Session.saveSelfFix(); break;

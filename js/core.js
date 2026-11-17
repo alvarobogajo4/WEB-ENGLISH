@@ -928,6 +928,84 @@
     patternOf(f) { return { key: `ai:${f.type}`, label: `Tus errores · ${Fix.TYPES[f.type] || f.type}` }; }
   };
 
+  /* ----------------------------------------------------------------- Train */
+  /* «Entrenar» en silencio: ejercicios que se hacen solo tocando.
+   *   spot   → Encuentra el error: qué palabra tocar y cómo queda la frase corregida.
+   *   order  → Ordena la frase: palabras a ordenar y comprobación (sin puntuación ni mayúsculas).
+   *   match  → Une las parejas: calidad SM-2 según los fallos.
+   *   mix    → cuántos ejercicios de cada pool entran en un entrenamiento de N minutos. */
+  const Train = {
+    ITEMS_PER_MIN: 2.8,
+    core(tok) { return String(tok).replace(/^[^\w']+|[^\w']+$/g, ""); },
+    tokens(sentence) { return String(sentence).trim().split(/\s+/); },
+    /* Índice de la palabra errónea (sin puntuación, sin mayúsculas), o -1 si no está o se repite. */
+    spotIndex(sentence, wrong) {
+      const w = String(wrong).toLowerCase(), hits = [];
+      Train.tokens(sentence).forEach((t, i) => { if (Train.core(t).toLowerCase() === w) hits.push(i); });
+      return hits.length === 1 ? hits[0] : -1;
+    },
+    /* Frase corregida: la palabra cambia por fix (o desaparece si fix = ""), conservando la puntuación. */
+    fixed(sentence, wrong, fix) {
+      const toks = Train.tokens(sentence), i = Train.spotIndex(sentence, wrong);
+      if (i < 0) return sentence;
+      const t = toks[i], c = Train.core(t), at = t.indexOf(c);
+      const lead = t.slice(0, at), trail = t.slice(at + c.length);
+      if (fix) {
+        const f = i === 0 && /^[A-Z]/.test(c) ? fix.charAt(0).toUpperCase() + fix.slice(1) : fix;
+        toks[i] = lead + f + trail;
+      } else {
+        toks.splice(i, 1);
+        if (i === 0 && toks.length) toks[0] = toks[0].charAt(0).toUpperCase() + toks[0].slice(1);
+        if (trail && i > 0) toks[i - 1] += trail;
+      }
+      return toks.join(" ");
+    },
+    /* Palabras para ordenar: sin la puntuación final y sin la mayúscula inicial (darían pistas). */
+    orderTokens(sentence) {
+      const s = String(sentence).trim(), end = (s.match(/[.?!]+$/) || [""])[0];
+      const toks = Train.tokens(s.slice(0, s.length - end.length));
+      if (toks.length && toks[0] !== "I" && !/^I'/.test(toks[0])) toks[0] = toks[0].charAt(0).toLowerCase() + toks[0].slice(1);
+      return { toks, end };
+    },
+    normOrder(s) { return String(s).toLowerCase().replace(/[^\w'\s]/g, " ").split(/\s+/).filter(Boolean).join(" "); },
+    orderOk(picked, sentence, alt = []) {
+      const got = Train.normOrder(picked.join(" "));
+      return [sentence, ...(alt || [])].some((x) => Train.normOrder(x) === got);
+    },
+    /* Barajado que nunca deja la frase ya ordenada. */
+    shuffleOrder(n, rnd = Math.random) {
+      const idx = [...Array(n).keys()];
+      if (n < 2) return idx;
+      for (let k = 0; k < 10; k++) {
+        const s = Util.shuffle(idx, rnd);
+        if (s.some((v, i) => v !== i)) return s;
+      }
+      return [...idx.slice(1), idx[0]];
+    },
+    matchQuality(mistakes) { return mistakes === 0 ? 5 : mistakes === 1 ? 4 : mistakes === 2 ? 3 : 1; },
+    /* Reparto de n ejercicios entre pools con pesos: cada pool recibe según su peso
+     * y el resto se reparte al azar (con pesos). Nunca más de max[pool]. */
+    mix(n, weights, rnd = Math.random, max = {}) {
+      const out = {}, entries = Object.entries(weights).filter(([, w]) => w > 0);
+      const total = entries.reduce((a, [, w]) => a + w, 0);
+      if (!total || n <= 0) return out;
+      let left = n;
+      for (const [p, w] of entries) {
+        const k = Math.min(Math.floor((n * w) / total), max[p] ?? Infinity);
+        if (k > 0) { out[p] = k; left -= k; }
+      }
+      for (let guard = 0; left > 0 && guard < 200; guard++) {
+        const open = entries.filter(([p]) => (out[p] || 0) < (max[p] ?? Infinity));
+        if (!open.length) break;
+        const tot = open.reduce((a, [, w]) => a + w, 0);
+        let r = rnd() * tot;
+        const [p] = open.find(([, w]) => (r -= w) < 0) || open[open.length - 1];
+        out[p] = (out[p] || 0) + 1; left--;
+      }
+      return out;
+    }
+  };
+
   /* ------------------------------------------------------------------- Gym */
   /* Zona del Skills Lab sugerida para hoy: la más débil, con un empujón a la que
    * llevas más días sin tocar. Las zonas ya hechas hoy pasan al final.
@@ -1084,7 +1162,7 @@
       .filter((h) => h.n);
   }
 
-  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Fix, Gym, Plan, Cloud, HEDGES, countHedges };
+  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Fix, Train, Gym, Plan, Cloud, HEDGES, countHedges };
   root.E20_CORE = Core;
   if (typeof module !== "undefined" && module.exports) module.exports = Core;
 })(typeof window !== "undefined" ? window : globalThis);

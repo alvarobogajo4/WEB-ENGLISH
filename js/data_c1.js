@@ -49,7 +49,9 @@ window.E20_DATA = {
     listening: { n: 2, minutes: "04–08", seconds: 240, title: "Oído", subtitle: "Mark, Sarah y Jake: entender, dictado y shadowing", accent: "violet" },
     fluency:   { n: 3, minutes: "08–20", seconds: 720, title: "Soltura 4/3/2", subtitle: "Lo mismo tres veces, cada vez más rápido y con los mismos chunks", accent: "emerald" },
     // Fuera de la sesión diaria: micro-drills de una zona (ver GYM_ZONES).
-    gym:       { n: "G", minutes: "0–5", seconds: 300, title: "Skills Lab", subtitle: "Reconoce, produce y úsalo en una frase tuya", accent: "sky" }
+    gym:       { n: "G", minutes: "0–5", seconds: 300, title: "Skills Lab", subtitle: "Reconoce, produce y úsalo en una frase tuya", accent: "sky" },
+    // Fuera de la sesión diaria: «Entrenar» en silencio (solo tocando), 3/5/10 min.
+    train:     { n: "E", minutes: "3–10", seconds: 300, title: "Entrenar", subtitle: "En silencio: vocabulario, gramática y conectores tocando la pantalla", accent: "rose" }
   },
 
   /* Skills Lab: zonas de 5 minutos para entrenar una destreza a propósito, fuera de
@@ -93,12 +95,14 @@ window.E20_DATA = {
     challenges: "fluency",
     connectors: "gym", phrasalVerbs: "gym", transformations: "gym", idioms: "gym",
     fixes: "review", // tus errores corregidos por la IA (se guardan en el progreso, no aquí)
+    errorSpot: "train", wordOrder: "train", natural: "train", match: "train", // «Entrenar» (lote-06)
     personal: "gym" // «Para ti»: ejercicios de /plan-del-dia (se guardan en el progreso, no aquí)
   },
   POOL_DEFAULT_LEVEL: {
     meetingMoves: "b2", conversation: "b2", everydayVocab: "b2", hrVocab: "b2", registerUpgrade: "c1", collocations: "c1", custom: "b2",
     grammar: "b2", traps: "b2", listening: "b2", challenges: "c1",
-    connectors: "b2", phrasalVerbs: "b2", transformations: "b2", idioms: "b2", personal: "b2", fixes: "b2"
+    connectors: "b2", phrasalVerbs: "b2", transformations: "b2", idioms: "b2", personal: "b2", fixes: "b2",
+    errorSpot: "b2", wordOrder: "b2", natural: "b2", match: "b2"
   },
 
   /* Cuántos ítems de cada pool entran en una sesión, según el nivel elegido.
@@ -118,7 +122,8 @@ window.E20_DATA = {
     meetingMoves: "Frase de reunión", conversation: "Conversación", everydayVocab: "Vocabulario amplio", hrVocab: "HR Analytics", registerUpgrade: "Registro C1",
     collocations: "Phrasal / colocación", custom: "Mi vocabulario", grammar: "Gramática", traps: "Trampa del español",
     listening: "Listening", challenges: "Reto",
-    connectors: "Conector", phrasalVerbs: "Phrasal verb", transformations: "Reformular", idioms: "Expresión", personal: "Para ti", fixes: "Tu corrección"
+    connectors: "Conector", phrasalVerbs: "Phrasal verb", transformations: "Reformular", idioms: "Expresión", personal: "Para ti", fixes: "Tu corrección",
+    errorSpot: "Encuentra el error", wordOrder: "Ordena la frase", natural: "¿Suena natural?", match: "Une las parejas"
   },
 
   SPEAKERS: {
@@ -179,6 +184,8 @@ window.E20_DATA = {
   },
 
   BLOCKS: {
+    // «Entrenar» en silencio: el contenido llega en js/content/lote-06.js
+    errorSpot: [], wordOrder: [], natural: [], match: [],
     /* ------------------------------------------------------------------------
      * BLOQUE 1 · Upgrade de Registro
      * plain → c1. distractors: versiones planas, incorrectas o poco naturales.
