@@ -18,6 +18,19 @@ Cada bloque tiene un reloj de referencia. Si se acaba el tiempo, el bloque no se
 
 **Fuera de la app** (donde se gana el tiempo de verdad): 20–30 minutos diarios escuchando podcasts o series en inglés australiano o británico sobre temas que te gusten, y una conversación real a la semana (un profesor nativo, o tu 1:1 con Mark preparado con `/fluidez-activa`).
 
+## Prototipo: sesión de 30 minutos centrada en ejercicios (rediseño, fase 1)
+
+`prototipo.html` es la sesión nueva que se está probando. No cambia nada de la app actual y guarda su progreso aparte (clave `e20_proto_v1`), así que probarla no toca tu progreso.
+
+| Bloque | Min | Qué haces |
+|---|---|---|
+| **1 · Aprende** | 10 | 3 chunks nuevos al día (un conector, un phrasal verb y una expresión): tarjeta con significado y ejemplos, reconocerlo con opciones y escribir una frase tuya con él |
+| **2 · Practica** | 12 | 10 ejercicios con lo de estas dos semanas: ¿qué función cumple el conector?, une las frases, hueco escrito, reformular, encontrar el error y ordenar |
+| **3 · Repasa** | 6 | Repaso espaciado (SM-2) escribiendo, sin opciones delante; ver las opciones es una pista que baja la nota |
+| **4 · Para esta semana** | 2 | Los 3 chunks que te llevas a tu próxima reunión o clase |
+
+La práctica oral la cubren las clases y las reuniones; la opción «Dilo también en voz alta» añade un paso hablado tras cada respuesta. Lógica en `js/sesion30.js` (probada en `tests/sesion30.test.js`); pantalla en `js/proto-ui.js`, con estilos propios que funcionan sin conexión.
+
 ## Nivel B2 / C1
 
 En el panel eliges el nivel.

@@ -1,0 +1,104 @@
+/* Prototipo de la sesión de 30 minutos (fase 1): construcción de la sesión,
+ * notas SM-2 y estado separado del de la app. */
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const C = require("../js/core.js");
+const S = require("../js/sesion30.js");
+const { loadData } = require("../scripts/load-data.js");
+
+const D = loadData();
+const seeded = (seed = 7) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const DAY = "2026-12-01";
+
+test("Los 4 bloques suman 30 minutos y van en orden", () => {
+  assert.deepEqual(S.BLOCKS.map((b) => b.key), ["learn", "practice", "review", "close"]);
+  assert.equal(S.BLOCKS.reduce((a, b) => a + b.minutes, 0), 30);
+});
+
+test("Primera sesión: 3 chunks nuevos (conector, phrasal verb, expresión) con tarjeta, reconocer y producir", () => {
+  const s = S.build(D, null, DAY, C, seeded());
+  const learn = s.steps.filter((x) => x.block === "learn");
+  assert.equal(s.learnIds.length, 3);
+  assert.deepEqual(learn.filter((x) => x.type === "card").map((x) => x.chunk.pool), ["connectors", "phrasalVerbs", "idioms"]);
+  assert.equal(learn.filter((x) => x.type === "choose").length, 3);
+  assert.equal(learn.filter((x) => x.type === "produce").length, 3);
+  for (const c of learn.filter((x) => x.type === "card")) assert.equal(c.chunk.level, "b2", "se empieza por B2");
+});
+
+test("Practica: 10 ejercicios de al menos 5 formatos; Repasa: 6 escritos; cierre con los 3 chunks", () => {
+  const s = S.build(D, null, DAY, C, seeded());
+  const practice = s.steps.filter((x) => x.block === "practice");
+  assert.equal(practice.length, S.N_PRACTICE);
+  const types = new Set(practice.map((x) => x.type));
+  for (const t of ["fn", "gapType", "spot", "order"]) assert.ok(types.has(t), `falta el formato ${t}`);
+  const review = s.steps.filter((x) => x.block === "review");
+  assert.equal(review.length, S.N_REVIEW);
+  assert.ok(review.every((x) => x.type === "gapType"), "el repaso es escrito, sin opciones delante");
+  const close = s.steps[s.steps.length - 1];
+  assert.equal(close.type, "close");
+  assert.deepEqual(close.carry.map((c) => c.id), s.learnIds);
+});
+
+test("Ningún ítem se repite dentro de la misma sesión salvo la terna del chunk nuevo", () => {
+  const s = S.build(D, null, DAY, C, seeded(3));
+  const outsideLearn = s.steps.filter((x) => x.block !== "learn" && x.srs).map((x) => x.srs);
+  const learnIds = new Set(s.learnIds);
+  const repeated = outsideLearn.filter((id, i) => outsideLearn.indexOf(id) !== i);
+  assert.deepEqual(repeated, []);
+  assert.ok(outsideLearn.filter((id) => learnIds.has(id)).length <= 3, "en Practica, cada chunk de hoy sale como mucho una vez");
+});
+
+test("Todos los ejercicios son resolubles con su propio contenido", () => {
+  for (let seed = 1; seed < 30; seed++) {
+    for (const x of S.build(D, null, DAY, C, seeded(seed)).steps) {
+      if (x.type === "choose" || x.type === "fn") assert.ok(x.options.includes(x.answer), `${x.srs}: la respuesta está en las opciones`);
+      if (x.type === "gapType") assert.ok(C.Answer.accepts(x.answer, x.accepted), `${x.srs}: la respuesta se acepta`);
+      if (x.type === "produce") assert.ok(C.Answer.uses(x.model, x.uses), `${x.srs}: el modelo usa el chunk`);
+      if (x.type === "spot") assert.ok(C.Train.spotIndex(x.sentence, x.wrong) >= 0, `${x.srs}: la palabra errónea está una vez`);
+      if (x.type === "fn") assert.equal(x.options.length, 4);
+    }
+  }
+});
+
+test("Notas SM-2: a la primera 5, con pista 3, fallo 1, autoevaluación ok/almost/wrong", () => {
+  assert.equal(S.quality({ correct: true }), 5);
+  assert.equal(S.quality({ correct: true, hinted: true }), 3);
+  assert.equal(S.quality({ correct: false }), 1);
+  assert.equal(S.quality({ verdict: "ok" }), 5);
+  assert.equal(S.quality({ verdict: "almost" }), 3);
+  assert.equal(S.quality({ verdict: "wrong" }), 1);
+});
+
+test("Al terminar, los chunks quedan aprendidos y al día siguiente salen 3 nuevos distintos", () => {
+  const s1 = S.build(D, null, DAY, C, seeded());
+  let st = S.blank();
+  for (const x of s1.steps) if (x.srs) st = S.record(st, x.srs, 5, DAY, C);
+  st = S.finish(st, s1, s1.steps.map((x) => ({ q: x.srs ? 5 : null, secs: 10 })), DAY);
+  assert.deepEqual(Object.keys(st.learned).sort(), [...s1.learnIds].sort());
+  assert.equal(st.sessions.length, 1);
+  assert.equal(st.sessions[0].ok, st.sessions[0].total);
+
+  const s2 = S.build(D, st, C.Util.addDays(DAY, 1), C, seeded(9));
+  assert.equal(s2.learnIds.length, 3);
+  assert.ok(s2.learnIds.every((id) => !s1.learnIds.includes(id)), "los chunks de ayer no vuelven como nuevos");
+  // Los de ayer vencen hoy (intervalo 1 día) y salen en Practica o Repasa.
+  const later = s2.steps.filter((x) => x.block !== "learn").map((x) => x.srs);
+  assert.ok(s1.learnIds.some((id) => later.includes(id)), "lo de ayer vuelve en la práctica o el repaso");
+});
+
+test("Repetir la sesión el mismo día no gasta chunks nuevos", () => {
+  const s1 = S.build(D, null, DAY, C, seeded());
+  const st = S.finish(S.blank(), s1, [], DAY);
+  const again = S.build(D, st, DAY, C, seeded(2));
+  assert.deepEqual([...again.learnIds].sort(), [...s1.learnIds].sort());
+});
+
+test("El estado del prototipo se normaliza: un valor dañado no rompe la sesión", () => {
+  for (const raw of [null, 42, "x", { items: 3, learned: [], sessions: "no" }]) {
+    const st = S.normalize(raw);
+    assert.deepEqual(st.items, {});
+    assert.deepEqual(st.learned, {});
+    assert.ok(Array.isArray(st.sessions));
+    assert.doesNotThrow(() => S.build(D, raw, DAY, C, seeded()));
+  }
+});

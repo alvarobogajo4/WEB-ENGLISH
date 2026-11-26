@@ -569,7 +569,7 @@ window.E20_DATA = {
         example: "She turned down the offer to join the competitor." },
 
       { id: "B2-028", domain: "operations", type: "phrasal",
-        sentence: "We've ___ capacity issues at the Madrid plant.",
+        sentence: "We've ___ capacity issues at the new plant.",
         answer: "run into", options: ["run into", "run over", "run through", "run by"],
         meaningEs: "Toparse con (problemas)",
         example: "If you run into any issues, let me know." },
@@ -916,7 +916,7 @@ window.E20_DATA = {
         brief: "Pide al comité de dirección 150.000 € para un dashboard de datos en tiempo real. Pitch de 60 segundos.",
         mustUse: [ { t: "the ask", m: "the ask" }, { t: "pay for itself", m: "pay(s)? for itself" }, { t: "de-risk", m: "de-?risk" } ],
         framework: ["El problema en cifras", "La propuesta (the ask)", "Retorno esperado", "Cómo se reduce el riesgo"],
-        modelAnswer: "Today, our regional managers make pricing decisions on data that's up to a week old, and that costs us an estimated €600k a year in missed margin. The ask is €150k to build a real-time dashboard. Based on the pilot in Valencia, we expect it to pay for itself within nine months. To de-risk the investment, we'd release funding in two tranches, tied to adoption targets.",
+        modelAnswer: "Today, our regional managers make pricing decisions on data that's up to a week old, and that costs us an estimated €600k a year in missed margin. The ask is €150k to build a real-time dashboard. Based on the pilot in one region, we expect it to pay for itself within nine months. To de-risk the investment, we'd release funding in two tranches, tied to adoption targets.",
         selfCheck: ["¿Cuantificaste el problema antes de pedir?", "¿Fue la petición clara y explícita?", "¿Explicaste cómo reducir el riesgo?"] },
 
       { id: "B4-011", domain: "stakeholders", scenario: "conflict",
@@ -1058,7 +1058,7 @@ window.E20_DATA = {
           { t: "What brings you", m: "what brings you" }
         ],
         framework: ["Saludo y nombre", "Qué haces, en una frase", "Algo interesante de tu trabajo", "Pregunta abierta"],
-        modelAnswer: "Hi, nice to meet you — I'm part of the People Analytics team in Barcelona. I mainly work on attrition and engagement data, so I help managers understand why people stay or leave. At the moment I'm building a dashboard that flags which teams might need extra support. What brings you to Barcelona? Is it your first time here?",
+        modelAnswer: "Hi, nice to meet you — I'm part of the People Analytics team here. I mainly work on attrition and engagement data, so I help managers understand why people stay or leave. At the moment I'm building a dashboard that flags which teams might need extra support. What brings you here? Is it your first time in the city?",
         selfCheck: ["¿Explicaste tu trabajo en una frase sencilla?", "¿Mencionaste algo concreto e interesante?", "¿Terminaste con una pregunta para el otro?"] },
 
       { id: "B4-027", domain: "people", scenario: "exec_update", level: "c1",
@@ -1277,9 +1277,9 @@ window.E20_DATA = {
         note: "'I'd better get back to it' cierra con naturalidad y sin dar explicaciones largas. 'Good catching up' = me ha gustado ponernos al día. 'Te dejo' no se traduce como 'I leave you'." },
 
       { id: "CV-009", domain: "social", fn: "smalltalk", level: "b2",
-        situation: "Una persona de Reino Unido llega a la oficina de Barcelona y comenta el buen tiempo.",
-        answer: "I know, we've been really lucky with the weather lately. Is it your first time in Barcelona?",
-        distractors: ["Yes. It's always like this here.", "Yes, we have very good weather. Is the first time that you come to Barcelona?"],
+        situation: "Una persona de Reino Unido llega a tu oficina y comenta el buen tiempo.",
+        answer: "I know, we've been really lucky with the weather lately. Is it your first time here?",
+        distractors: ["Yes. It's always like this here.", "Yes, we have very good weather. Is the first time that you come here?"],
         note: "Comentario + pregunta personal abre la conversación. 'Is it your first time in…?' — con sujeto 'it' y sin 'that you come'." },
 
       { id: "CV-010", domain: "ideas", fn: "opinion", level: "b2",
@@ -2051,7 +2051,7 @@ window.E20_DATA = {
         rule: "Stop to + infinitivo = parar para hacer algo. Stop + -ing = dejar de hacerlo (I stopped smoking)." },
 
       { id: "G-040", domain: "everyday", topic: "Condicional mixto", level: "c1",
-        sentence: "If I hadn't taken that job, I ___ in Madrid now.",
+        sentence: "If I hadn't taken that job, I ___ in London now.",
         answer: "would still be living",
         options: ["would still be living", "will still live", "would still have lived", "am still living"],
         rule: "Condición en el pasado con resultado en el presente → If + past perfect, would + infinitivo (+ now)." },
