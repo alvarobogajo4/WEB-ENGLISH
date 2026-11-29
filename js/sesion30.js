@@ -29,7 +29,33 @@
   const N_REVIEW = 6;
   const RECENT_DAYS = 14; // «esta semana y la anterior»
 
-  const blank = () => ({ version: 1, items: {}, learned: {}, sessions: [], speakAloud: false, notes: [], custom: [] });
+  const blank = () => ({ version: 1, items: {}, learned: {}, sessions: [], speakAloud: false, notes: [], custom: [], focus: "mix" });
+
+  /* Foco de la sesión diaria: qué chunks nuevos entran (Aprende) y con qué se completa
+   * Practica. «Mezcla» = un conector, un phrasal verb y una expresión al día. */
+  const FOCUS = {
+    mix:        { label: "Mezcla",          chunks: ["connectors", "phrasalVerbs", "idioms"] },
+    grammar:    { label: "Gramática",       chunks: ["connectors", "phrasalVerbs", "idioms"], fill: ["grammar", "errorSpot", "wordOrder"] },
+    connectors: { label: "Conectores",      chunks: ["connectors", "connectors", "connectors"] },
+    phrasal:    { label: "Phrasal verbs",   chunks: ["phrasalVerbs", "phrasalVerbs", "phrasalVerbs"] },
+    uoe:        { label: "Use of English",  chunks: ["connectors", "phrasalVerbs", "idioms"], fill: ["collocations", "transformations"] }
+  };
+
+  /* «Practica por tema»: tandas cortas de un solo tipo. Use of English sigue el formato
+   * oficial de Cambridge B2 First (Reading and Use of English, partes 1–4; manual para
+   * profesores de B2 First, Cambridge English). Las partes sin contenido aún no se ofrecen. */
+  const TOPIC_N = 8;
+  const TOPICS = [
+    { id: "grammar", title: "Gramática", subtitle: "Tiempos, condicionales, pasiva… con la regla en una línea", pools: ["grammar", "errorSpot", "wordOrder"], sub: "topic" },
+    { id: "connectors", title: "Conectores", subtitle: "Por función: contraste, concesión, causa, consecuencia…", pools: ["connectors"], sub: "fn" },
+    { id: "phrasal", title: "Phrasal verbs", subtitle: "Los de uso real, en el trabajo y en la vida diaria", pools: ["phrasalVerbs"], sub: null },
+    { id: "uoe", title: "Use of English · B2 First", subtitle: "Los formatos oficiales del examen de Cambridge", sub: "part", parts: [
+      { id: "p1", title: "Parte 1 · Opción múltiple", desc: "Vocabulario: colocaciones, expresiones fijas, phrasal verbs y precisión de significado. 4 opciones por hueco.", pools: ["collocations"] },
+      { id: "p2", title: "Parte 2 · Huecos abiertos", desc: "Gramática: una palabra por hueco, sin opciones.", pools: [] },
+      { id: "p3", title: "Parte 3 · Formación de palabras", desc: "Formar la palabra que falta a partir de otra (prefijos, sufijos, cambios internos).", pools: [] },
+      { id: "p4", title: "Parte 4 · Transformaciones", desc: "La misma idea con una palabra clave, en 2–5 palabras (las contracciones cuentan como dos).", pools: ["transformations"] }
+    ] }
+  ];
   const N_NOTES_REVIEW = 3;  // apuntes tuyos por sesión en Repasa
   const N_CUSTOM_REVIEW = 2; // palabras de tu banco por sesión en Repasa
 
@@ -44,6 +70,7 @@
     s.speakAloud = raw.speakAloud === true;
     if (Array.isArray(raw.notes)) s.notes = raw.notes.filter((n) => n && typeof n.id === "string");
     if (Array.isArray(raw.custom)) s.custom = raw.custom.filter((w) => w && typeof w.id === "string" && typeof w.en === "string");
+    if (FOCUS[raw.focus]) s.focus = raw.focus;
     return s;
   }
 
@@ -78,14 +105,14 @@
     // Reconoce: hueco con 4 opciones (las del contenido, barajadas).
     choose: (pool, it, rnd) => ({
       type: "choose", srs: it.id, pool, prompt: "Elige lo que encaja en el hueco.",
-      sentence: it.sentence, options: shuffle(it.options, rnd), answer: it.answer, why: it.meaningEs || it.rule || ""
+      sentence: it.sentence, options: shuffle(it.options, rnd), answer: it.answer, why: it.meaningEs || it.rule || "", ref: it.ref || null
     }),
 
     // Escríbelo tú: el mismo hueco, pero sin opciones. Las opciones son una pista (nota 3 como máximo).
     gapType: (pool, it, rnd) => ({
       type: "gapType", srs: it.id, pool, prompt: "Escribe lo que falta.",
       sentence: it.sentence, accepted: [it.answer], hintOptions: it.options ? shuffle(it.options, rnd) : null,
-      answer: it.answer, why: it.meaningEs || it.rule || ""
+      answer: it.answer, why: it.meaningEs || it.rule || "", ref: it.ref || null
     }),
 
     // Produce con el chunk: la tarea del contenido (une las frases / dilo con…). Se comprueba
@@ -93,7 +120,7 @@
     produce: (pool, it) => ({
       type: "produce", srs: it.id, pool,
       prompt: pool === "connectors" ? it.task.ask : (it.task.ask || "Escríbelo con la expresión."),
-      source: it.task.prompt, uses: it.task.uses, target: it.answer, model: it.task.model, why: it.meaningEs || ""
+      source: it.task.prompt, uses: it.task.uses, target: it.answer, model: it.task.model, why: it.meaningEs || "", ref: it.ref || null
     }),
 
     // ¿Qué función cumple? Solo conectores: une el conector con lo que expresa.
@@ -104,11 +131,10 @@
       return {
         type: "fn", srs: it.id, pool: "connectors", prompt: `¿Qué función cumple «${it.answer}» en esta frase?`,
         // Otra frase distinta de la de la tarjeta, para no responder de memoria visual.
-        sentence: it.example && it.example.toLowerCase().includes(it.answer.toLowerCase()) ? it.example : fill(it.sentence, it.answer), highlight: it.answer, options: shuffle([right, ...others], rnd), answer: right, why: it.meaningEs || ""
+        sentence: it.example && it.example.toLowerCase().includes(it.answer.toLowerCase()) ? it.example : fill(it.sentence, it.answer), highlight: it.answer, options: shuffle([right, ...others], rnd), answer: right, why: it.meaningEs || "", ref: it.ref || null
       };
     },
 
-    // Reformula con la palabra clave (pool transformations).
     // Recuerda: de lo que quisiste decir (o del significado) a cómo se dice. Respuesta libre:
     // si coincide, bien a la primera; si no, te comparas con la tuya y te puntúas.
     recall: (pool, it) => ({
@@ -118,40 +144,50 @@
       why: pool === "notes" ? `Tu apunte del ${it.date}.` : (it.example || "")
     }),
 
+    // Reformula con la palabra clave (pool transformations = Use of English, parte 4).
     reformulate: (it) => ({
       type: "gapType", srs: it.id, pool: "transformations", prompt: `Reformula con la palabra ${it.task.key} (de 2 a 5 palabras).`,
       source: it.task.prompt, sentence: it.task.frame, accepted: it.task.accepted, hintOptions: null,
-      answer: it.task.accepted[0], model: it.task.model, why: it.meaningEs || ""
+      // La respuesta que se enseña es la variante que usa la frase modelo (si la hay).
+      answer: it.task.accepted.find((x) => String(it.task.model).toLowerCase().includes(String(x).toLowerCase())) || it.task.accepted[0],
+      model: it.task.model, why: it.meaningEs || "", ref: it.ref || null
     }),
 
     // Encuentra el error (pool errorSpot): tocas la palabra que falla.
-    spot: (it) => ({ type: "spot", srs: it.id, pool: "errorSpot", prompt: "Toca la palabra que falla.", sentence: it.sentence, wrong: it.wrong, fix: it.fix, why: it.why }),
+    spot: (it) => ({ type: "spot", srs: it.id, pool: "errorSpot", prompt: "Toca la palabra que falla.", sentence: it.sentence, wrong: it.wrong, fix: it.fix, why: it.why, ref: it.ref || null }),
 
     // Ordena la frase (pool wordOrder).
-    order: (it) => ({ type: "order", srs: it.id, pool: "wordOrder", prompt: `Ordena: «${it.es}»`, sentence: it.sentence, alt: it.alt || [], why: it.why })
+    order: (it) => ({ type: "order", srs: it.id, pool: "wordOrder", prompt: `Ordena: «${it.es}»`, sentence: it.sentence, alt: it.alt || [], why: it.why, ref: it.ref || null })
   };
 
   /* Índice id → { pool, item } de los pools que usa la sesión. */
   function index(data) {
     const idx = {};
-    for (const pool of [...CHUNK_POOLS, "transformations", "errorSpot", "wordOrder", "grammar"]) {
+    for (const pool of [...CHUNK_POOLS, "transformations", "errorSpot", "wordOrder", "grammar", "collocations"]) {
       for (const it of (data.BLOCKS[pool] || [])) idx[it.id] = { pool, it };
     }
     return idx;
   }
 
-  /* Chunks nuevos de hoy: uno de cada pool, B2 primero, nunca uno ya aprendido.
-   * Si hoy ya se hizo una sesión, se repiten los mismos (no se gastan chunks). */
-  function todaysChunks(data, state, today) {
-    const already = Object.entries(state.learned).filter(([, d]) => d === today).map(([id]) => id);
+  /* Chunks nuevos de hoy según el foco (pools puede repetir: 3 conectores), B2 primero,
+   * nunca uno ya aprendido. Si hoy ya se hizo una sesión, se repiten los mismos (no se
+   * gastan chunks). Si un pool se agota, se completa con los otros. */
+  function todaysChunks(data, state, today, pools = CHUNK_POOLS) {
     const idx = index(data);
-    if (already.length >= CHUNK_POOLS.length) return already.map((id) => idx[id]).filter(Boolean);
-    const out = already.map((id) => idx[id]).filter(Boolean);
-    for (const pool of CHUNK_POOLS) {
-      if (out.some((x) => x.pool === pool)) continue;
-      const fresh = (data.BLOCKS[pool] || []).filter((it) => !state.learned[it.id] && !state.items[it.id]);
-      const pick = fresh.find((it) => (it.level || "b2") === "b2") || fresh[0];
-      if (pick) out.push({ pool, it: pick });
+    const out = Object.entries(state.learned).filter(([, d]) => d === today).map(([id]) => idx[id]).filter(Boolean);
+    if (out.length >= pools.length) return out;
+    const taken = new Set(out.map((x) => x.it.id));
+    const need = [...pools];
+    for (const x of out) { const k = need.indexOf(x.pool); if (k >= 0) need.splice(k, 1); else need.pop(); }
+    const nextOf = (pool) => {
+      const fresh = (data.BLOCKS[pool] || []).filter((it) => !taken.has(it.id) && !state.learned[it.id] && !state.items[it.id]);
+      return fresh.find((it) => (it.level || "b2") === "b2") || fresh[0];
+    };
+    for (const pool of need) {
+      const pick = nextOf(pool) || CHUNK_POOLS.map(nextOf).find(Boolean);
+      if (!pick) continue;
+      const p = idx[pick.id].pool;
+      taken.add(pick.id); out.push({ pool: p, it: pick });
     }
     return out;
   }
@@ -166,12 +202,13 @@
 
   function build(data, rawState, today, C, rnd = Math.random) {
     const state = normalize(rawState);
+    const focus = FOCUS[state.focus] || FOCUS.mix;
     const U = C.Util, SRS = C.SRS;
     const steps = [];
     const add = (block, ex) => steps.push({ block, ...ex });
 
     // 1 · Aprende
-    const fresh = todaysChunks(data, state, today);
+    const fresh = todaysChunks(data, state, today, focus.chunks);
     for (const { pool, it } of fresh) {
       add("learn", Ex.card(pool, it, data));
       add("learn", Ex.choose(pool, it, rnd));
@@ -183,18 +220,29 @@
     const older = recentChunks(data, state, today, U).filter((x) => !fresh.some((f) => f.it.id === x.it.id));
     const recent = [...fresh, ...shuffle(older, rnd)];
     const practice = [];
+    const maxRecent = focus.fill ? 3 : 6; // con foco de gramática o Use of English, más de lo suyo
     for (const { pool, it } of recent) {
-      if (practice.length >= 6) break;
+      if (practice.length >= maxRecent) break;
       const isToday = fresh.some((f) => f.it.id === it.id);
       if (pool === "connectors") practice.push(isToday ? Ex.fn(it, data, rnd) : Ex.produce(pool, it));
       else practice.push(Ex.gapType(pool, it, rnd));
     }
     const pickFresh = (pool, n) => SRS.pickFrom((data.BLOCKS[pool] || []).filter((x) => (x.level || "b2") === "b2"), n, state.items, today, false, rnd);
     const left = N_PRACTICE - practice.length;
-    const nRef = Math.ceil(left / 3), nSpot = Math.ceil((left - nRef) / 2), nOrd = left - nRef - nSpot;
-    practice.push(...pickFresh("transformations", nRef).map(Ex.reformulate));
-    practice.push(...pickFresh("errorSpot", nSpot).map(Ex.spot));
-    practice.push(...pickFresh("wordOrder", nOrd).map(Ex.order));
+    if (focus.fill) {
+      // Reparto a partes iguales entre los pools del foco (el resto, al primero).
+      const per = Math.floor(left / focus.fill.length);
+      focus.fill.forEach((pool, k) => {
+        const n = per + (k === 0 ? left - per * focus.fill.length : 0);
+        const list = pool === "collocations" ? (data.BLOCKS[pool] || []) : (data.BLOCKS[pool] || []).filter((x) => (x.level || "b2") === "b2");
+        practice.push(...SRS.pickFrom(list, n, state.items, today, false, rnd).map((it) => exFor(pool, it, state, data, rnd)));
+      });
+    } else {
+      const nRef = Math.ceil(left / 3), nSpot = Math.ceil((left - nRef) / 2), nOrd = left - nRef - nSpot;
+      practice.push(...pickFresh("transformations", nRef).map(Ex.reformulate));
+      practice.push(...pickFresh("errorSpot", nSpot).map(Ex.spot));
+      practice.push(...pickFresh("wordOrder", nOrd).map(Ex.order));
+    }
     for (const ex of shuffle(practice, rnd)) add("practice", ex);
 
     // 3 · Repasa, por este orden: tus apuntes (lo que no te salió en clase o en una
@@ -220,7 +268,79 @@
     // 4 · Para esta semana
     add("close", { type: "close", srs: null, carry: fresh.map(({ pool, it }) => chunkOf(pool, it, data)) });
 
-    return { date: today, blocks: BLOCKS, steps, learnIds: fresh.map((f) => f.it.id) };
+    return { kind: "daily", focus: state.focus, date: today, blocks: BLOCKS, steps, learnIds: fresh.map((f) => f.it.id) };
+  }
+
+  /* Ejercicio adecuado para un ítem de un pool. En conectores y phrasal verbs, lo nuevo
+   * se reconoce con opciones y lo ya visto se produce (escrito), alternando formatos. */
+  function exFor(pool, it, state, data, rnd) {
+    const seen = (state.items[it.id] || {}).seen || 0;
+    switch (pool) {
+      case "grammar": return Ex.gapType(pool, it, rnd);
+      case "errorSpot": return Ex.spot(it);
+      case "wordOrder": return Ex.order(it);
+      case "transformations": return Ex.reformulate(it);
+      case "collocations": return { ...Ex.choose(pool, it, rnd), prompt: "Use of English · Parte 1: elige la opción que encaja." };
+      case "connectors": {
+        if (!seen || !it.task) return Ex.choose(pool, it, rnd);
+        return [Ex.gapType(pool, it, rnd), Ex.produce(pool, it), Ex.fn(it, data, rnd)][seen % 3];
+      }
+      case "phrasalVerbs":
+      case "idioms": {
+        if (!seen || !it.task) return Ex.choose(pool, it, rnd);
+        return seen % 2 ? Ex.produce(pool, it) : Ex.gapType(pool, it, rnd);
+      }
+      default: return Ex.gapType(pool, it, rnd);
+    }
+  }
+
+  /* Subtemas de un tema, con cuántos ejercicios tiene cada uno: [{ key, label, n }]. */
+  function topicSubs(data, topicId) {
+    const t = TOPICS.find((x) => x.id === topicId);
+    if (!t) return [];
+    if (t.parts) return t.parts.map((p) => ({ key: p.id, label: p.title, desc: p.desc, n: p.pools.reduce((a, pool) => a + (data.BLOCKS[pool] || []).length, 0) }));
+    if (!t.sub) return [];
+    const counts = new Map();
+    for (const pool of t.pools) for (const it of (data.BLOCKS[pool] || [])) {
+      const k = it[t.sub];
+      if (k) counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    const label = (k) => (t.sub === "fn" ? (data.CONNECTOR_FUNCTIONS || {})[k] || k : k);
+    return [...counts.entries()].map(([key, n]) => ({ key, label: label(key), n })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+  }
+
+  /* Ítems de un tema (y subtema): [{ pool, it }]. */
+  function topicItems(data, topicId, sub = null) {
+    const t = TOPICS.find((x) => x.id === topicId);
+    if (!t) return [];
+    if (t.parts) {
+      const parts = sub ? t.parts.filter((p) => p.id === sub) : t.parts;
+      return parts.flatMap((p) => p.pools.flatMap((pool) => (data.BLOCKS[pool] || []).map((it) => ({ pool, it }))));
+    }
+    return t.pools.flatMap((pool) => (data.BLOCKS[pool] || []).filter((it) => !sub || it[t.sub] === sub).map((it) => ({ pool, it })));
+  }
+
+  /* Tanda de un tema: TOPIC_N ejercicios, primero lo que toca repasar y luego lo nuevo
+   * (B2 antes que C1). Mismo progreso que el resto: lo que falles vuelve en el repaso. */
+  function buildTopic(data, rawState, today, C, topicId, sub = null, rnd = Math.random) {
+    const state = normalize(rawState);
+    const t = TOPICS.find((x) => x.id === topicId);
+    if (!t) return null;
+    const all = topicItems(data, topicId, sub);
+    const poolOf = new Map(all.map((x) => [x.it.id, x.pool]));
+    const list = all.map((x) => x.it);
+    const b2 = list.filter((it) => (it.level || "b2") === "b2"), rest = list.filter((it) => (it.level || "b2") !== "b2");
+    const picked = C.SRS.pickFrom(b2, TOPIC_N, state.items, today, false, rnd);
+    if (picked.length < TOPIC_N) picked.push(...C.SRS.pickFrom(rest, TOPIC_N - picked.length, state.items, today, false, rnd));
+    const subLabel = sub ? (topicSubs(data, topicId).find((x) => x.key === sub) || {}).label : null;
+    const title = subLabel ? `${t.title.split(" · ")[0]} · ${subLabel}` : t.title;
+    const blocks = [
+      { key: "topic", n: 1, title, minutes: 8, subtitle: t.subtitle },
+      { key: "close", n: 2, title: "Resumen", minutes: 1, subtitle: "Lo que has hecho y lo que vuelve en tu repaso" }
+    ];
+    const steps = shuffle(picked, rnd).map((it) => ({ block: "topic", ...exFor(poolOf.get(it.id), it, state, data, rnd) }));
+    steps.push({ block: "close", type: "close", srs: null, carry: [] });
+    return { kind: "topic", topic: topicId, sub, date: today, blocks, steps, learnIds: [] };
   }
 
   /* Nota SM-2 de una respuesta: a la primera 5, con pista 3, autoevaluación ok/almost/wrong. */
@@ -287,11 +407,12 @@
   const usedCount = (hoy) => Object.keys(hoy.used || {}).length;
 
   /* Tiempo de referencia del bloque, en segundos. */
-  const blockSeconds = (key) => (BLOCKS.find((b) => b.key === key) || { minutes: 0 }).minutes * 60;
+  const blockSeconds = (key, blocks = BLOCKS) => (blocks.find((b) => b.key === key) || { minutes: 0 }).minutes * 60;
 
   const S30 = {
     BLOCKS, CHUNK_POOLS, N_PRACTICE, N_REVIEW, N_NOTES_REVIEW, N_CUSTOM_REVIEW, WHERE, MAX_NOTES_PER_LOG, MAX_WORDS_PER_LOG,
-    blank, normalize, build, quality, record, finish, blockSeconds, chunkOf, cap, applyLog, completeNotes, pendingNotes, usedCount
+    blank, normalize, build, quality, record, finish, blockSeconds, chunkOf, cap, applyLog, completeNotes, pendingNotes, usedCount,
+    FOCUS, TOPICS, TOPIC_N, topicSubs, topicItems, buildTopic, exFor
   };
   if (typeof module !== "undefined" && module.exports) module.exports = S30;
   else root.E20_S30 = S30;

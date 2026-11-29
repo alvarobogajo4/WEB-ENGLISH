@@ -45,10 +45,12 @@
   const speakAloud = () => !!A.view().speakAloud;
 
   /* ------------------------------------------------------------ Entrada */
-  function start(el, adapter) {
+  /* session: una sesión ya construida (p. ej. una tanda de «Practica por tema»);
+   * si no se pasa, se construye la sesión diaria de 30 minutos. */
+  function start(el, adapter, session = null) {
     root = el; A = adapter;
     const today = C.Util.today();
-    const session = S.build(D, A.view(), today, C);
+    session = session || S.build(D, A.view(), today, C);
     begin({ session, today, i: 0, results: [], shownBlock: null });
   }
 
@@ -75,13 +77,13 @@
     if (!el || !run) return;
     const cur = run.session.steps[run.i];
     if (!cur) return;
-    const secs = (Date.now() - run.blockStart) / 1000, max = S.blockSeconds(cur.block);
+    const secs = (Date.now() - run.blockStart) / 1000, max = S.blockSeconds(cur.block, run.session.blocks || S.BLOCKS);
     el.textContent = `${mmss(secs)} / ${mmss(max)}`;
     el.classList.toggle("over", secs > max);
   }
 
   function frame(cur, body) {
-    const b = S.BLOCKS.find((x) => x.key === cur.block);
+    const b = (run.session.blocks || S.BLOCKS).find((x) => x.key === cur.block);
     const pct = Math.round((run.i / run.session.steps.length) * 100);
     const exit = h("button.ghost", { "aria-label": "Salir de la sesión", onclick: () => {
       if (confirm("¿Salir de la sesión? Lo que has respondido ya está guardado.")) leave();
@@ -110,10 +112,10 @@
   }
 
   function blockIntro(cur) {
-    const b = S.BLOCKS.find((x) => x.key === cur.block);
+    const b = (run.session.blocks || S.BLOCKS).find((x) => x.key === cur.block);
     const n = run.session.steps.filter((s) => s.block === cur.block).length;
     frame(cur, [
-      h("p.eyebrow", `Bloque ${b.n} de ${S.BLOCKS.length} · ${b.minutes} min`),
+      h("p.eyebrow", `Bloque ${b.n} de ${(run.session.blocks || S.BLOCKS).length} · ${b.minutes} min`),
       h("h2", b.title),
       h("p.muted", b.subtitle),
       cur.block !== "close" ? h("p.small.muted", `${n} pasos. Si se acaba el tiempo, el reloj se pone ámbar y sigue: no se corta nada.`) : null,
@@ -129,13 +131,25 @@
   }
   function next() { run.i++; step(); }
 
+  /* Fuente con la que se comprobó el ejercicio: «✓ Comprobado: Cambridge Dictionary · B2».
+   * ref = { src, url, level } o una lista de ellos. */
+  function refEl(ref) {
+    const list = (Array.isArray(ref) ? ref : ref ? [ref] : []).filter((r) => r && r.src);
+    if (!list.length) return null;
+    return h("p.ref", "✓ Comprobado: ", list.map((r, i) => [i ? " · " : "",
+      /^https:\/\//.test(r.url || "") ? h("a", { href: r.url, target: "_blank", rel: "noopener" }, r.src) : r.src,
+      r.level ? ` (${r.level})` : ""]));
+  }
+
   function feedback(ok, { answer: ans, why, model, extra } = {}) {
+    const cur = run && run.session.steps[run.i];
     return h("div.fb" + (ok === true ? ".ok" : ok === false ? ".ko" : ""),
       ok === true ? h("p.fbh", "✓ Bien") : ok === false ? h("p.fbh", "✗ No es así") : null,
       ans ? h("p", h("span.muted", "Respuesta: "), h("strong", ans)) : null,
       model ? h("p", h("span.muted", "Un nativo diría: "), h("em", model)) : null,
       why ? h("p.small", why) : null,
       extra || null,
+      cur ? refEl(cur.ref) : null,
       speakAloud() && ok !== false ? h("p.small.aloud", "🔊 Ahora dilo en voz alta, una vez, a ritmo normal.") : null);
   }
   const contBtn = (label = "Continuar") => {
@@ -220,6 +234,7 @@
           h("div.fb" + (used ? ".ok" : ".ko"), h("p.fbh", used ? "✓ Has usado la expresión" : `Esta vez no ha salido «${cur.target}»`),
             h("p", h("span.muted", "Un nativo diría: "), h("em", cur.model)),
             cur.why ? h("p.small", cur.why) : null,
+            refEl(cur.ref),
             speakAloud() && used ? h("p.small.aloud", "🔊 Ahora dilo en voz alta, una vez, a ritmo normal.") : null),
           grade());
       };
@@ -292,12 +307,24 @@
       const res = run.results.filter((r) => r.q != null);
       const ok = res.filter((r) => r.q >= 3).length, first = res.filter((r) => r.q >= 5).length;
       const mins = Math.round(run.results.reduce((a, r) => a + (r.secs || 0), 0) / 60);
+      const stats = h("div.stats",
+        h("div", h("strong", `${ok}/${res.length}`), h("span.small.muted", "bien")),
+        h("div", h("strong", String(first)), h("span.small.muted", "a la primera")),
+        h("div", h("strong", `${mins} min`), h("span.small.muted", "de práctica")));
+      if (run.session.kind === "topic") {
+        return [
+          h("p.eyebrow", "Tanda terminada"),
+          stats,
+          h("p.muted.small", res.length - first
+            ? "Lo que no te ha salido a la primera vuelve antes en tu repaso espaciado."
+            : "Todo a la primera: estos ejercicios tardarán más en volver."),
+          A.again ? h("button.primary", { onclick: () => { A.finish(run.session, run.results); const s0 = run.session; stop(); run = null; A.clearRun(); A.again(s0); } }, "Otra tanda") : null,
+          h("button.secondary.wide", { onclick: () => { A.finish(run.session, run.results); leave(); } }, "Volver al inicio")
+        ];
+      }
       return [
         h("p.eyebrow", "Hoy"),
-        h("div.stats",
-          h("div", h("strong", `${ok}/${res.length}`), h("span.small.muted", "bien")),
-          h("div", h("strong", String(first)), h("span.small.muted", "a la primera")),
-          h("div", h("strong", `${mins} min`), h("span.small.muted", "de práctica"))),
+        stats,
         h("h2", "Llévate esto a tu próxima reunión o clase"),
         h("p.muted.small", "Intenta usar al menos uno. Los tienes también en la pantalla de inicio, en «Lo de esta semana»."),
         h("ul.carry", cur.carry.map((c) => h("li", h("strong", c.en), h("span.small.muted", c.tag || c.kind), h("p.small", c.example || c.inContext)))),
@@ -402,5 +429,46 @@
     window.scrollTo({ top: 0 });
   }
 
-  window.E20_HOY = { start, resume, stop, apunte };
+  /* ------------------------------------------------------------ Practica por tema */
+  /* adapter: topics() → [{ id, title, subtitle, total, mastered, due, last, subs: [{ key, label, n, desc }], parts }]
+   *          startTopic(id, sub) · exit() */
+  function topics(el, adapter) {
+    stop(); run = null;
+    root = el;
+    // Subtemas: los 6 con más ejercicios a la vista y el resto en un desplegable.
+    const chip = (t, x) => h("button.chipbtn", { onclick: () => adapter.startTopic(t.id, x.key) }, `${x.label} · ${x.n}`);
+    const subChips = (t) => {
+      if (!t.subs.length) return null;
+      const top = t.subs.slice(0, 6), more = t.subs.slice(6);
+      return [
+        h("div.chips", top.map((x) => chip(t, x))),
+        more.length ? h("details.more", h("summary", `Ver todos los temas (${t.subs.length})`), h("div.chips", more.map((x) => chip(t, x)))) : null
+      ];
+    };
+    const card = (t) => {
+      const head = h("div.trow",
+        h("div", h("h3", t.title), h("p.small.muted", t.subtitle)),
+        h("span.small.muted.nowrap", t.total ? `${t.mastered}/${t.total}` : ""));
+      const meta = h("p.small.muted", [
+        t.due ? `${t.due} para repasar` : "",
+        t.last ? `última vez: ${t.last}` : "aún sin practicar"
+      ].filter(Boolean).join(" · "));
+      if (t.parts) {
+        return h("section.block", head, meta, t.subs.map((p) => p.n
+          ? h("button.part", { onclick: () => adapter.startTopic(t.id, p.key) }, h("strong", p.label), h("span.small.muted", `${p.desc} · ${p.n} ejercicios`))
+          : h("div.part.off", h("strong", p.label), h("span.small.muted", `${p.desc} · Próximamente: con contenido nuevo contrastado con Cambridge.`))));
+      }
+      return h("section.block", head, meta,
+        h("button.primary", { onclick: () => adapter.startTopic(t.id, null) }, `Practicar · ${S.TOPIC_N} ejercicios`),
+        subChips(t));
+    };
+    root.replaceChildren(h("div.hoy",
+      h("div.topbar", h("button.ghost", { "aria-label": "Volver", onclick: () => adapter.exit() }, "✕"), h("span.chip", "Practica por tema"), h("span.clock", "5–10 min")),
+      h("section.card.fade",
+        h("p.muted.small", "Tandas cortas de un solo tipo. Usan tu mismo progreso: lo que falles vuelve en el repaso de tu sesión diaria. No cuentan para la racha."),
+        adapter.topics().map(card))));
+    window.scrollTo({ top: 0 });
+  }
+
+  window.E20_HOY = { start, resume, stop, apunte, topics };
 })();

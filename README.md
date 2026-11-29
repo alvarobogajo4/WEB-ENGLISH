@@ -36,6 +36,9 @@ Al abrir la app, la tarjeta **«Hoy»** tiene un solo botón. La sesión está c
   - Lo que no te salió entra en **Repasa** desde la sesión siguiente (hasta 3 por sesión, con repaso espaciado). Si aún no sabes cómo se dice, queda **pendiente** y lo completas en el próximo apunte.
   - Las palabras van a tu banco y también entran en Repasa (hasta 2 por sesión).
   - Los chunks usados de verdad se cuentan en el inicio («usados de verdad») y se marcan con ✓ en «Lo de esta semana». Es la mejor señal de vocabulario activo.
+- **Foco de la sesión** (en la tarjeta «Hoy»): *Mezcla* (un conector, un phrasal verb y una expresión al día), *Gramática* (Practica con huecos, encontrar el error y ordenar), *Conectores* o *Phrasal verbs* (los 3 chunks nuevos del día son de ese tipo) y *Use of English* (Practica con formato B2 First: partes 1 y 4).
+- **🎯 Practica por tema (5–10 min):** tandas de 8 ejercicios de un solo tipo, con subtemas: gramática por tema, conectores por función, phrasal verbs y **Use of English con el formato oficial de Cambridge B2 First** (Reading and Use of English, partes 1–4, según el manual oficial para profesores). Hoy hay contenido para la parte 1 (opción múltiple: colocaciones) y la parte 4 (transformaciones con palabra clave, 2–5 palabras); las partes 2 (huecos abiertos) y 3 (formación de palabras) llegarán con contenido nuevo. Usan tu mismo progreso (lo que falles vuelve en el repaso) y no cuentan para la racha.
+- **Fuentes:** el contenido se contrasta con fuentes oficiales: el manual de B2 First (formato), el Cambridge Dictionary (nivel MCER de cada acepción según el English Vocabulary Profile, ejemplos y *English Grammar Today*) y los Oxford Learner's Dictionaries (listas Oxford 3000/5000). Cada ítem revisado lleva `ref: { src, url, level }` y, tras responder, la app muestra «✓ Comprobado: …» con el enlace.
 - El resto de la app (sesión clásica de 20 min, Entrenar en silencio, Skills Lab, nivel, estadísticas, banco y copia de seguridad) sigue igual, en **«Más»**.
 - Código: lógica en `js/sesion30.js` (probada en `tests/sesion30.test.js`), pantalla en `js/hoy.js`, estilos en `css/hoy.css` (sin dependencias externas). Datos en `state.hoy` (ver «Persistencia»).
 
@@ -305,7 +308,8 @@ Clave `e20_c1_v1`. Se mantiene desde la v1 y cada versión migra la anterior, as
   productions: [{ date, id, scenario, brief, text, spoken, secs, wpm, score, social }], // últimos 30 retos y frases de «Úsalo»
   gym:         { last: { connectors: "YYYY-MM-DD", … } },          // último día de cada zona del Skills Lab
   hoy:         { learned: { "CN-001": "YYYY-MM-DD" }, sessions: [{ date, total, ok, first, secs }], speakAloud, // sesión de 30 min
-                 notes: [{ id: "N-…", date, where, es, en }], used: { "CN-001": ["YYYY-MM-DD"] }, logs: [{ date, where, used, notes, words }] }, // apunte rápido
+                 notes: [{ id: "N-…", date, where, es, en }], used: { "CN-001": ["YYYY-MM-DD"] }, logs: [{ date, where, used, notes, words }], // apunte rápido
+                 focus: "mix" | "grammar" | "connectors" | "phrasal" | "uoe", topicLast: { "connectors:contrast": "YYYY-MM-DD" } }, // foco y temas
   settings:    { tts, voice: "en-GB" | "en-US" | "en-AU", level: "b2" | "c1", lastExport, produceFirst, synced }
 }
 ```

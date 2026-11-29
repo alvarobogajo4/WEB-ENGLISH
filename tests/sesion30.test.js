@@ -109,7 +109,7 @@ test("Migración: un progreso v7 pasa a v8 con «hoy» vacío y sin perder nada;
     custom: [{ id: "U-1", en: "pick your brain", es: "consultar", example: "" }], sessions: [] };
   const st = C.State.normalize(old);
   assert.equal(st.version, 8);
-  assert.deepEqual(st.hoy, { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [] });
+  assert.deepEqual(st.hoy, { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [], focus: "mix", topicLast: {} });
   assert.equal(st.items["G-001"].reps, 2);
   assert.equal(st.streak.best, 9);
   assert.equal(st.custom.length, 1);
@@ -184,4 +184,56 @@ test("Repasa: entran primero tus apuntes (con versión en inglés) y tus palabra
   view.items = { "N-a": { ...C.SRS.blank(), reps: 1, interval: 6, due: "2026-12-20" }, "U-1": { ...C.SRS.blank(), reps: 1, interval: 6, due: "2026-12-20" } };
   const later = S.build(D, view, DAY, C, seeded()).steps.filter((x) => x.block === "review");
   assert.ok(!later.some((x) => x.type === "recall"));
+});
+
+/* ---------------------------------------------------------------- Foco y «Practica por tema» */
+test("Foco: conectores = 3 conectores nuevos; phrasal = 3 phrasal verbs; mezcla = uno de cada", () => {
+  const pools = (focus) => S.build(D, { focus }, DAY, C, seeded()).steps.filter((x) => x.type === "card").map((x) => x.chunk.pool);
+  assert.deepEqual(pools("connectors"), ["connectors", "connectors", "connectors"]);
+  assert.deepEqual(pools("phrasal"), ["phrasalVerbs", "phrasalVerbs", "phrasalVerbs"]);
+  assert.deepEqual(pools("mix"), ["connectors", "phrasalVerbs", "idioms"]);
+  assert.deepEqual(pools("raro"), ["connectors", "phrasalVerbs", "idioms"], "un foco desconocido es «Mezcla»");
+});
+
+test("Foco: gramática y Use of English llenan Practica con lo suyo", () => {
+  const prac = (focus) => S.build(D, { focus }, DAY, C, seeded()).steps.filter((x) => x.block === "practice");
+  const g = prac("grammar"), u = prac("uoe");
+  assert.equal(g.length, S.N_PRACTICE);
+  assert.ok(g.filter((x) => ["grammar", "errorSpot", "wordOrder"].includes(x.pool)).length >= 7);
+  assert.ok(u.filter((x) => ["collocations", "transformations"].includes(x.pool)).length >= 7);
+  assert.ok(u.some((x) => x.pool === "collocations" && x.type === "choose"), "la parte 1 es de opción múltiple, como en el examen");
+});
+
+test("Practica por tema: cada tema da una tanda de 8 ejercicios resolubles y un cierre", () => {
+  for (const t of S.TOPICS) {
+    const s = S.buildTopic(D, null, DAY, C, t.id, null, seeded());
+    assert.equal(s.kind, "topic");
+    const ex = s.steps.filter((x) => x.block === "topic");
+    assert.equal(ex.length, S.TOPIC_N, t.id);
+    assert.equal(s.steps[s.steps.length - 1].type, "close");
+    for (const x of ex) {
+      if (x.options) assert.ok(x.options.includes(x.answer), `${x.srs}: respuesta en las opciones`);
+      if (x.accepted) assert.ok(C.Answer.accepts(x.answer, x.accepted), `${x.srs}: respuesta aceptada`);
+    }
+  }
+});
+
+test("Practica por tema: subtemas (función del conector, tema de gramática, partes de Use of English)", () => {
+  const fns = S.topicSubs(D, "connectors");
+  assert.ok(fns.some((x) => x.label === "Contraste"));
+  const contrast = S.buildTopic(D, null, DAY, C, "connectors", "contrast", seeded()).steps.filter((x) => x.srs);
+  assert.ok(contrast.every((x) => D.BLOCKS.connectors.find((it) => it.id === x.srs).fn === "contrast"));
+  const parts = S.topicSubs(D, "uoe");
+  assert.deepEqual(parts.map((p) => p.key), ["p1", "p2", "p3", "p4"]);
+  assert.ok(parts.find((p) => p.key === "p4").n >= 30, "parte 4 = transformaciones");
+  const p4 = S.buildTopic(D, null, DAY, C, "uoe", "p4", seeded()).steps.filter((x) => x.srs);
+  assert.ok(p4.every((x) => x.pool === "transformations"));
+  assert.equal(S.buildTopic(D, null, DAY, C, "nada", null, seeded()), null);
+});
+
+test("Practica por tema: lo nuevo se reconoce con opciones y lo ya visto se produce", () => {
+  const it = D.BLOCKS.connectors[0];
+  assert.equal(S.exFor("connectors", it, { items: {} }, D, seeded()).type, "choose");
+  const seenTypes = [1, 2, 3].map((n) => S.exFor("connectors", it, { items: { [it.id]: { seen: n } } }, D, seeded()).type);
+  assert.deepEqual(seenTypes.sort(), ["fn", "gapType", "produce"]);
 });

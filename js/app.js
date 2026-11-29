@@ -494,19 +494,22 @@
    * de sesión, al volver ese mismo día se sigue en el mismo paso. */
   const S30 = window.E20_S30;
   const Hoy = {
-    RUN_KEY: "e20_hoy_run",
+    RUN_KEY: "e20_hoy_run",    // sesión diaria en curso
+    TOPIC_KEY: "e20_tema_run", // tanda de «Practica por tema» en curso
+    topicReq: null,            // { id, sub } de la tanda que se va a empezar
     available() { return !!(S30 && window.E20_HOY); },
     view() {
       const h = Store.state.hoy;
-      return { items: Store.state.items, learned: h.learned, sessions: h.sessions, speakAloud: h.speakAloud, notes: h.notes, custom: Store.state.custom };
+      return { items: Store.state.items, learned: h.learned, sessions: h.sessions, speakAloud: h.speakAloud, notes: h.notes, custom: Store.state.custom, focus: h.focus };
     },
-    loadRun() {
+    loadRun(key = this.RUN_KEY) {
       try {
-        const r = JSON.parse(localStorage.getItem(this.RUN_KEY) || "null");
+        const r = JSON.parse(localStorage.getItem(key) || "null");
         return r && r.today === Util.today() ? r : null;
       } catch (_) { return null; }
     },
-    adapter() {
+    adapter(kind = "daily") {
+      const key = kind === "topic" ? Hoy.TOPIC_KEY : Hoy.RUN_KEY;
       return {
         view: () => Hoy.view(),
         answer: (step, q, example) => {
@@ -514,15 +517,56 @@
           if (it) SRS.record({ pool: step.pool, it }, q, example);
         },
         finish: (session, results) => {
+          if (session.kind === "topic") {
+            // Las tandas por tema no cuentan para la racha: solo se apunta la fecha.
+            const k = session.sub ? `${session.topic}:${String(session.sub).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30)}` : session.topic;
+            Store.state.hoy = { ...Store.state.hoy, topicLast: { ...Store.state.hoy.topicLast, [session.topic]: Util.today(), [k]: Util.today() } };
+            Store.save();
+            return;
+          }
           const v = S30.finish(Hoy.view(), session, results, Util.today());
           Store.state.hoy = { ...Store.state.hoy, learned: v.learned, sessions: v.sessions };
           Stats.registerSessionDay();
           Store.save();
         },
-        exit: () => App.go("home"),
-        saveRun: (snap) => { try { localStorage.setItem(Hoy.RUN_KEY, JSON.stringify(snap)); } catch (_) { /* sin almacenamiento: no se podrá continuar tras cerrar */ } },
-        clearRun: () => { try { localStorage.removeItem(Hoy.RUN_KEY); } catch (_) {} }
+        exit: () => App.go(kind === "topic" ? "temas" : "home"),
+        again: kind === "topic" ? (s0) => Hoy.startTopic(s0.topic, s0.sub) : null,
+        saveRun: (snap) => { try { localStorage.setItem(key, JSON.stringify(snap)); } catch (_) { /* sin almacenamiento: no se podrá continuar tras cerrar */ } },
+        clearRun: () => { try { localStorage.removeItem(key); } catch (_) {} }
       };
+    },
+    /* «Practica por tema»: lista de temas con su progreso y arranque de una tanda. */
+    topicsAdapter() {
+      return {
+        topics: () => {
+          const today = Util.today(), items = Store.state.items, last = Store.state.hoy.topicLast;
+          return S30.TOPICS.map((t) => {
+            const list = S30.topicItems(D, t.id);
+            let mastered = 0, due = 0;
+            for (const { it } of list) {
+              const r = items[it.id];
+              if (C.SRS.isMastered(r)) mastered++;
+              if (r && r.seen && C.SRS.isDue(r, today)) due++;
+            }
+            return { id: t.id, title: t.title, subtitle: t.subtitle, total: list.length, mastered, due, last: last[t.id] || null, parts: !!t.parts, subs: S30.topicSubs(D, t.id) };
+          });
+        },
+        startTopic: (id, sub) => Hoy.startTopic(id, sub),
+        exit: () => App.go("home")
+      };
+    },
+    startTopic(id, sub) { this.topicReq = { id, sub: sub || null }; App.go("tema"); },
+    mountTopic(root) {
+      const a = this.adapter("topic"), req = this.topicReq;
+      this.topicReq = null;
+      if (!req) {
+        const snap = this.loadRun(this.TOPIC_KEY);
+        if (snap && window.E20_HOY.resume(root, a, snap)) return;
+        return App.go("temas");
+      }
+      const session = S30.buildTopic(D, this.view(), Util.today(), C, req.id, req.sub);
+      if (!session || session.steps.length < 2) return App.go("temas");
+      window.E20_HOY.start(root, a, session);
     },
     /* Apunte rápido: guarda usos reales, lo que no salió (al repaso) y palabras (al banco). */
     apunteAdapter() {
@@ -1554,6 +1598,8 @@
       this.exitAsk = false;
       if (v === "hoy") { this.lastKey = "hoy"; Hoy.mount(this.root); return; }
       if (v === "apunte") { this.lastKey = "apunte"; window.E20_HOY.apunte(this.root, Hoy.apunteAdapter()); return; }
+      if (v === "temas") { this.lastKey = "temas"; window.E20_HOY.topics(this.root, Hoy.topicsAdapter()); return; }
+      if (v === "tema") { this.lastKey = "tema"; Hoy.mountTopic(this.root); return; }
       this.root.innerHTML = v === "home" ? this.home() : v === "session" ? this.session() : this.summary();
       if (v === "session") { this.afterSessionRender(); Session.persist(); }
       // Solo vuelve arriba al cambiar de pantalla / ítem, no al responder dentro del mismo ítem.
@@ -1983,6 +2029,17 @@
       const lastLog = h.logs.length ? h.logs[h.logs.length - 1].date : null;
       const week = Hoy.recentChunks(7);
       const label = inRun ? "Continuar la sesión" : doneToday ? "Otra sesión de 30 min" : "Empezar · 30 min";
+      const focusRow = `<div class="mt-4" role="group" aria-label="Foco de la sesión">
+          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Foco de la sesión</div>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">${Object.entries(S30.FOCUS).map(([k, f]) => `<button data-action="hoy-focus" data-focus="${k}" aria-pressed="${h.focus === k}" class="rounded-full border px-3 py-1.5 text-xs font-semibold transition ${h.focus === k ? "border-amber-400 bg-amber-400/15 text-amber-300" : "border-zinc-700 text-zinc-400 hover:text-zinc-100"}">${f.label}</button>`).join("")}</div>
+          <p class="mt-1.5 text-xs text-zinc-500">${{
+            mix: "Cada día un conector, un phrasal verb y una expresión.",
+            grammar: "Practica se centra en gramática: huecos, encontrar el error y ordenar.",
+            connectors: "Los 3 chunks nuevos del día son conectores.",
+            phrasal: "Los 3 chunks nuevos del día son phrasal verbs.",
+            uoe: "Practica con formato B2 First: opción múltiple (parte 1) y transformaciones (parte 4)."
+          }[h.focus] || ""}${inRun ? " El cambio se aplica en la próxima sesión." : ""}</p>
+        </div>`;
       const blocks = S30.BLOCKS.map((b) => `<li class="flex items-baseline justify-between gap-3 py-1.5">
           <span class="text-sm text-zinc-200"><span class="font-mono text-xs text-amber-400">${b.n}</span> ${b.title} <span class="text-zinc-500">· ${Util.esc(b.subtitle)}</span></span>
           <span class="text-xs text-zinc-500 tabular-nums shrink-0">${b.minutes} min</span></li>`).join("");
@@ -2002,7 +2059,12 @@
               <div class="text-[11px] text-zinc-500">mejor: ${st.best}</div></div>
           </div>
           <ul class="mt-3 border-y border-zinc-800/80 py-1.5">${blocks}</ul>
+          ${focusRow}
           <button data-action="hoy-start" class="mt-4 w-full inline-flex items-center justify-center rounded-xl bg-amber-400 px-6 py-3.5 text-base font-semibold text-zinc-950 hover:bg-amber-300 active:scale-[.99] transition">${label}</button>
+          <button data-action="temas" class="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-left hover:border-zinc-500 transition">
+            <span class="block text-sm font-semibold text-zinc-100">🎯 Practica por tema <span class="font-normal text-zinc-500">· 5–10 min</span></span>
+            <span class="block text-xs text-zinc-500">Gramática, conectores, phrasal verbs y Use of English (formato B2 First)</span>
+          </button>
           <button data-action="apunte" class="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-left hover:border-zinc-500 transition">
             <span class="block text-sm font-semibold text-zinc-100">📝 Apunte rápido <span class="font-normal text-zinc-500">· 2 min</span>${pending ? ` <span class="ml-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">${Util.plural(pending, "pendiente", "pendientes")}</span>` : ""}</span>
             <span class="block text-xs text-zinc-500">Después de una clase o reunión: qué usaste y qué no te salió${lastLog ? ` · último: ${lastLog === today ? "hoy" : Util.esc(lastLog)}` : ""}</span>
@@ -3151,6 +3213,7 @@
       this.bind();
       if (Session.restore()) this.view = "session";
       else if (Hoy.available() && Hoy.loadRun()) this.view = "hoy"; // iOS cerró la app a mitad de sesión
+      else if (Hoy.available() && Hoy.loadRun(Hoy.TOPIC_KEY)) this.view = "tema"; // … o a mitad de una tanda por tema
       Views.render();
       this.registerSW();
       Sync.init();
@@ -3268,6 +3331,8 @@
           case "start": Session.start("full"); break;
           case "hoy-start": if (Hoy.available()) this.go("hoy"); break;
           case "apunte": if (Hoy.available()) this.go("apunte"); break;
+          case "temas": if (Hoy.available()) this.go("temas"); break;
+          case "hoy-focus": if (S30 && S30.FOCUS[el.dataset.focus]) { Store.state.hoy.focus = el.dataset.focus; Store.save(); this.go("home"); } break;
           case "drill": Session.start("drill", el.dataset.block); break;
           case "choose": Session.choose(Number(el.dataset.idx)); break;
           case "lchoose": Session.answerListening(Number(el.dataset.q), Number(el.dataset.idx)); break;

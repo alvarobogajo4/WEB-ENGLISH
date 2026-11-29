@@ -332,7 +332,7 @@
         plan: null,        // último plan del día de /plan-del-dia: { fecha, tips, topics }
         personal: [],      // ejercicios personalizados de los planes (zona «Para ti»), ver Plan
         fixes: [],         // tus errores corregidos por la IA, convertidos en repaso (ver Fix)
-        hoy: { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [] }, // sesión de 30 min y apunte rápido (js/sesion30.js)
+        hoy: { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [], focus: "mix", topicLast: {} }, // sesión de 30 min y apunte rápido (js/sesion30.js)
         settings: { tts: true, voice: "en-GB", level: "b2", lastExport: null, produceFirst: true, synced: [] }
       };
     },
@@ -392,6 +392,7 @@
     MAX_NOTES: 300,
     MAX_LOGS: 400,
     WHERE: ["clase", "reunion", "otra"],
+    FOCUS: ["mix", "grammar", "connectors", "phrasal", "uoe"],
     /* Apunte rápido (tras una clase o reunión):
      *   notes: lo que quisiste decir y no te salió { id: "N-…", date, where, es, en } (en vacío = pendiente)
      *   used:  chunk → fechas en que lo usaste de verdad
@@ -403,8 +404,13 @@
       return { id: n.id, date: n.date, where: State.WHERE.includes(n.where) ? n.where : "otra", es, en };
     },
     normalizeHoy(h) {
-      const out = { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [] };
+      const out = { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [], focus: "mix", topicLast: {} };
       if (!isObj(h)) return out;
+      // Foco de la sesión diaria y última tanda de cada tema de «Practica por tema».
+      if (State.FOCUS.includes(h.focus)) out.focus = h.focus;
+      if (isObj(h.topicLast)) {
+        for (const [k, d] of Object.entries(h.topicLast)) if (/^[a-z][a-z0-9:_-]{0,40}$/.test(k) && isDate(d)) out.topicLast[k] = d;
+      }
       if (Array.isArray(h.notes)) out.notes = h.notes.map(State.normalizeNote).filter(Boolean).slice(-State.MAX_NOTES);
       if (isObj(h.used)) {
         for (const [id, ds] of Object.entries(h.used)) {
