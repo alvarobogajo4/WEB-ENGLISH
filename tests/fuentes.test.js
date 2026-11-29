@@ -87,3 +87,20 @@ test("Use of English: la ortografía cuenta (responsability no vale); mayúscula
   assert.equal(ok("Responsibility."), true);
   assert.equal(C.Answer.accepts("responsability", ex.accepted), true, "fuera de Use of English sí se perdona una letra");
 });
+
+test("Texto completo (partes 2 y 3): 8 huecos en orden, con fuente; la tanda es un solo texto", () => {
+  assert.ok(D.BLOCKS.uoeTexts.length >= 2);
+  for (const t of D.BLOCKS.uoeTexts) {
+    assert.equal(t.gaps.length, 8, t.id);
+    assert.deepEqual([...t.text.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1])), [1, 2, 3, 4, 5, 6, 7, 8], t.id);
+    assert.ok(t.ref && t.ref.length, t.id);
+    for (const g of t.gaps) for (const a of g.accepted) assert.ok(t.part === 2 ? C.Uoe.part2Ok(a) : C.Uoe.part3Ok(a, g.stem), `${t.id}: «${a}»`);
+  }
+  const s = S.buildTopic(D, null, "2026-12-01", C, "uoe", "txt");
+  const ex = s.steps.filter((x) => x.srs);
+  assert.equal(ex.length, 1);
+  assert.equal(ex[0].type, "cloze");
+  assert.equal(ex[0].segments.length, 9, "8 huecos = 9 trozos de texto");
+  const mixed = S.buildTopic(D, null, "2026-12-01", C, "uoe", null).steps.filter((x) => x.srs);
+  assert.ok(!mixed.some((x) => x.type === "cloze"), "una tanda mezclada no mete textos completos");
+});

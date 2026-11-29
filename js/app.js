@@ -409,6 +409,7 @@
         case "phrasalVerbs": return { key: `pv:${it.base}`, label: `Phrasal verbs · ${it.base}` };
         case "transformations": return { key: `x:${it.structure}`, label: `Reformular · ${it.structure}` };
         case "openCloze": return { key: `u2:${it.focus}`, label: `Use of English 2 · ${(D.UOE_PART2_FOCUS || {})[it.focus] || it.focus}` };
+        case "uoeTexts": return { key: `ut:${it.part}`, label: `Use of English · Texto de la parte ${it.part}` };
         case "wordFormation": return { key: `u3:${it.process}`, label: `Use of English 3 · ${(D.UOE_PART3_PROCESS || {})[it.process] || it.process}` };
         case "idioms": return { key: `i:${it.register}`, label: `Expresiones · ${D.IDIOM_REGISTERS[it.register] || it.register}` };
         default: return { key: `p:${pool}`, label: D.POOL_LABEL[pool] || pool };

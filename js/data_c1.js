@@ -98,14 +98,14 @@ window.E20_DATA = {
     connectors: "gym", phrasalVerbs: "gym", transformations: "gym", idioms: "gym",
     fixes: "review", // tus errores corregidos por la IA (se guardan en el progreso, no aquí)
     errorSpot: "train", wordOrder: "train", natural: "train", match: "train", // «Entrenar» (lote-06)
-    openCloze: "uoe", wordFormation: "uoe", // Use of English B2 First, partes 2 y 3 (lote-07): solo «Practica por tema» y la sesión de 30 min
+    openCloze: "uoe", wordFormation: "uoe", uoeTexts: "uoe", // Use of English B2 First, partes 2 y 3 (lote-07): solo «Practica por tema» y la sesión de 30 min
     personal: "gym" // «Para ti»: ejercicios de /plan-del-dia (se guardan en el progreso, no aquí)
   },
   POOL_DEFAULT_LEVEL: {
     meetingMoves: "b2", conversation: "b2", everydayVocab: "b2", hrVocab: "b2", registerUpgrade: "c1", collocations: "c1", custom: "b2",
     grammar: "b2", traps: "b2", listening: "b2", challenges: "c1",
     connectors: "b2", phrasalVerbs: "b2", transformations: "b2", idioms: "b2", personal: "b2", fixes: "b2",
-    errorSpot: "b2", wordOrder: "b2", natural: "b2", match: "b2", openCloze: "b2", wordFormation: "b2"
+    errorSpot: "b2", wordOrder: "b2", natural: "b2", match: "b2", openCloze: "b2", wordFormation: "b2", uoeTexts: "b2"
   },
 
   /* Cuántos ítems de cada pool entran en una sesión, según el nivel elegido.
@@ -127,7 +127,7 @@ window.E20_DATA = {
     listening: "Listening", challenges: "Reto",
     connectors: "Conector", phrasalVerbs: "Phrasal verb", transformations: "Reformular", idioms: "Expresión", personal: "Para ti", fixes: "Tu corrección",
     errorSpot: "Encuentra el error", wordOrder: "Ordena la frase", natural: "¿Suena natural?", match: "Une las parejas",
-    openCloze: "Use of English · Parte 2", wordFormation: "Use of English · Parte 3"
+    openCloze: "Use of English · Parte 2", wordFormation: "Use of English · Parte 3", uoeTexts: "Use of English · Texto"
   },
 
   /* Use of English de Cambridge B2 First (manual oficial): en qué se fija cada hueco. */
@@ -202,7 +202,7 @@ window.E20_DATA = {
     // «Entrenar» en silencio: el contenido llega en js/content/lote-06.js
     errorSpot: [], wordOrder: [], natural: [], match: [],
     // Use of English B2 First, partes 2 y 3: el contenido llega en js/content/lote-07.js
-    openCloze: [], wordFormation: [],
+    openCloze: [], wordFormation: [], uoeTexts: [],
     /* ------------------------------------------------------------------------
      * BLOQUE 1 · Upgrade de Registro
      * plain → c1. distractors: versiones planas, incorrectas o poco naturales.

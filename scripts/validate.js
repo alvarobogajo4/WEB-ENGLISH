@@ -249,6 +249,25 @@ for (const [pool, cat, catName] of [["openCloze", "focus", "UOE_PART2_FOCUS"], [
   }
 }
 
+/* Texto completo tipo examen (partes 2 y 3): 8 huecos {1}…{8}, cada uno una vez y en orden. */
+for (const it of D.BLOCKS.uoeTexts || []) {
+  if (![2, 3].includes(it.part)) err(it.id, "part debe ser 2 o 3");
+  if (!isStr(it.title) || !isStr(it.text)) err(it.id, "faltan title y text");
+  const marks = [...String(it.text || "").matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1]));
+  if (!Array.isArray(it.gaps) || it.gaps.length !== 8) err(it.id, "debe tener 8 huecos (como en el examen)");
+  if (marks.join() !== [1, 2, 3, 4, 5, 6, 7, 8].join()) err(it.id, `los huecos del texto deben ser {1}…{8} en orden (hay ${marks.join(",")})`);
+  if (it.ref === undefined) err(it.id, "falta ref (fuente oficial)");
+  (it.gaps || []).forEach((g, i) => {
+    const gid = `${it.id} hueco ${i + 1}`;
+    if (!isStr(g.answer) || !Array.isArray(g.accepted) || !g.accepted.includes(g.answer)) err(gid, "answer debe estar en accepted");
+    if (!isStr(g.why)) err(gid, "falta why");
+    for (const a of g.accepted || []) {
+      if (it.part === 2 && !Uoe.part2Ok(a)) err(gid, `«${a}»: parte 2 = una sola palabra, sin contracciones`);
+      if (it.part === 3 && (!isStr(g.stem) || g.stem !== g.stem.toUpperCase() || !Uoe.part3Ok(a, g.stem))) err(gid, `«${a}»: parte 3 = stem en MAYÚSCULAS y la palabra debe cambiar`);
+    }
+  });
+}
+
 /* ---- Informe ---- */
 const total = Object.values(D.BLOCKS).reduce((n, l) => n + l.length, 0);
 const byPool = Object.entries(D.BLOCKS).map(([p, l]) => `${p} ${l.length}`).join(" · ");

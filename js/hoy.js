@@ -105,7 +105,8 @@
     if (run.shownBlock !== cur.block) {
       run.shownBlock = cur.block;
       run.blockStart = Date.now();
-      return blockIntro(cur);
+      // En las tandas por tema, el resumen va directo (sin pantalla de «Empezar el bloque»).
+      if (!(cur.block === "close" && run.session.kind === "topic")) return blockIntro(cur);
     }
     run.stepStart = Date.now();
     frame(cur, RENDER[cur.type](cur));
@@ -136,9 +137,15 @@
   function refEl(ref) {
     const list = (Array.isArray(ref) ? ref : ref ? [ref] : []).filter((r) => r && r.src);
     if (!list.length) return null;
-    return h("p.ref", "✓ Comprobado: ", list.map((r, i) => [i ? " · " : "",
-      /^https:\/\//.test(r.url || "") ? h("a", { href: r.url, target: "_blank", rel: "noopener" }, r.src) : r.src,
-      r.level ? ` (${r.level})` : ""]));
+    const link = (r, label) => (/^https:\/\//.test(r.url || "") ? h("a", { href: r.url, target: "_blank", rel: "noopener" }, label) : label);
+    // Varias entradas de la misma fuente (p. ej. un texto completo): el nombre una vez y un enlace por palabra.
+    const groups = new Map();
+    for (const r of list) groups.set(r.src, [...(groups.get(r.src) || []), r]);
+    const word = (r) => decodeURIComponent(String(r.url || "").split("/").pop() || "").replace(/-/g, " ");
+    return h("p.ref", "✓ Comprobado: ", [...groups.entries()].map(([src, rs], gi) => [gi ? " · " : "",
+      rs.length === 1
+        ? [link(rs[0], src), rs[0].level ? ` (${rs[0].level})` : ""]
+        : [`${src}: `, rs.map((r, i) => [i ? ", " : "", link(r, word(r)), r.level ? ` (${r.level})` : ""])]]));
   }
 
   function feedback(ok, { answer: ans, why, model, extra } = {}) {
@@ -245,6 +252,43 @@
       };
       const btn = h("button.primary", { onclick: check }, "Comprobar");
       return [h("p.prompt", cur.prompt), h("p.source", cur.source), ta, btn, out];
+    },
+
+    /* Texto completo tipo examen (Use of English, partes 2 y 3): 8 huecos dentro del texto
+     * que se corrigen juntos, con ortografía exacta. La nota sale del número de aciertos. */
+    cloze(cur) {
+      const inputs = [];
+      const para = h("p.cloze");
+      cur.segments.forEach((seg, i) => {
+        para.append(seg);
+        const g = cur.gaps[i];
+        if (!g) return;
+        const inp = h("input.gapin", { type: "text", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", lang: "en", "aria-label": `Hueco ${g.n}${g.stem ? ` (${g.stem})` : ""}`, placeholder: String(g.n) });
+        inputs.push(inp);
+        para.append(h("span.gapwrap", inp, g.stem ? h("span.gapstem", g.stem) : null));
+      });
+      const out = h("div");
+      const check = () => {
+        if (inputs.some((x) => !x.value.trim()) && !confirm("Hay huecos vacíos. ¿Corregir igualmente?")) return;
+        btn.remove();
+        const res = cur.gaps.map((g, i) => {
+          const given = inputs[i].value.trim();
+          const ok = g.accepted.some((a) => C.Answer.norm(a) === C.Answer.norm(given));
+          inputs[i].disabled = true; inputs[i].classList.add(ok ? "right" : "wrong");
+          return { g, given, ok };
+        });
+        const nOk = res.filter((r) => r.ok).length, ratio = nOk / res.length;
+        const q = ratio >= 0.875 ? 5 : ratio >= 0.625 ? 3 : 1;
+        const wrong = res.filter((r) => !r.ok);
+        answer(cur, q, wrong.length ? { given: wrong.map((r) => `${r.g.n}: ${r.given || "—"}`).join(" · "), expected: wrong.map((r) => `${r.g.n}: ${r.g.answer}`).join(" · ") } : null);
+        out.replaceChildren(
+          h("div.fb" + (q >= 3 ? ".ok" : ".ko"), h("p.fbh", `${nOk}/${res.length} bien`),
+            wrong.length ? h("ul.summary", wrong.map((r) => h("li", h("strong", `${r.g.n}. ${r.g.accepted.join(" / ")}`), r.given ? h("span.muted", ` (pusiste «${r.given}»)`) : null, h("span.small", ` — ${r.g.why}`)))) : h("p.small", "Todo bien: como en el examen."),
+            refEl(cur.ref)),
+          contBtn());
+      };
+      const btn = h("button.primary", { onclick: check }, "Corregir el texto");
+      return [h("p.prompt", cur.prompt), h("h2", cur.title), para, btn, out];
     },
 
     /* Tus apuntes y tu banco: escribes cómo se dice. Si coincide, bien a la primera;

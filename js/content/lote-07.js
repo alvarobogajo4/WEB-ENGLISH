@@ -159,6 +159,38 @@
       { id: "WF-024", domain: "stakeholders", process: "negative", level: "c1", stem: "CONVENIENT",
         sentence: "We apologise for any ___ this may cause.", answer: "inconvenience", accepted: ["inconvenience"],
         why: "In- + convenient → inconvenience (nombre). Frase fija de los avisos formales.", ref: [CD("inconvenience", "C1")] }
+    ],
+
+    /* Texto semanal tipo examen: como las partes 2 y 3 reales, un texto con 8 huecos ({1}…{8}).
+     * Parte 2: una palabra por hueco. Parte 3: stem = palabra base de cada hueco. */
+    uoeTexts: [
+      { id: "UT-001", domain: "meetings", part: 2, level: "b2", title: "My first meeting in English",
+        text: "I still remember my first meeting in English. I had prepared for days, but {1} soon as my manager asked me a question, my mind went blank. I knew the answer, of course, but I couldn't find the words {2} explain it. Instead of panicking, I took a deep breath and asked {3} he could repeat the question. That gave me a few seconds to think. In the end, my answer wasn't perfect, but everyone understood {4} I meant. After the meeting, a colleague told me that she had felt exactly the {5} way when she started working abroad. Since then, I have tried to speak up at least once in {6} meeting, even if it is just to agree with someone. It hasn't been easy, but little {7} little, I have become more confident. Now I am actually looking forward {8} my next presentation.",
+        gaps: [
+          { answer: "as", accepted: ["as"], why: "As soon as = en cuanto." },
+          { answer: "to", accepted: ["to"], why: "Finalidad: the words to explain it (to + infinitivo)." },
+          { answer: "if", accepted: ["if", "whether"], why: "Pregunta indirecta de sí o no: ask if / whether." },
+          { answer: "what", accepted: ["what"], why: "What = lo que (understood what I meant)." },
+          { answer: "same", accepted: ["same"], why: "The same way = de la misma manera." },
+          { answer: "every", accepted: ["every", "each"], why: "Every / each + nombre singular: en cada reunión." },
+          { answer: "by", accepted: ["by"], why: "Little by little = poco a poco." },
+          { answer: "to", accepted: ["to"], why: "Look forward to + nombre o -ing." }
+        ],
+        ref: [CD("as-soon-as", "B1"), CG("if-or-whether", "If or whether?"), CD("little-by-little", "B2"), CD("look-forward-to", "B1")] },
+
+      { id: "UT-002", domain: "people", part: 3, level: "b2", title: "Working from home",
+        text: "Over the last few years, working from home has become {1} popular. For many employees, the biggest {2} is the time they save by not having to commute. Others value the {3} to organise their day as they wish. However, remote work is not without its {4}. Some people find it hard to separate their {5} and personal lives, and others miss the {6} side of the office. Communication can also become less {7} when teams never meet face to face. For this reason, many companies now prefer a {8} of home and office working.",
+        gaps: [
+          { stem: "INCREASE", answer: "increasingly", accepted: ["increasingly"], why: "Adverbio delante de un adjetivo: increasingly popular." },
+          { stem: "ATTRACT", answer: "attraction", accepted: ["attraction"], why: "Nombre tras «the biggest»: attraction." },
+          { stem: "FREE", answer: "freedom", accepted: ["freedom"], why: "Nombre: free → freedom (the freedom to do something)." },
+          { stem: "DIFFICULT", answer: "difficulties", accepted: ["difficulties"], why: "Nombre en plural: its difficulties (sus problemas)." },
+          { stem: "PROFESSION", answer: "professional", accepted: ["professional"], why: "Adjetivo junto a personal: professional and personal lives." },
+          { stem: "SOCIETY", answer: "social", accepted: ["social"], why: "Adjetivo: the social side (la parte de relacionarse)." },
+          { stem: "EFFECT", answer: "effective", accepted: ["effective"], why: "Adjetivo tras «less»: less effective." },
+          { stem: "COMBINE", answer: "combination", accepted: ["combination"], why: "Nombre tras «a»: a combination of…" }
+        ],
+        ref: [CD("increasingly", "B2"), CD("attraction", "B1"), CD("freedom", "B2"), CD("difficulty", "B2"), CD("professional", "B2"), CD("social", "B1"), CD("effective", "B2"), CD("combination", "B2")] }
     ]
   });
 })();

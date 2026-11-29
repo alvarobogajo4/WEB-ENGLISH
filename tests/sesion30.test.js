@@ -225,7 +225,7 @@ test("Practica por tema: subtemas (función del conector, tema de gramática, pa
   const contrast = S.buildTopic(D, null, DAY, C, "connectors", "contrast", seeded()).steps.filter((x) => x.srs);
   assert.ok(contrast.every((x) => D.BLOCKS.connectors.find((it) => it.id === x.srs).fn === "contrast"));
   const parts = S.topicSubs(D, "uoe");
-  assert.deepEqual(parts.map((p) => p.key), ["p1", "p2", "p3", "p4"]);
+  assert.deepEqual(parts.map((p) => p.key), ["p1", "p2", "p3", "txt", "p4"]);
   assert.ok(parts.find((p) => p.key === "p4").n >= 30, "parte 4 = transformaciones");
   const p4 = S.buildTopic(D, null, DAY, C, "uoe", "p4", seeded()).steps.filter((x) => x.srs);
   assert.ok(p4.every((x) => x.pool === "transformations"));

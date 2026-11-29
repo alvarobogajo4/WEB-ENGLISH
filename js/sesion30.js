@@ -53,6 +53,7 @@
       { id: "p1", title: "Parte 1 · Opción múltiple", desc: "Vocabulario: colocaciones, expresiones fijas, phrasal verbs y precisión de significado. 4 opciones por hueco.", pools: ["collocations"] },
       { id: "p2", title: "Parte 2 · Huecos abiertos", desc: "Gramática: una sola palabra por hueco, sin opciones ni contracciones.", pools: ["openCloze"] },
       { id: "p3", title: "Parte 3 · Formación de palabras", desc: "Formar la palabra que falta a partir de otra (prefijos, sufijos, cambios internos, plurales).", pools: ["wordFormation"] },
+      { id: "txt", title: "Texto completo · como en el examen", desc: "Un texto con 8 huecos de la parte 2 o de la parte 3. Uno a la semana, en unos 8 minutos.", pools: ["uoeTexts"], n: 1 },
       { id: "p4", title: "Parte 4 · Transformaciones", desc: "La misma idea con una palabra clave, en 2–5 palabras (las contracciones cuentan como dos).", pools: ["transformations"] }
     ] }
   ];
@@ -158,6 +159,14 @@
       stem: it.stem, sentence: it.sentence, accepted: it.accepted, hintOptions: null,
       hintText: `Pista: ${String((data.UOE_PART3_PROCESS || {})[it.process] || "").toLowerCase()}.`,
       answer: it.answer, why: it.why || "", ref: it.ref || null, exact: true // ortografía exacta, como en el examen
+    }),
+
+    // Texto completo tipo examen (partes 2 y 3): 8 huecos que se corrigen juntos.
+    cloze: (it) => ({
+      type: "cloze", srs: it.id, pool: "uoeTexts", part: it.part, title: it.title,
+      prompt: it.part === 3 ? "Use of English · Parte 3: forma cada palabra a partir de la que tiene al lado." : "Use of English · Parte 2: una sola palabra en cada hueco.",
+      segments: String(it.text).split(/\{\d+\}/), gaps: it.gaps.map((g, i) => ({ n: i + 1, stem: g.stem || null, answer: g.answer, accepted: g.accepted, why: g.why })),
+      ref: it.ref || null, exact: true
     }),
 
     // Reformula con la palabra clave (pool transformations = Use of English, parte 4).
@@ -299,6 +308,7 @@
       case "collocations": return { ...Ex.choose(pool, it, rnd), prompt: "Use of English · Parte 1: elige la opción que encaja." };
       case "openCloze": return Ex.part2(it, data);
       case "wordFormation": return Ex.part3(it, data);
+      case "uoeTexts": return Ex.cloze(it);
       case "connectors": {
         if (!seen || !it.task) return Ex.choose(pool, it, rnd);
         return [Ex.gapType(pool, it, rnd), Ex.produce(pool, it), Ex.fn(it, data, rnd)][seen % 3];
@@ -332,7 +342,7 @@
     const t = TOPICS.find((x) => x.id === topicId);
     if (!t) return [];
     if (t.parts) {
-      const parts = sub ? t.parts.filter((p) => p.id === sub) : t.parts;
+      const parts = sub ? t.parts.filter((p) => p.id === sub) : t.parts.filter((p) => !p.n);
       return parts.flatMap((p) => p.pools.flatMap((pool) => (data.BLOCKS[pool] || []).map((it) => ({ pool, it }))));
     }
     return t.pools.flatMap((pool) => (data.BLOCKS[pool] || []).filter((it) => !sub || it[t.sub] === sub).map((it) => ({ pool, it })));
@@ -348,12 +358,14 @@
     const poolOf = new Map(all.map((x) => [x.it.id, x.pool]));
     const list = all.map((x) => x.it);
     const b2 = list.filter((it) => (it.level || "b2") === "b2"), rest = list.filter((it) => (it.level || "b2") !== "b2");
-    const picked = C.SRS.pickFrom(b2, TOPIC_N, state.items, today, false, rnd);
-    if (picked.length < TOPIC_N) picked.push(...C.SRS.pickFrom(rest, TOPIC_N - picked.length, state.items, today, false, rnd));
+    const part = t.parts && sub ? t.parts.find((p) => p.id === sub) : null;
+    const n = (part && part.n) || TOPIC_N; // el texto completo es uno por tanda
+    const picked = C.SRS.pickFrom(b2, n, state.items, today, false, rnd);
+    if (picked.length < n) picked.push(...C.SRS.pickFrom(rest, n - picked.length, state.items, today, false, rnd));
     const subLabel = sub ? (topicSubs(data, topicId).find((x) => x.key === sub) || {}).label : null;
     const title = subLabel ? `${t.title.split(" · ")[0]} · ${subLabel}` : t.title;
     const blocks = [
-      { key: "topic", n: 1, title, minutes: 8, subtitle: t.subtitle },
+      { key: "topic", n: 1, title, minutes: 8, subtitle: part ? part.desc : t.subtitle },
       { key: "close", n: 2, title: "Resumen", minutes: 1, subtitle: "Lo que has hecho y lo que vuelve en tu repaso" }
     ];
     const steps = shuffle(picked, rnd).map((it) => ({ block: "topic", ...exFor(poolOf.get(it.id), it, state, data, rnd) }));
