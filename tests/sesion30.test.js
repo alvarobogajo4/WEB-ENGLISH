@@ -109,7 +109,7 @@ test("Migración: un progreso v7 pasa a v8 con «hoy» vacío y sin perder nada;
     custom: [{ id: "U-1", en: "pick your brain", es: "consultar", example: "" }], sessions: [] };
   const st = C.State.normalize(old);
   assert.equal(st.version, 8);
-  assert.deepEqual(st.hoy, { learned: {}, sessions: [], speakAloud: false });
+  assert.deepEqual(st.hoy, { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [] });
   assert.equal(st.items["G-001"].reps, 2);
   assert.equal(st.streak.best, 9);
   assert.equal(st.custom.length, 1);
@@ -123,4 +123,65 @@ test("Migración: un progreso v7 pasa a v8 con «hoy» vacío y sin perder nada;
   // Ida y vuelta: exportar e importar conserva «hoy».
   const back = C.State.fromImport(JSON.stringify(C.State.toExport(C.State.normalize(raw))));
   assert.deepEqual(back.hoy, h);
+});
+
+/* ---------------------------------------------------------------- Apunte rápido */
+const ids = () => { let n = 0; return () => `N-t${++n}`; };
+const HOY = () => C.State.normalize({ hoy: { learned: { "CN-001": "2026-11-28", "PV-001": "2026-11-28" } } }).hoy;
+
+test("Apunte: marca los chunks usados (solo los aprendidos), guarda lo que no salió y devuelve las palabras", () => {
+  const { hoy, words } = S.applyLog(HOY(), {
+    where: "reunion", used: ["CN-001", "CN-001", "XX-999"],
+    notes: [{ es: "quería decir que lo pospongamos", en: "let's put it off" }, { es: "  ", en: "" }, { es: "no me salió «a corto plazo»", en: "" }],
+    words: [{ en: "touch base", es: "hablar brevemente" }, { en: "ballpark", es: "" }]
+  }, DAY, ids());
+  assert.deepEqual(hoy.used, { "CN-001": [DAY] });
+  assert.equal(hoy.notes.length, 2, "las notas vacías se descartan");
+  assert.deepEqual(hoy.notes.map((n) => n.where), ["reunion", "reunion"]);
+  assert.deepEqual(words, [{ en: "touch base", es: "hablar brevemente" }], "una palabra sin significado no entra");
+  assert.deepEqual(hoy.logs, [{ date: DAY, where: "reunion", used: 1, notes: 2, words: 1 }]);
+  assert.equal(S.pendingNotes(hoy).length, 1);
+  assert.equal(S.usedCount(hoy), 1);
+  // Sobrevive a la normalización del estado (lo que se guarda y va a la nube).
+  const again = C.State.normalize({ hoy }).hoy;
+  assert.deepEqual(again.notes, hoy.notes);
+  assert.deepEqual(again.used, hoy.used);
+});
+
+test("Apunte: usar el mismo chunk otro día suma la fecha; un sitio desconocido cuenta como «otra»", () => {
+  let { hoy } = S.applyLog(HOY(), { where: "clase", used: ["PV-001"] }, DAY, ids());
+  ({ hoy } = S.applyLog(hoy, { where: "bar", used: ["PV-001"] }, C.Util.addDays(DAY, 2), ids()));
+  assert.deepEqual(hoy.used["PV-001"], [DAY, C.Util.addDays(DAY, 2)]);
+  assert.equal(hoy.logs[1].where, "otra");
+});
+
+test("Apunte: completar un pendiente le pone la versión en inglés y no toca los demás", () => {
+  const { hoy } = S.applyLog(HOY(), { where: "clase", notes: [{ es: "a corto plazo", en: "" }, { es: "x", en: "y" }] }, DAY, ids());
+  assert.equal(hoy.logs.length, 1);
+  assert.equal(S.applyLog(hoy, { where: "clase" }, DAY, ids()).hoy.logs.length, 1, "un apunte vacío no se registra");
+  const pending = S.pendingNotes(hoy)[0];
+  const done = S.completeNotes(hoy, { [pending.id]: "in the short term", "N-t2": "otra cosa" });
+  assert.equal(done.notes[0].en, "in the short term");
+  assert.equal(done.notes[1].en, "y", "un apunte ya completo no se cambia");
+  assert.equal(S.pendingNotes(done).length, 0);
+});
+
+test("Repasa: entran primero tus apuntes (con versión en inglés) y tus palabras; los pendientes no", () => {
+  const view = {
+    items: {}, learned: {}, sessions: [], speakAloud: false,
+    notes: [
+      { id: "N-a", date: "2026-11-28", where: "clase", es: "a corto plazo", en: "in the short term" },
+      { id: "N-b", date: "2026-11-28", where: "clase", es: "pendiente", en: "" }
+    ],
+    custom: [{ id: "U-1", en: "touch base", es: "hablar brevemente", example: "" }]
+  };
+  const review = S.build(D, view, DAY, C, seeded()).steps.filter((x) => x.block === "review");
+  assert.equal(review.length, S.N_REVIEW);
+  assert.deepEqual(review.slice(0, 2).map((x) => [x.type, x.srs]), [["recall", "N-a"], ["recall", "U-1"]]);
+  assert.ok(!review.some((x) => x.srs === "N-b"));
+  assert.ok(C.Answer.accepts("In the short-term", review[0].accepted) || C.Answer.accepts("in the short term", review[0].accepted));
+  // Con el repaso aún lejos, ya no salen.
+  view.items = { "N-a": { ...C.SRS.blank(), reps: 1, interval: 6, due: "2026-12-20" }, "U-1": { ...C.SRS.blank(), reps: 1, interval: 6, due: "2026-12-20" } };
+  const later = S.build(D, view, DAY, C, seeded()).steps.filter((x) => x.block === "review");
+  assert.ok(!later.some((x) => x.type === "recall"));
 });

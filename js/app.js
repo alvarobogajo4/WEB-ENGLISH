@@ -366,6 +366,7 @@
   const Content = {
     pool(name) {
       if (name === "custom") return Store.state.custom.map((w) => ({ ...w, domain: "mine", level: "b2" }));
+      if (name === "notes") return Store.state.hoy.notes.map((n) => ({ ...n, domain: "mine", level: "b2" })); // apunte rápido
       if (name === "personal") return Store.state.personal;
       if (name === "fixes") return Store.state.fixes.map((f) => ({ ...f, domain: "mine", level: "b2" }));
       return D.BLOCKS[name] || [];
@@ -397,6 +398,7 @@
           ? { key: "c:social", label: "Producción · Conversación social" }
           : { key: "c:work", label: "Producción · Trabajo" };
         case "custom": return { key: "u:bank", label: "Mi banco de vocabulario" };
+        case "notes": return { key: "a:notes", label: "Tus apuntes · Lo que no te salió" };
         case "personal": return this.patternOf(it.src, it); // mismo patrón que su zona de origen
         case "fixes": return C.Fix.patternOf(it);
         case "errorSpot": return { key: `s:${it.topic}`, label: `Errores típicos · ${it.topic}` };
@@ -423,7 +425,10 @@
       if (!en || !es) return false;
       const dup = Store.state.custom.find((w) => w.en.toLowerCase() === en.toLowerCase());
       if (dup) return false;
-      Store.state.custom.push({ id: `U-${Date.now().toString(36)}`, en, es, example, created: Util.today() });
+      // Id único aunque se añadan varias en el mismo milisegundo (apunte rápido).
+      let id = `U-${Date.now().toString(36)}`, k = 0;
+      while (Store.state.custom.some((w) => w.id === id)) id = `U-${Date.now().toString(36)}${(++k).toString(36)}`;
+      Store.state.custom.push({ id, en, es, example, created: Util.today() });
       Store.save();
       return true;
     },
@@ -493,7 +498,7 @@
     available() { return !!(S30 && window.E20_HOY); },
     view() {
       const h = Store.state.hoy;
-      return { items: Store.state.items, learned: h.learned, sessions: h.sessions, speakAloud: h.speakAloud };
+      return { items: Store.state.items, learned: h.learned, sessions: h.sessions, speakAloud: h.speakAloud, notes: h.notes, custom: Store.state.custom };
     },
     loadRun() {
       try {
@@ -505,7 +510,7 @@
       return {
         view: () => Hoy.view(),
         answer: (step, q, example) => {
-          const it = (D.BLOCKS[step.pool] || []).find((x) => x.id === step.srs);
+          const it = Content.pool(step.pool).find((x) => x.id === step.srs);
           if (it) SRS.record({ pool: step.pool, it }, q, example);
         },
         finish: (session, results) => {
@@ -519,6 +524,30 @@
         clearRun: () => { try { localStorage.removeItem(Hoy.RUN_KEY); } catch (_) {} }
       };
     },
+    /* Apunte rápido: guarda usos reales, lo que no salió (al repaso) y palabras (al banco). */
+    apunteAdapter() {
+      return {
+        chunks: () => Hoy.recentChunks(14),
+        pending: () => S30.pendingNotes(Store.state.hoy),
+        save: (log, completions) => {
+          const today = Util.today();
+          const before = S30.pendingNotes(Store.state.hoy).length;
+          let n = 0;
+          const newId = () => `N-${Date.now().toString(36)}${(n++).toString(36)}`;
+          let hoy = S30.completeNotes(Store.state.hoy, completions);
+          const filled = before - S30.pendingNotes(hoy).length;
+          const r = S30.applyLog(hoy, log, today, newId);
+          Store.state.hoy = r.hoy;
+          let words = 0;
+          for (const w of r.words) if (Content.addWord(w.en, w.es, "")) words++; // addWord guarda
+          Store.save();
+          const e = r.entry;
+          const added = e.notes ? r.hoy.notes.slice(-e.notes) : [];
+          return { used: e.used, notes: e.notes, notesReady: added.filter((x) => x.en).length, words, filled };
+        },
+        exit: () => App.go("home")
+      };
+    },
     mount(root) {
       const a = this.adapter(), snap = this.loadRun();
       if (!(snap && window.E20_HOY.resume(root, a, snap))) window.E20_HOY.start(root, a);
@@ -530,7 +559,7 @@
         if (Util.daysBetween(d, today) > days - 1) continue;
         for (const pool of S30.CHUNK_POOLS) {
           const it = (D.BLOCKS[pool] || []).find((x) => x.id === id);
-          if (it) { out.push({ ...S30.chunkOf(pool, it, D), date: d }); break; }
+          if (it) { out.push({ ...S30.chunkOf(pool, it, D), date: d, used: !!Store.state.hoy.used[id] }); break; }
         }
       }
       return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -1524,6 +1553,7 @@
       const v = App.view;
       this.exitAsk = false;
       if (v === "hoy") { this.lastKey = "hoy"; Hoy.mount(this.root); return; }
+      if (v === "apunte") { this.lastKey = "apunte"; window.E20_HOY.apunte(this.root, Hoy.apunteAdapter()); return; }
       this.root.innerHTML = v === "home" ? this.home() : v === "session" ? this.session() : this.summary();
       if (v === "session") { this.afterSessionRender(); Session.persist(); }
       // Solo vuelve arriba al cambiar de pantalla / ítem, no al responder dentro del mismo ítem.
@@ -1948,6 +1978,9 @@
       const inRun = !!Hoy.loadRun();
       const weekDays = new Set(h.sessions.filter((x) => Util.daysBetween(x.date, today) <= 6).map((x) => x.date)).size;
       const learned = Object.keys(h.learned).length;
+      const usedReal = S30.usedCount(h);
+      const pending = S30.pendingNotes(h).length;
+      const lastLog = h.logs.length ? h.logs[h.logs.length - 1].date : null;
       const week = Hoy.recentChunks(7);
       const label = inRun ? "Continuar la sesión" : doneToday ? "Otra sesión de 30 min" : "Empezar · 30 min";
       const blocks = S30.BLOCKS.map((b) => `<li class="flex items-baseline justify-between gap-3 py-1.5">
@@ -1955,7 +1988,7 @@
           <span class="text-xs text-zinc-500 tabular-nums shrink-0">${b.minutes} min</span></li>`).join("");
       const weekList = week.length
         ? `<ul class="mt-2 divide-y divide-zinc-800/80">${week.map((c) => `<li class="py-2">
-            <div class="flex items-baseline justify-between gap-2"><span class="text-sm font-semibold text-amber-300">${Util.esc(c.en)}</span><span class="text-[11px] text-zinc-500 shrink-0">${Util.esc(c.tag || c.kind)}</span></div>
+            <div class="flex items-baseline justify-between gap-2"><span class="text-sm font-semibold text-amber-300">${Util.esc(c.en)}${c.used ? ` <span class="text-emerald-400 font-normal text-xs">✓ usado</span>` : ""}</span><span class="text-[11px] text-zinc-500 shrink-0">${Util.esc(c.tag || c.kind)}</span></div>
             <p class="text-xs text-zinc-400 leading-relaxed">${Util.esc(c.example || c.inContext)}</p></li>`).join("")}</ul>`
         : `<p class="mt-2 text-xs text-zinc-500">Aquí aparecerán los chunks que aprendas: llévalos a tus reuniones y clases.</p>`;
       return `<div class="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-zinc-900 to-zinc-950 p-5 sm:p-8">
@@ -1965,10 +1998,15 @@
               <h1 class="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-50">${doneToday ? "Sesión de hoy hecha ✓" : "Tus 30 minutos de hoy"}</h1>
             </div>
             <div class="text-right shrink-0"><div class="text-[11px] uppercase tracking-wider text-zinc-500">Racha</div>
-              <div class="flex items-baseline justify-end gap-1"><span class="text-3xl font-semibold tabular-nums ${st.current ? "text-amber-400" : "text-zinc-600"}">${st.current}</span><span class="text-xs text-zinc-500">${st.current === 1 ? "día" : "días"}</span></div></div>
+              <div class="flex items-baseline justify-end gap-1"><span class="text-3xl font-semibold tabular-nums ${st.current ? "text-amber-400" : "text-zinc-600"}">${st.current}</span><span class="text-xs text-zinc-500">${st.current === 1 ? "día" : "días"}</span></div>
+              <div class="text-[11px] text-zinc-500">mejor: ${st.best}</div></div>
           </div>
           <ul class="mt-3 border-y border-zinc-800/80 py-1.5">${blocks}</ul>
           <button data-action="hoy-start" class="mt-4 w-full inline-flex items-center justify-center rounded-xl bg-amber-400 px-6 py-3.5 text-base font-semibold text-zinc-950 hover:bg-amber-300 active:scale-[.99] transition">${label}</button>
+          <button data-action="apunte" class="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-left hover:border-zinc-500 transition">
+            <span class="block text-sm font-semibold text-zinc-100">📝 Apunte rápido <span class="font-normal text-zinc-500">· 2 min</span>${pending ? ` <span class="ml-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">${Util.plural(pending, "pendiente", "pendientes")}</span>` : ""}</span>
+            <span class="block text-xs text-zinc-500">Después de una clase o reunión: qué usaste y qué no te salió${lastLog ? ` · último: ${lastLog === today ? "hoy" : Util.esc(lastLog)}` : ""}</span>
+          </button>
           <label class="mt-3 flex items-start gap-3 cursor-pointer select-none">
             <input type="checkbox" data-action="hoy-aloud" class="mt-1 h-4 w-4 accent-amber-400" ${h.speakAloud ? "checked" : ""}>
             <span class="text-sm text-zinc-300">Dilo también en voz alta <span class="block text-xs text-zinc-500">Después de escribir, lo dices. Unos segundos más por ejercicio.</span></span>
@@ -1976,7 +2014,7 @@
           <div class="mt-4 grid grid-cols-3 gap-2 text-center">
             <div class="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2"><div class="text-lg font-semibold tabular-nums text-zinc-100">${weekDays}<span class="text-xs text-zinc-500">/5</span></div><div class="text-[11px] text-zinc-500">días esta semana</div></div>
             <div class="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2"><div class="text-lg font-semibold tabular-nums text-zinc-100">${learned}</div><div class="text-[11px] text-zinc-500">chunks aprendidos</div></div>
-            <div class="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2"><div class="text-lg font-semibold tabular-nums text-zinc-100">${st.best}</div><div class="text-[11px] text-zinc-500">mejor racha</div></div>
+            <div class="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2"><div class="text-lg font-semibold tabular-nums ${usedReal ? "text-emerald-300" : "text-zinc-100"}">${usedReal}</div><div class="text-[11px] text-zinc-500">usados de verdad</div></div>
           </div>
           <div class="mt-5">
             <h2 class="text-sm font-semibold text-zinc-200">Lo de esta semana <span class="font-normal text-zinc-500">· para tus reuniones y clases</span></h2>
@@ -3229,6 +3267,7 @@
         switch (a) {
           case "start": Session.start("full"); break;
           case "hoy-start": if (Hoy.available()) this.go("hoy"); break;
+          case "apunte": if (Hoy.available()) this.go("apunte"); break;
           case "drill": Session.start("drill", el.dataset.block); break;
           case "choose": Session.choose(Number(el.dataset.idx)); break;
           case "lchoose": Session.answerListening(Number(el.dataset.q), Number(el.dataset.idx)); break;

@@ -72,6 +72,36 @@
 .hoy .carry li { border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; }
 .hoy .carry strong { color: var(--accent); }
 
+/* Apunte rápido */
+.hoy h3 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+.hoy .block { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.hoy .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hoy .segbtn, .hoy .chipbtn { background: var(--bg); border: 1px solid var(--line); padding: 0 10px; font-size: 15px; }
+.hoy .chipbtn { min-height: 40px; border-radius: 999px; }
+.hoy .segbtn[aria-pressed=true], .hoy .chipbtn[aria-pressed=true] { border-color: var(--accent); background: rgba(251, 191, 36, .15); color: var(--accent); }
+.hoy .pair { display: grid; gap: 0; margin-bottom: 8px; }
+.hoy .pair.two { grid-template-columns: 1fr 1fr; gap: 8px; }
+.hoy .pair textarea, .hoy .pair input, .hoy .pend input { margin: 4px 0; }
+.hoy .pend { margin-bottom: 8px; }
+.hoy .msg { color: var(--ko); min-height: 1em; }
+.hoy .summary { padding-left: 18px; margin: 0 0 8px; }
+.hoy .summary li { margin-bottom: 6px; }
+
 .hoy .fade { animation: hoy-fade .2s ease-out both; }
 @keyframes hoy-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .hoy .fade { animation: none; } .hoy .bar span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { /* Apunte rápido */
+.hoy h3 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+.hoy .block { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.hoy .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hoy .segbtn, .hoy .chipbtn { background: var(--bg); border: 1px solid var(--line); padding: 0 10px; font-size: 15px; }
+.hoy .chipbtn { min-height: 40px; border-radius: 999px; }
+.hoy .segbtn[aria-pressed=true], .hoy .chipbtn[aria-pressed=true] { border-color: var(--accent); background: rgba(251, 191, 36, .15); color: var(--accent); }
+.hoy .pair { display: grid; gap: 0; margin-bottom: 8px; }
+.hoy .pair.two { grid-template-columns: 1fr 1fr; gap: 8px; }
+.hoy .pair textarea, .hoy .pair input, .hoy .pend input { margin: 4px 0; }
+.hoy .pend { margin-bottom: 8px; }
+.hoy .msg { color: var(--ko); min-height: 1em; }
+.hoy .summary { padding-left: 18px; margin: 0 0 8px; }
+.hoy .summary li { margin-bottom: 6px; }
+
+.hoy .fade { animation: none; } .hoy .bar span { transition: none; } }

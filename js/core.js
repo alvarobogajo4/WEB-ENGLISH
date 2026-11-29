@@ -332,7 +332,7 @@
         plan: null,        // último plan del día de /plan-del-dia: { fecha, tips, topics }
         personal: [],      // ejercicios personalizados de los planes (zona «Para ti»), ver Plan
         fixes: [],         // tus errores corregidos por la IA, convertidos en repaso (ver Fix)
-        hoy: { learned: {}, sessions: [], speakAloud: false }, // sesión de 30 min (js/sesion30.js): chunk → día en que se aprendió
+        hoy: { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [] }, // sesión de 30 min y apunte rápido (js/sesion30.js)
         settings: { tts: true, voice: "en-GB", level: "b2", lastExport: null, produceFirst: true, synced: [] }
       };
     },
@@ -389,9 +389,35 @@
     /* Sesión de 30 minutos: chunks aprendidos (id → fecha), resumen de cada sesión
      * { date, total, ok, first, secs } y el ajuste «Dilo también en voz alta». */
     MAX_HOY_SESSIONS: 400,
+    MAX_NOTES: 300,
+    MAX_LOGS: 400,
+    WHERE: ["clase", "reunion", "otra"],
+    /* Apunte rápido (tras una clase o reunión):
+     *   notes: lo que quisiste decir y no te salió { id: "N-…", date, where, es, en } (en vacío = pendiente)
+     *   used:  chunk → fechas en que lo usaste de verdad
+     *   logs:  un resumen por apunte { date, where, used, notes, words } */
+    normalizeNote(n) {
+      if (!isObj(n) || typeof n.id !== "string" || !/^N-[a-z0-9]{1,20}$/.test(n.id) || !isDate(n.date)) return null;
+      const es = str(n.es, 200).trim(), en = str(n.en, 200).trim();
+      if (!es && !en) return null;
+      return { id: n.id, date: n.date, where: State.WHERE.includes(n.where) ? n.where : "otra", es, en };
+    },
     normalizeHoy(h) {
-      const out = { learned: {}, sessions: [], speakAloud: false };
+      const out = { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [] };
       if (!isObj(h)) return out;
+      if (Array.isArray(h.notes)) out.notes = h.notes.map(State.normalizeNote).filter(Boolean).slice(-State.MAX_NOTES);
+      if (isObj(h.used)) {
+        for (const [id, ds] of Object.entries(h.used)) {
+          if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || !Array.isArray(ds)) continue;
+          const dates = [...new Set(ds.filter(isDate))].sort().slice(-20);
+          if (dates.length) out.used[id] = dates;
+        }
+      }
+      if (Array.isArray(h.logs)) {
+        out.logs = h.logs.filter((x) => isObj(x) && isDate(x.date))
+          .map((x) => ({ date: x.date, where: State.WHERE.includes(x.where) ? x.where : "otra", used: nonNeg(x.used), notes: nonNeg(x.notes), words: nonNeg(x.words) }))
+          .slice(-State.MAX_LOGS);
+      }
       if (isObj(h.learned)) {
         for (const [id, d] of Object.entries(h.learned)) if (/^[A-Za-z0-9_-]{1,40}$/.test(id) && isDate(d)) out.learned[id] = d;
       }

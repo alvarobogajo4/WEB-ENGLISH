@@ -227,6 +227,31 @@
       return [h("p.prompt", cur.prompt), h("p.source", cur.source), ta, btn, out];
     },
 
+    /* Tus apuntes y tu banco: escribes cómo se dice. Si coincide, bien a la primera;
+     * si no, ves lo que apuntaste y te puntúas tú (puede haber otra forma correcta). */
+    recall(cur) {
+      const input = h("input", { type: "text", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", placeholder: "En inglés", "aria-label": "Cómo se dice", lang: "en" });
+      const out = h("div");
+      const check = () => {
+        if (!input.value.trim()) return input.focus();
+        input.disabled = true; btn.remove();
+        const given = input.value.trim();
+        if (C.Answer.accepts(given, cur.accepted)) {
+          answer(cur, S.quality({ correct: true }));
+          out.replaceChildren(feedback(true, { why: cur.why }), contBtn());
+          return;
+        }
+        out.replaceChildren(
+          h("div.fb", h("p", h("span.muted", "Lo apuntaste así: "), h("strong", cur.answer)), cur.why ? h("p.small", cur.why) : null),
+          h("p.small.muted", "¿Lo tuyo dice lo mismo y es correcto?"),
+          h("div.grade", [["wrong", "No era así"], ["almost", "Casi"], ["ok", "Igual de bien"]].map(([v, l]) =>
+            h("button.secondary", { onclick: () => { answer(cur, S.quality({ verdict: v }), { given, expected: cur.answer }); next(); } }, l))));
+      };
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } });
+      const btn = h("button.primary", { onclick: check }, "Comprobar");
+      return [h("p.prompt", cur.prompt), h("p.source", cur.source), input, btn, out];
+    },
+
     spot(cur) {
       const toks = C.Train.tokens(cur.sentence), right = C.Train.spotIndex(cur.sentence, cur.wrong);
       const box = h("div.tokens"), out = h("div");
@@ -281,5 +306,101 @@
     }
   };
 
-  window.E20_HOY = { start, resume, stop };
+  /* ------------------------------------------------------------ Apunte rápido */
+  /* Justo después de una clase o reunión, 2 minutos. adapter:
+   *   chunks()  → [{ id, en, tag, kind, used }] los de estas dos semanas
+   *   pending() → apuntes sin la versión en inglés
+   *   save(log, completions) → { used, notes, words, filled }
+   *   exit()    → vuelve al inicio */
+  function apunte(el, adapter) {
+    stop(); run = null;
+    root = el;
+    const W = S.WHERE;
+    let where = null;
+    const used = new Set();
+
+    const whereBox = h("div.seg", Object.entries(W).map(([k, label]) => h("button.segbtn", { type: "button", "aria-pressed": "false", onclick: (e) => {
+      where = k;
+      whereBox.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
+    } }, label)));
+
+    const chunks = adapter.chunks();
+    const chunkBox = chunks.length
+      ? h("div.chips", chunks.map((c) => h("button.chipbtn", { type: "button", "aria-pressed": "false", title: c.tag || c.kind, onclick: (e) => {
+          const on = !used.has(c.id);
+          if (on) used.add(c.id); else used.delete(c.id);
+          e.currentTarget.setAttribute("aria-pressed", String(on));
+        } }, c.used ? `${c.en} ✓` : c.en)))
+      : h("p.small.muted", "Cuando aprendas chunks en la sesión de «Hoy», aparecerán aquí para marcarlos.");
+
+    // Filas que se añaden: lo que no te salió (es → en) y palabras que oíste (en → es).
+    const noteRow = () => h("div.pair",
+      h("textarea", { rows: "2", "data-f": "es", placeholder: "Lo que querías decir (en español o como te salió)", "aria-label": "Lo que querías decir" }),
+      h("input", { type: "text", "data-f": "en", lang: "en", autocapitalize: "off", autocorrect: "off", spellcheck: "false", placeholder: "Cómo se dice bien (si lo sabes)", "aria-label": "Cómo se dice bien" }));
+    const wordRow = () => h("div.pair.two",
+      h("input", { type: "text", "data-f": "en", lang: "en", autocapitalize: "off", autocorrect: "off", spellcheck: "false", placeholder: "En inglés", "aria-label": "Palabra en inglés" }),
+      h("input", { type: "text", "data-f": "es", placeholder: "Significado", "aria-label": "Significado" }));
+    const notes = h("div", noteRow()), words = h("div", wordRow());
+    const addBtn = (box, make, max, label) => {
+      const b = h("button.link", { type: "button", onclick: () => {
+        box.append(make());
+        if (box.children.length >= max) b.remove();
+        const last = box.lastElementChild.querySelector("textarea, input"); if (last) last.focus();
+      } }, label);
+      return b;
+    };
+    const read = (box) => [...box.children].map((row) => Object.fromEntries([...row.querySelectorAll("[data-f]")].map((i) => [i.dataset.f, i.value.trim()])));
+
+    const pending = adapter.pending();
+    const pendBox = pending.length ? h("section.block",
+      h("h3", `Completa tus apuntes pendientes (${pending.length})`),
+      h("p.small.muted", "¿Ya sabes cómo se dice? Al completarlos entran en tu repaso."),
+      pending.map((n) => h("div.pend",
+        h("p.small", h("span.muted", `${n.date} · `), n.es),
+        h("input", { type: "text", "data-id": n.id, lang: "en", autocapitalize: "off", autocorrect: "off", spellcheck: "false", placeholder: "Cómo se dice", "aria-label": `Cómo se dice: ${n.es}` })))) : null;
+
+    const msg = h("p.small.msg", { role: "status" });
+    const save = () => {
+      const ws = read(words);
+      if (ws.some((w) => w.en && !w.es)) { msg.textContent = "Pon el significado de cada palabra (si no, no se puede repasar)."; return; }
+      const completions = {};
+      if (pendBox) pendBox.querySelectorAll("input[data-id]").forEach((i) => { if (i.value.trim()) completions[i.dataset.id] = i.value.trim(); });
+      const r = adapter.save({ where: where || "otra", used: [...used], notes: read(notes), words: ws }, completions);
+      done(r);
+    };
+
+    const done = (r) => {
+      const line = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+      const empty = !r.used && !r.notes && !r.words && !r.filled;
+      root.replaceChildren(h("div.hoy", h("section.card.fade",
+        h("p.eyebrow", "Apunte guardado"),
+        h("h2", empty ? "No había nada que guardar" : "Hecho"),
+        empty ? h("p.muted", "Si te acuerdas de algo luego, vuelve a abrir el apunte rápido.") : h("ul.summary",
+          r.used ? h("li", `✓ ${line(r.used, "chunk usado de verdad", "chunks usados de verdad")}. Es lo que más cuenta.`) : null,
+          r.notes ? h("li", `${line(r.notes, "cosa que no te salió", "cosas que no te salieron")}: ${[
+            r.notesReady ? `${r.notesReady} entra${r.notesReady === 1 ? "" : "n"} en tu repaso desde la próxima sesión` : "",
+            r.notes - r.notesReady ? `${r.notes - r.notesReady} queda${r.notes - r.notesReady === 1 ? "" : "n"} pendiente${r.notes - r.notesReady === 1 ? "" : "s"}: complétal${r.notes - r.notesReady === 1 ? "a" : "as"} en el próximo apunte cuando sepas cómo se dice` : ""
+          ].filter(Boolean).join("; ")}.`) : null,
+          r.filled ? h("li", `${line(r.filled, "apunte completado", "apuntes completados")}: ya entra${r.filled === 1 ? "" : "n"} en tu repaso.`) : null,
+          r.words ? h("li", `${line(r.words, "palabra nueva", "palabras nuevas")} en tu banco.`) : null),
+        h("button.primary", { onclick: () => adapter.exit() }, "Volver al inicio"))));
+      window.scrollTo({ top: 0 });
+    };
+
+    root.replaceChildren(h("div.hoy",
+      h("div.topbar", h("button.ghost", { "aria-label": "Salir sin guardar", onclick: () => adapter.exit() }, "✕"), h("span.chip", "Apunte rápido"), h("span.clock", "2 min")),
+      h("section.card.fade",
+        h("p.muted.small", "Justo después de una clase o una reunión. Lo que no te salió vuelve en tu repaso."),
+        pendBox,
+        h("section.block", h("h3", "¿Dónde?"), whereBox),
+        h("section.block", h("h3", "¿Usaste alguno?"), h("p.small.muted", "Toca los que te salieron, aunque fuera regular."), chunkBox),
+        h("section.block", h("h3", "Lo que quisiste decir y no te salió"), notes, addBtn(notes, noteRow, S.MAX_NOTES_PER_LOG, "+ Añadir otra")),
+        h("section.block", h("h3", "Palabras o expresiones que oíste"), words, addBtn(words, wordRow, S.MAX_WORDS_PER_LOG, "+ Añadir otra")),
+        h("p.small.muted", "Se guarda en tu progreso (y en tu nube privada). No apuntes datos reales de la empresa."),
+        msg,
+        h("button.primary", { onclick: save }, "Guardar apunte"))));
+    window.scrollTo({ top: 0 });
+  }
+
+  window.E20_HOY = { start, resume, stop, apunte };
 })();

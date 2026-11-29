@@ -29,7 +29,9 @@
   const N_REVIEW = 6;
   const RECENT_DAYS = 14; // «esta semana y la anterior»
 
-  const blank = () => ({ version: 1, items: {}, learned: {}, sessions: [], speakAloud: false });
+  const blank = () => ({ version: 1, items: {}, learned: {}, sessions: [], speakAloud: false, notes: [], custom: [] });
+  const N_NOTES_REVIEW = 3;  // apuntes tuyos por sesión en Repasa
+  const N_CUSTOM_REVIEW = 2; // palabras de tu banco por sesión en Repasa
 
   /* Estado del prototipo, normalizado: un valor raro nunca rompe la sesión. */
   function normalize(raw) {
@@ -40,6 +42,8 @@
     if (isObj(raw.learned)) s.learned = raw.learned;
     if (Array.isArray(raw.sessions)) s.sessions = raw.sessions.slice(-200);
     s.speakAloud = raw.speakAloud === true;
+    if (Array.isArray(raw.notes)) s.notes = raw.notes.filter((n) => n && typeof n.id === "string");
+    if (Array.isArray(raw.custom)) s.custom = raw.custom.filter((w) => w && typeof w.id === "string" && typeof w.en === "string");
     return s;
   }
 
@@ -105,6 +109,15 @@
     },
 
     // Reformula con la palabra clave (pool transformations).
+    // Recuerda: de lo que quisiste decir (o del significado) a cómo se dice. Respuesta libre:
+    // si coincide, bien a la primera; si no, te comparas con la tuya y te puntúas.
+    recall: (pool, it) => ({
+      type: "recall", srs: it.id, pool,
+      prompt: pool === "notes" ? "Lo quisiste decir en una clase o reunión. ¿Cómo se dice?" : "De tu banco de palabras: ¿cómo se dice en inglés?",
+      source: it.es || it.en, accepted: [it.en], answer: it.en,
+      why: pool === "notes" ? `Tu apunte del ${it.date}.` : (it.example || "")
+    }),
+
     reformulate: (it) => ({
       type: "gapType", srs: it.id, pool: "transformations", prompt: `Reformula con la palabra ${it.task.key} (de 2 a 5 palabras).`,
       source: it.task.prompt, sentence: it.task.frame, accepted: it.task.accepted, hintOptions: null,
@@ -184,18 +197,25 @@
     practice.push(...pickFresh("wordOrder", nOrd).map(Ex.order));
     for (const ex of shuffle(practice, rnd)) add("practice", ex);
 
-    // 3 · Repasa: chunks ya aprendidos cuyo repaso toca (no los de hoy). Si aún no hay
-    // bastantes (primeras semanas), se completa con gramática B2: también escrita.
+    // 3 · Repasa, por este orden: tus apuntes (lo que no te salió en clase o en una
+    // reunión), tu banco de palabras, los chunks ya aprendidos cuyo repaso toca (no los
+    // de hoy) y, si aún no hay bastantes (primeras semanas), gramática B2 escrita.
+    const isDue = (id) => SRS.isDue(state.items[id], today);
+    const byDue = (a, b) => String((state.items[a.id] || {}).due || "").localeCompare(String((state.items[b.id] || {}).due || ""));
+    const mine = [
+      ...state.notes.filter((n) => n.en && isDue(n.id)).sort(byDue).slice(0, N_NOTES_REVIEW).map((n) => Ex.recall("notes", n)),
+      ...state.custom.filter((w) => isDue(w.id)).sort(byDue).slice(0, N_CUSTOM_REVIEW).map((w) => Ex.recall("custom", w))
+    ];
     const idx = index(data);
     const usedIds = new Set(steps.map((s) => s.srs).filter(Boolean));
     const due = Object.keys(state.learned)
       .filter((id) => state.learned[id] !== today && idx[id] && !usedIds.has(id) && SRS.isDue(state.items[id], today))
       .sort((a, b) => String((state.items[a] || {}).due).localeCompare(String((state.items[b] || {}).due)))
-      .slice(0, N_REVIEW)
+      .slice(0, Math.max(0, N_REVIEW - mine.length))
       .map((id) => Ex.gapType(idx[id].pool, idx[id].it, rnd));
-    const gram = SRS.pickFrom((data.BLOCKS.grammar || []).filter((x) => (x.level || "b2") === "b2"), N_REVIEW - due.length, state.items, today, false, rnd)
+    const gram = SRS.pickFrom((data.BLOCKS.grammar || []).filter((x) => (x.level || "b2") === "b2"), Math.max(0, N_REVIEW - mine.length - due.length), state.items, today, false, rnd)
       .map((it) => Ex.gapType("grammar", it, rnd));
-    for (const ex of [...due, ...gram]) add("review", ex);
+    for (const ex of [...mine, ...due, ...gram]) add("review", ex);
 
     // 4 · Para esta semana
     add("close", { type: "close", srs: null, carry: fresh.map(({ pool, it }) => chunkOf(pool, it, data)) });
@@ -230,10 +250,49 @@
     return state;
   }
 
+  /* ---------------------------------------------------------------- Apunte rápido */
+  const WHERE = { clase: "Clase", reunion: "Reunión", otra: "Otra conversación" };
+  const MAX_NOTES_PER_LOG = 5, MAX_WORDS_PER_LOG = 5;
+  const clip = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+
+  /* Aplica un apunte al estado «hoy» (sin mutarlo). log = { where, used: [ids],
+   * notes: [{ es, en }], words: [{ en, es }] }. Devuelve { hoy, words }: las palabras
+   * limpias, para que la app las añada a tu banco. newId() da ids únicos (N-…). */
+  function applyLog(hoy, log, today, newId) {
+    const where = WHERE[log && log.where] ? log.where : "otra";
+    const used = { ...(hoy.used || {}) };
+    const usedIds = [...new Set(((log && log.used) || []).filter((id) => typeof id === "string" && hoy.learned && hoy.learned[id]))];
+    for (const id of usedIds) used[id] = [...new Set([...(used[id] || []), today])].sort().slice(-20);
+    const notes = ((log && log.notes) || []).map((n) => ({ es: clip(n && n.es, 200), en: clip(n && n.en, 200) }))
+      .filter((n) => n.es || n.en).slice(0, MAX_NOTES_PER_LOG)
+      .map((n) => ({ id: newId(), date: today, where, es: n.es, en: n.en }));
+    const words = ((log && log.words) || []).map((w) => ({ en: clip(w && w.en, 80), es: clip(w && w.es, 80) }))
+      .filter((w) => w.en && w.es).slice(0, MAX_WORDS_PER_LOG);
+    const entry = { date: today, where, used: usedIds.length, notes: notes.length, words: words.length };
+    // Un apunte sin nada nuevo (p. ej. solo completar pendientes) no cuenta como apunte.
+    const logs = entry.used || entry.notes || entry.words ? [...(hoy.logs || []), entry] : (hoy.logs || []);
+    return { hoy: { ...hoy, used, notes: [...(hoy.notes || []), ...notes], logs }, words, entry };
+  }
+
+  /* Completa apuntes pendientes (sin la versión en inglés): { id: "cómo se dice" }. */
+  function completeNotes(hoy, answers) {
+    const notes = (hoy.notes || []).map((n) => {
+      const en = clip(answers && answers[n.id], 200);
+      return !n.en && en ? { ...n, en } : n;
+    });
+    return { ...hoy, notes };
+  }
+
+  const pendingNotes = (hoy) => (hoy.notes || []).filter((n) => !n.en);
+  const usedCount = (hoy) => Object.keys(hoy.used || {}).length;
+
   /* Tiempo de referencia del bloque, en segundos. */
   const blockSeconds = (key) => (BLOCKS.find((b) => b.key === key) || { minutes: 0 }).minutes * 60;
 
-  const S30 = { BLOCKS, CHUNK_POOLS, N_PRACTICE, N_REVIEW, blank, normalize, build, quality, record, finish, blockSeconds, chunkOf, cap };
+  const S30 = {
+    BLOCKS, CHUNK_POOLS, N_PRACTICE, N_REVIEW, N_NOTES_REVIEW, N_CUSTOM_REVIEW, WHERE, MAX_NOTES_PER_LOG, MAX_WORDS_PER_LOG,
+    blank, normalize, build, quality, record, finish, blockSeconds, chunkOf, cap, applyLog, completeNotes, pendingNotes, usedCount
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = S30;
   else root.E20_S30 = S30;
 })(typeof window !== "undefined" ? window : globalThis);

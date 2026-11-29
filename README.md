@@ -32,8 +32,12 @@ Al abrir la app, la tarjeta **«Hoy»** tiene un solo botón. La sesión está c
 - Usa el **progreso de siempre**: el repaso espaciado y «Tus errores recurrentes» son los mismos que en el resto de la app, y todo va a la nube si está activada. Cuenta para la racha.
 - Si iOS cierra la app a mitad de sesión, al volver ese mismo día sigues en el mismo paso.
 - «Dilo también en voz alta» (opcional) añade un paso hablado tras cada respuesta.
+- **📝 Apunte rápido (2 min, justo después de una clase o reunión):** marcas dónde fue, qué chunks de estas dos semanas usaste de verdad, lo que quisiste decir y no te salió (en español o como te salió, y cómo se dice bien si lo sabes) y las palabras que oíste.
+  - Lo que no te salió entra en **Repasa** desde la sesión siguiente (hasta 3 por sesión, con repaso espaciado). Si aún no sabes cómo se dice, queda **pendiente** y lo completas en el próximo apunte.
+  - Las palabras van a tu banco y también entran en Repasa (hasta 2 por sesión).
+  - Los chunks usados de verdad se cuentan en el inicio («usados de verdad») y se marcan con ✓ en «Lo de esta semana». Es la mejor señal de vocabulario activo.
 - El resto de la app (sesión clásica de 20 min, Entrenar en silencio, Skills Lab, nivel, estadísticas, banco y copia de seguridad) sigue igual, en **«Más»**.
-- Código: lógica en `js/sesion30.js` (probada en `tests/sesion30.test.js`), pantalla en `js/hoy.js`, estilos en `css/hoy.css` (sin dependencias externas). Datos en `state.hoy`: `{ learned: { id: fecha }, sessions: [{ date, total, ok, first, secs }], speakAloud }`.
+- Código: lógica en `js/sesion30.js` (probada en `tests/sesion30.test.js`), pantalla en `js/hoy.js`, estilos en `css/hoy.css` (sin dependencias externas). Datos en `state.hoy` (ver «Persistencia»).
 
 ## Nivel B2 / C1
 
@@ -300,7 +304,8 @@ Clave `e20_c1_v1`. Se mantiene desde la v1 y cada versión migra la anterior, as
   delivery:    [{ date, secs, words, wpm, fillers, authority, social }],
   productions: [{ date, id, scenario, brief, text, spoken, secs, wpm, score, social }], // últimos 30 retos y frases de «Úsalo»
   gym:         { last: { connectors: "YYYY-MM-DD", … } },          // último día de cada zona del Skills Lab
-  hoy:         { learned: { "CN-001": "YYYY-MM-DD" }, sessions: [{ date, total, ok, first, secs }], speakAloud }, // sesión de 30 min
+  hoy:         { learned: { "CN-001": "YYYY-MM-DD" }, sessions: [{ date, total, ok, first, secs }], speakAloud, // sesión de 30 min
+                 notes: [{ id: "N-…", date, where, es, en }], used: { "CN-001": ["YYYY-MM-DD"] }, logs: [{ date, where, used, notes, words }] }, // apunte rápido
   settings:    { tts, voice: "en-GB" | "en-US" | "en-AU", level: "b2" | "c1", lastExport, produceFirst, synced }
 }
 ```
