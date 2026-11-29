@@ -67,6 +67,21 @@ for (const [pool, list] of Object.entries(D.BLOCKS)) {
     seen.set(it.id, pool);
     if (!D.DOMAINS[it.domain]) err(id, `domain desconocido "${it.domain}"`);
     if (it.level !== undefined && !LEVELS.includes(it.level)) err(id, `level no válido "${it.level}"`);
+    if (it.ref !== undefined) checkRef(id, it.ref);
+    // Hueco a principio de frase: la respuesta tiene que empezar en mayúscula (y sus opciones).
+    if (isStr(it.sentence) && isStr(it.answer) && /^___|[.!?]\s+___/.test(it.sentence) && /^[a-z]/.test(it.answer)) err(id, `el hueco abre la frase: «${it.answer}» debe ir en mayúscula`);
+  }
+}
+
+/* Fuentes con las que se contrastó el ítem: [{ src, url, level? }]. Solo fuentes
+ * oficiales conocidas (las que muestra la app como «✓ Comprobado: …»). */
+function checkRef(id, ref) {
+  const OFFICIAL = /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com|www\.cambridgeenglish\.org|learnenglish\.britishcouncil\.org|englishprofile\.org)\//;
+  if (!Array.isArray(ref) || !ref.length) return err(id, "ref debe ser una lista de fuentes");
+  for (const r of ref) {
+    if (!r || !isStr(r.src)) err(id, "ref sin nombre de fuente (src)");
+    else if (!OFFICIAL.test(r.url || "")) err(id, `ref «${r.src}»: url no es de una fuente oficial reconocida`);
+    if (r && r.level !== undefined && !/^[ABC][12]$/.test(r.level)) err(id, `ref «${r && r.src}»: nivel MCER no válido "${r.level}"`);
   }
 }
 
