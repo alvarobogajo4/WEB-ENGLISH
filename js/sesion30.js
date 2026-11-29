@@ -38,7 +38,7 @@
     grammar:    { label: "Gramática",       chunks: ["connectors", "phrasalVerbs", "idioms"], fill: ["grammar", "errorSpot", "wordOrder"] },
     connectors: { label: "Conectores",      chunks: ["connectors", "connectors", "connectors"] },
     phrasal:    { label: "Phrasal verbs",   chunks: ["phrasalVerbs", "phrasalVerbs", "phrasalVerbs"] },
-    uoe:        { label: "Use of English",  chunks: ["connectors", "phrasalVerbs", "idioms"], fill: ["collocations", "transformations"] }
+    uoe:        { label: "Use of English",  chunks: ["connectors", "phrasalVerbs", "idioms"], fill: ["collocations", "openCloze", "wordFormation", "transformations"] }
   };
 
   /* «Practica por tema»: tandas cortas de un solo tipo. Use of English sigue el formato
@@ -51,8 +51,8 @@
     { id: "phrasal", title: "Phrasal verbs", subtitle: "Los de uso real, en el trabajo y en la vida diaria", pools: ["phrasalVerbs"], sub: null },
     { id: "uoe", title: "Use of English · B2 First", subtitle: "Los formatos oficiales del examen de Cambridge", sub: "part", parts: [
       { id: "p1", title: "Parte 1 · Opción múltiple", desc: "Vocabulario: colocaciones, expresiones fijas, phrasal verbs y precisión de significado. 4 opciones por hueco.", pools: ["collocations"] },
-      { id: "p2", title: "Parte 2 · Huecos abiertos", desc: "Gramática: una palabra por hueco, sin opciones.", pools: [] },
-      { id: "p3", title: "Parte 3 · Formación de palabras", desc: "Formar la palabra que falta a partir de otra (prefijos, sufijos, cambios internos).", pools: [] },
+      { id: "p2", title: "Parte 2 · Huecos abiertos", desc: "Gramática: una sola palabra por hueco, sin opciones ni contracciones.", pools: ["openCloze"] },
+      { id: "p3", title: "Parte 3 · Formación de palabras", desc: "Formar la palabra que falta a partir de otra (prefijos, sufijos, cambios internos, plurales).", pools: ["wordFormation"] },
       { id: "p4", title: "Parte 4 · Transformaciones", desc: "La misma idea con una palabra clave, en 2–5 palabras (las contracciones cuentan como dos).", pools: ["transformations"] }
     ] }
   ];
@@ -144,13 +144,29 @@
       why: pool === "notes" ? `Tu apunte del ${it.date}.` : (it.example || "")
     }),
 
+    // Use of English, parte 2: una sola palabra, sin opciones. Pista opcional: qué tipo de palabra falta.
+    part2: (it, data) => ({
+      type: "gapType", srs: it.id, pool: "openCloze", prompt: "Use of English · Parte 2: escribe una sola palabra.",
+      sentence: it.sentence, accepted: it.accepted, hintOptions: null,
+      hintText: `Pista: ${String((data.UOE_PART2_FOCUS || {})[it.focus] || "").toLowerCase()}.`,
+      answer: it.answer, why: it.why || "", ref: it.ref || null, exact: true // ortografía exacta, como en el examen
+    }),
+
+    // Use of English, parte 3: forma la palabra a partir de la palabra base (siempre cambia).
+    part3: (it, data) => ({
+      type: "gapType", srs: it.id, pool: "wordFormation", prompt: "Use of English · Parte 3: forma la palabra que falta a partir de esta.",
+      stem: it.stem, sentence: it.sentence, accepted: it.accepted, hintOptions: null,
+      hintText: `Pista: ${String((data.UOE_PART3_PROCESS || {})[it.process] || "").toLowerCase()}.`,
+      answer: it.answer, why: it.why || "", ref: it.ref || null, exact: true // ortografía exacta, como en el examen
+    }),
+
     // Reformula con la palabra clave (pool transformations = Use of English, parte 4).
     reformulate: (it) => ({
       type: "gapType", srs: it.id, pool: "transformations", prompt: `Reformula con la palabra ${it.task.key} (de 2 a 5 palabras).`,
       source: it.task.prompt, sentence: it.task.frame, accepted: it.task.accepted, hintOptions: null,
       // La respuesta que se enseña es la variante que usa la frase modelo (si la hay).
       answer: it.task.accepted.find((x) => String(it.task.model).toLowerCase().includes(String(x).toLowerCase())) || it.task.accepted[0],
-      model: it.task.model, why: it.meaningEs || "", ref: it.ref || null
+      model: it.task.model, why: it.meaningEs || "", ref: it.ref || null, exact: true // ortografía exacta, como en el examen
     }),
 
     // Encuentra el error (pool errorSpot): tocas la palabra que falla.
@@ -163,7 +179,7 @@
   /* Índice id → { pool, item } de los pools que usa la sesión. */
   function index(data) {
     const idx = {};
-    for (const pool of [...CHUNK_POOLS, "transformations", "errorSpot", "wordOrder", "grammar", "collocations"]) {
+    for (const pool of [...CHUNK_POOLS, "transformations", "errorSpot", "wordOrder", "grammar", "collocations", "openCloze", "wordFormation"]) {
       for (const it of (data.BLOCKS[pool] || [])) idx[it.id] = { pool, it };
     }
     return idx;
@@ -281,6 +297,8 @@
       case "wordOrder": return Ex.order(it);
       case "transformations": return Ex.reformulate(it);
       case "collocations": return { ...Ex.choose(pool, it, rnd), prompt: "Use of English · Parte 1: elige la opción que encaja." };
+      case "openCloze": return Ex.part2(it, data);
+      case "wordFormation": return Ex.part3(it, data);
       case "connectors": {
         if (!seen || !it.task) return Ex.choose(pool, it, rnd);
         return [Ex.gapType(pool, it, rnd), Ex.produce(pool, it), Ex.fn(it, data, rnd)][seen % 3];

@@ -37,3 +37,53 @@ test("Revisión: niveles según el English Vocabulary Profile (Cambridge)", () =
   for (const id of ["CN-012", "CN-013", "CN-016", "CN-017", "CN-020", "CN-022", "CN-025", "CN-028", "PV-024", "PV-027"]) assert.equal(byId(id).level, "b2", id);
   for (const id of ["PV-002", "PV-015", "PV-028"]) assert.equal(byId(id).level, "c1", id);
 });
+
+/* ---------------------------------------------------------------- Use of English B2 First */
+const C = require("../js/core.js");
+const S = require("../js/sesion30.js");
+
+test("Reglas oficiales de B2 First: contracciones = dos palabras (salvo can't), clave sin cambiar", () => {
+  assert.equal(C.Uoe.words("haven't seen each other for"), 6, "haven't = have not");
+  assert.equal(C.Uoe.words("can't be"), 2, "can't = cannot (una palabra)");
+  assert.equal(C.Uoe.part4Ok("despite being tired", "DESPITE"), true);
+  assert.equal(C.Uoe.part4Ok("despite the fact that she was tired", "DESPITE"), false, "7 palabras");
+  assert.equal(C.Uoe.part4Ok("cannot be", "CAN'T"), false, "la clave no se puede cambiar");
+  assert.equal(C.Uoe.part4Ok("should've backed up", "SHOULD"), true);
+  assert.equal(C.Uoe.part2Ok("didn't"), false, "parte 2: sin contracciones");
+  assert.equal(C.Uoe.part2Ok("although"), true);
+  assert.equal(C.Uoe.part3Ok("compete", "COMPETE"), false, "parte 3: la palabra base siempre cambia");
+});
+
+test("Parte 4 (transformaciones): todas las respuestas aceptadas cumplen las reglas oficiales", () => {
+  for (const it of D.BLOCKS.transformations) for (const a of it.task.accepted) assert.ok(C.Uoe.part4Ok(a, it.task.key), `${it.id}: «${a}»`);
+});
+
+test("Partes 2 y 3: 24 + 24 ejercicios con fuente, una palabra (parte 2) y palabra base que cambia (parte 3)", () => {
+  assert.ok(D.BLOCKS.openCloze.length >= 24 && D.BLOCKS.wordFormation.length >= 24);
+  for (const it of D.BLOCKS.openCloze) {
+    assert.ok(it.ref && it.ref.length, it.id);
+    for (const a of it.accepted) assert.ok(C.Uoe.part2Ok(a), `${it.id}: «${a}»`);
+  }
+  for (const it of D.BLOCKS.wordFormation) {
+    assert.ok(it.ref && it.ref.length, it.id);
+    for (const a of it.accepted) assert.ok(C.Uoe.part3Ok(a, it.stem), `${it.id}: «${a}»`);
+  }
+});
+
+test("Practica por tema: las 4 partes de Use of English ya tienen ejercicios", () => {
+  const parts = S.topicSubs(D, "uoe");
+  assert.ok(parts.every((p) => p.n > 0), JSON.stringify(parts.map((p) => [p.key, p.n])));
+  const p3 = S.buildTopic(D, null, "2026-12-01", C, "uoe", "p3").steps.filter((x) => x.srs);
+  assert.ok(p3.every((x) => x.pool === "wordFormation" && x.stem && x.hintText));
+  assert.ok(p3.every((x) => C.Answer.accepts(x.answer, x.accepted)));
+});
+
+test("Use of English: la ortografía cuenta (responsability no vale); mayúsculas y puntuación no", () => {
+  const it = D.BLOCKS.wordFormation.find((x) => x.id === "WF-006");
+  const ex = S.exFor("wordFormation", it, { items: {} }, D, Math.random);
+  assert.equal(ex.exact, true);
+  const ok = (s) => ex.accepted.some((a) => C.Answer.norm(a) === C.Answer.norm(s));
+  assert.equal(ok("responsability"), false);
+  assert.equal(ok("Responsibility."), true);
+  assert.equal(C.Answer.accepts("responsability", ex.accepted), true, "fuera de Use of English sí se perdona una letra");
+});

@@ -191,7 +191,8 @@
       const hint = h("div"), out = h("div");
       const check = () => {
         if (!input.value.trim()) return input.focus();
-        const ok = C.Answer.accepts(input.value, cur.accepted);
+        // Use of English: la ortografía cuenta (manual de B2 First); solo se ignoran mayúsculas y puntuación.
+        const ok = cur.exact ? cur.accepted.some((a) => C.Answer.norm(a) === C.Answer.norm(input.value)) : C.Answer.accepts(input.value, cur.accepted);
         input.disabled = true; actions.remove(); hint.remove();
         answer(cur, S.quality({ correct: ok, hinted }), { given: input.value.trim(), expected: cur.answer });
         const extra = ok ? null : h("button.link", { onclick: () => {
@@ -199,7 +200,7 @@
           run.results[run.results.length - 1].q = 3;
           A.answer(cur, 3, null);
           next();
-        } }, "Lo mío también es correcto");
+        } }, cur.exact ? "Mi respuesta también vale (y está bien escrita)" : "Lo mío también es correcto");
         out.replaceChildren(feedback(ok, { answer: ok && !cur.model ? null : cur.answer, model: cur.model, why: cur.why, extra }), contBtn());
       };
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } });
@@ -209,8 +210,12 @@
           hinted = true; e.currentTarget.remove();
           hint.replaceChildren(h("p.small.muted", "Pista (la nota baja un poco):"), h("div.chips", cur.hintOptions.map((o) => h("span.pill", o))));
           input.focus();
-        } }, "Ver opciones") : null);
-      return [h("p.prompt", cur.prompt), cur.source ? h("p.source", cur.source) : null, sentenceEl(cur.sentence), input, hint, actions, out];
+        } }, "Ver opciones") : cur.hintText ? h("button.secondary", { onclick: (e) => {
+          hinted = true; e.currentTarget.remove();
+          hint.replaceChildren(h("p.small.muted", `${cur.hintText} (la nota baja un poco)`));
+          input.focus();
+        } }, "Ver pista") : null);
+      return [h("p.prompt", cur.prompt), cur.source ? h("p.source", cur.source) : null, cur.stem ? h("p.stem", cur.stem) : null, sentenceEl(cur.sentence), input, hint, actions, out];
     },
 
     produce(cur) {

@@ -200,7 +200,8 @@ test("Foco: gramática y Use of English llenan Practica con lo suyo", () => {
   const g = prac("grammar"), u = prac("uoe");
   assert.equal(g.length, S.N_PRACTICE);
   assert.ok(g.filter((x) => ["grammar", "errorSpot", "wordOrder"].includes(x.pool)).length >= 7);
-  assert.ok(u.filter((x) => ["collocations", "transformations"].includes(x.pool)).length >= 7);
+  assert.ok(u.filter((x) => ["collocations", "openCloze", "wordFormation", "transformations"].includes(x.pool)).length >= 7);
+  for (const pool of ["openCloze", "wordFormation"]) assert.ok(u.some((x) => x.pool === pool), `el foco Use of English incluye ${pool}`);
   assert.ok(u.some((x) => x.pool === "collocations" && x.type === "choose"), "la parte 1 es de opción múltiple, como en el examen");
 });
 

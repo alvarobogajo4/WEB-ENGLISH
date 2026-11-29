@@ -1170,6 +1170,35 @@
     }
   };
 
+  /* ------------------------------------------------------------------- Uoe */
+  /* Reglas oficiales de Use of English de Cambridge B2 First (manual para profesores,
+   * Reading and Use of English, «Advice by task»):
+   *   - Las contracciones cuentan como dos palabras (didn't = did not), salvo can't = cannot.
+   *   - Parte 2: una sola palabra, sin contracciones (salvo can't).
+   *   - Parte 3: la palabra base siempre tiene que cambiar.
+   *   - Parte 4: de 2 a 5 palabras, con la palabra clave sin cambiarla. */
+  const Uoe = {
+    tokens(s) { return String(s || "").trim().replace(/[’‘]/g, "'").split(/\s+/).filter(Boolean); },
+    words(s) {
+      return Uoe.tokens(s).reduce((n, w) => {
+        const c = w.toLowerCase().replace(/[^a-z']/g, "");
+        if (c === "can't") return n + 1;
+        return n + (/(n't|'ll|'re|'ve|'d|'m)$/.test(c) || /^(it|he|she|that|there|what|who|here|let)'s$/.test(c) ? 2 : 1);
+      }, 0);
+    },
+    /* ¿La respuesta contiene la palabra clave tal cual? (admite una contracción pegada: should've). */
+    hasKey(answer, key) {
+      const k = String(key || "").toLowerCase().replace(/[’]/g, "'");
+      return Uoe.tokens(answer).some((w) => {
+        const c = w.toLowerCase().replace(/[^a-z']/g, "");
+        return c === k || (c.startsWith(k + "'") && !k.includes("'"));
+      });
+    },
+    part4Ok(answer, key) { const n = Uoe.words(answer); return n >= 2 && n <= 5 && Uoe.hasKey(answer, key); },
+    part2Ok(answer) { return Uoe.tokens(answer).length === 1 && Uoe.words(answer) === 1; },
+    part3Ok(answer, stem) { return Uoe.tokens(answer).length >= 1 && String(answer).trim().toLowerCase() !== String(stem || "").trim().toLowerCase(); }
+  };
+
   /* ----------------------------------------------------------------- Cloud */
   /* Guardado automático en la nube (un gist secreto de GitHub del alumno).
    * decide(): qué hacer al abrir la app con la copia de la nube delante.
@@ -1214,7 +1243,7 @@
       .filter((h) => h.n);
   }
 
-  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Fix, Train, Gym, Plan, Cloud, HEDGES, countHedges };
+  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Fix, Train, Gym, Plan, Cloud, Uoe, HEDGES, countHedges };
   root.E20_CORE = Core;
   if (typeof module !== "undefined" && module.exports) module.exports = Core;
 })(typeof window !== "undefined" ? window : globalThis);

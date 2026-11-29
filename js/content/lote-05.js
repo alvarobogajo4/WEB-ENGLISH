@@ -36,7 +36,7 @@ window.E20_DATA.addBatch("lote-05", {
 
     { id: "KT-008", domain: "everyday", structure: "Deducción", level: "b2",
       meaningEs: "Deducción negativa con seguridad: can't be (no «mustn't be»).",
-      task: { prompt: "I'm sure she isn't at home — the lights are off.", key: "CAN'T", frame: "She ___ at home — the lights are off.", accepted: ["can't be", "cannot be", "can not be"], model: "She can't be at home — the lights are off." } },
+      task: { prompt: "I'm sure she isn't at home — the lights are off.", key: "BE", frame: "She ___ at home — the lights are off.", accepted: ["can't be", "cannot be", "can not be"], model: "She can't be at home — the lights are off." } },
 
     { id: "KT-009", domain: "everyday", structure: "Pasiva", level: "b2",
       meaningEs: "Pasiva de present perfect: has / have been + participio.",
@@ -72,7 +72,7 @@ window.E20_DATA.addBatch("lote-05", {
 
     { id: "KT-017", domain: "social", structure: "Present perfect", level: "b2",
       meaningEs: "Last … ago → haven't + participio + for (desde hace cuánto no pasa).",
-      task: { prompt: "We last saw each other two years ago.", key: "SEEN", frame: "We ___ two years.", accepted: ["haven't seen each other for", "have not seen each other for", "haven't seen each other in"], model: "We haven't seen each other for two years." } },
+      task: { prompt: "We last saw each other two years ago.", key: "SEEN", frame: "We ___ for two years.", accepted: ["haven't seen each other", "have not seen each other", "haven't seen one another", "have not seen one another"], model: "We haven't seen each other for two years." } },
 
     { id: "KT-018", domain: "people", structure: "Get used to", level: "b2",
       meaningEs: "Be / get used to + -ing: estar acostumbrado / acostumbrarse.",
@@ -100,7 +100,7 @@ window.E20_DATA.addBatch("lote-05", {
 
     { id: "KT-024", domain: "people", structure: "Concesión", level: "c1",
       meaningEs: "Despite + -ing / nombre / the fact that: «a pesar de».",
-      task: { prompt: "Although she was tired, she finished the report.", key: "DESPITE", frame: "___, she finished the report.", accepted: ["despite being tired", "despite her tiredness", "despite the fact that she was tired", "despite feeling tired"], model: "Despite being tired, she finished the report." } },
+      task: { prompt: "Although she was tired, she finished the report.", key: "DESPITE", frame: "___, she finished the report.", accepted: ["despite being tired", "despite her tiredness", "despite feeling tired"], model: "Despite being tired, she finished the report." } },
 
     { id: "KT-025", domain: "operations", structure: "Inversión", level: "c1",
       meaningEs: "No sooner had + sujeto + participio … than: «nada más… cuando».",

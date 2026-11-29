@@ -51,7 +51,9 @@ window.E20_DATA = {
     // Fuera de la sesión diaria: micro-drills de una zona (ver GYM_ZONES).
     gym:       { n: "G", minutes: "0–5", seconds: 300, title: "Skills Lab", subtitle: "Reconoce, produce y úsalo en una frase tuya", accent: "sky" },
     // Fuera de la sesión diaria: «Entrenar» en silencio (solo tocando), 3/5/10 min.
-    train:     { n: "E", minutes: "3–10", seconds: 300, title: "Entrenar", subtitle: "En silencio: vocabulario, gramática y conectores tocando la pantalla", accent: "rose" }
+    train:     { n: "E", minutes: "3–10", seconds: 300, title: "Entrenar", subtitle: "En silencio: vocabulario, gramática y conectores tocando la pantalla", accent: "rose" },
+    // Use of English B2 First (partes 2 y 3): solo en «Practica por tema» y en la sesión de 30 minutos.
+    uoe:       { n: "U", minutes: "5–10", seconds: 480, title: "Use of English", subtitle: "Formato oficial de Cambridge B2 First", accent: "violet" }
   },
 
   /* Skills Lab: zonas de 5 minutos para entrenar una destreza a propósito, fuera de
@@ -96,13 +98,14 @@ window.E20_DATA = {
     connectors: "gym", phrasalVerbs: "gym", transformations: "gym", idioms: "gym",
     fixes: "review", // tus errores corregidos por la IA (se guardan en el progreso, no aquí)
     errorSpot: "train", wordOrder: "train", natural: "train", match: "train", // «Entrenar» (lote-06)
+    openCloze: "uoe", wordFormation: "uoe", // Use of English B2 First, partes 2 y 3 (lote-07): solo «Practica por tema» y la sesión de 30 min
     personal: "gym" // «Para ti»: ejercicios de /plan-del-dia (se guardan en el progreso, no aquí)
   },
   POOL_DEFAULT_LEVEL: {
     meetingMoves: "b2", conversation: "b2", everydayVocab: "b2", hrVocab: "b2", registerUpgrade: "c1", collocations: "c1", custom: "b2",
     grammar: "b2", traps: "b2", listening: "b2", challenges: "c1",
     connectors: "b2", phrasalVerbs: "b2", transformations: "b2", idioms: "b2", personal: "b2", fixes: "b2",
-    errorSpot: "b2", wordOrder: "b2", natural: "b2", match: "b2"
+    errorSpot: "b2", wordOrder: "b2", natural: "b2", match: "b2", openCloze: "b2", wordFormation: "b2"
   },
 
   /* Cuántos ítems de cada pool entran en una sesión, según el nivel elegido.
@@ -123,7 +126,19 @@ window.E20_DATA = {
     collocations: "Phrasal / colocación", custom: "Mi vocabulario", grammar: "Gramática", traps: "Trampa del español",
     listening: "Listening", challenges: "Reto",
     connectors: "Conector", phrasalVerbs: "Phrasal verb", transformations: "Reformular", idioms: "Expresión", personal: "Para ti", fixes: "Tu corrección",
-    errorSpot: "Encuentra el error", wordOrder: "Ordena la frase", natural: "¿Suena natural?", match: "Une las parejas"
+    errorSpot: "Encuentra el error", wordOrder: "Ordena la frase", natural: "¿Suena natural?", match: "Une las parejas",
+    openCloze: "Use of English · Parte 2", wordFormation: "Use of English · Parte 3"
+  },
+
+  /* Use of English de Cambridge B2 First (manual oficial): en qué se fija cada hueco. */
+  UOE_PART2_FOCUS: {
+    article: "Artículos", auxiliary: "Auxiliares", preposition: "Preposiciones", pronoun: "Pronombres", relative: "Relativos",
+    verbForm: "Tiempos y formas verbales", phrasal: "Phrasal verbs", linker: "Conectores", fixedPhrase: "Expresiones fijas",
+    quantifier: "Cuantificadores", comparison: "Comparaciones"
+  },
+  UOE_PART3_PROCESS: {
+    noun: "Nombre (sufijo)", adjective: "Adjetivo (sufijo)", adverb: "Adverbio", verb: "Verbo (sufijo o prefijo)",
+    negative: "Negativo (prefijo)", internal: "Cambio interno", plural: "Plural", compound: "Compuesto"
   },
 
   SPEAKERS: {
@@ -186,6 +201,8 @@ window.E20_DATA = {
   BLOCKS: {
     // «Entrenar» en silencio: el contenido llega en js/content/lote-06.js
     errorSpot: [], wordOrder: [], natural: [], match: [],
+    // Use of English B2 First, partes 2 y 3: el contenido llega en js/content/lote-07.js
+    openCloze: [], wordFormation: [],
     /* ------------------------------------------------------------------------
      * BLOQUE 1 · Upgrade de Registro
      * plain → c1. distractors: versiones planas, incorrectas o poco naturales.

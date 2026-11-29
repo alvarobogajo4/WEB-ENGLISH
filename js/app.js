@@ -408,6 +408,8 @@
         case "connectors": return { key: `d:${it.fn}`, label: `Conectores · ${D.CONNECTOR_FUNCTIONS[it.fn] || it.fn}` };
         case "phrasalVerbs": return { key: `pv:${it.base}`, label: `Phrasal verbs · ${it.base}` };
         case "transformations": return { key: `x:${it.structure}`, label: `Reformular · ${it.structure}` };
+        case "openCloze": return { key: `u2:${it.focus}`, label: `Use of English 2 · ${(D.UOE_PART2_FOCUS || {})[it.focus] || it.focus}` };
+        case "wordFormation": return { key: `u3:${it.process}`, label: `Use of English 3 · ${(D.UOE_PART3_PROCESS || {})[it.process] || it.process}` };
         case "idioms": return { key: `i:${it.register}`, label: `Expresiones · ${D.IDIOM_REGISTERS[it.register] || it.register}` };
         default: return { key: `p:${pool}`, label: D.POOL_LABEL[pool] || pool };
       }
@@ -2037,7 +2039,7 @@
             grammar: "Practica se centra en gramática: huecos, encontrar el error y ordenar.",
             connectors: "Los 3 chunks nuevos del día son conectores.",
             phrasal: "Los 3 chunks nuevos del día son phrasal verbs.",
-            uoe: "Practica con formato B2 First: opción múltiple (parte 1) y transformaciones (parte 4)."
+            uoe: "Practica con formato B2 First: opción múltiple, huecos abiertos, formación de palabras y transformaciones (partes 1–4)."
           }[h.focus] || ""}${inRun ? " El cambio se aplica en la próxima sesión." : ""}</p>
         </div>`;
       const blocks = S30.BLOCKS.map((b) => `<li class="flex items-baseline justify-between gap-3 py-1.5">

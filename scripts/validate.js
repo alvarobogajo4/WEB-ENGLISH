@@ -189,7 +189,7 @@ for (const it of D.BLOCKS.match || []) {
 }
 
 /* ---- Skills Lab ---- */
-const { Answer } = require("../js/core.js");
+const { Answer, Uoe } = require("../js/core.js");
 const GYM_POOLS = { connectors: "fn", phrasalVerbs: "base", transformations: "structure", idioms: "register" };
 for (const z of D.GYM_ZONES || []) {
   if (!D.BLOCKS[z.pool]) err(`GYM_ZONES.${z.id}`, `pool desconocido "${z.pool}"`);
@@ -212,6 +212,8 @@ for (const [pool, tag] of Object.entries(GYM_POOLS)) {
       if (!Array.isArray(t.accepted) || !t.accepted.length) err(it.id, "task.accepted vacío");
       else {
         if (!t.accepted.some((a) => Answer.norm(a).includes(Answer.norm(t.key)))) err(it.id, `ninguna respuesta aceptada contiene la palabra clave ${t.key}`);
+        // Reglas oficiales de la parte 4 de B2 First: 2–5 palabras y la clave sin cambiar.
+        for (const a of t.accepted) if (!Uoe.part4Ok(a, t.key)) err(it.id, `«${a}» no cumple la parte 4 de B2 First: ${Uoe.words(a)} palabras (2–5; las contracciones cuentan dos) y la clave ${t.key} sin cambiar`);
         if (isStr(t.frame) && !t.accepted.some((a) => Answer.norm(t.frame.replace("___", a)) === Answer.norm(t.model))) err(it.id, "la modelo no coincide con el frame relleno con una respuesta aceptada");
       }
       if (!isStr(it.meaningEs)) err(it.id, "falta meaningEs (la regla)");
@@ -225,6 +227,25 @@ for (const [pool, tag] of Object.entries(GYM_POOLS)) {
       const dup = it.answer && seenExpr.get(it.answer.toLowerCase());
       if (dup && pool !== "connectors") err(it.id, `«${it.answer}» ya está en ${dup}: se repasaría dos veces (elige otra expresión)`);
     }
+  }
+}
+
+/* ---- Use of English B2 First: partes 2 y 3 (lote-07) ----
+ * Reglas del manual oficial: parte 2 = una sola palabra sin contracciones; parte 3 = la
+ * palabra base siempre cambia. Todas las respuestas válidas van en accepted. Fuente obligatoria. */
+for (const [pool, cat, catName] of [["openCloze", "focus", "UOE_PART2_FOCUS"], ["wordFormation", "process", "UOE_PART3_PROCESS"]]) {
+  for (const it of D.BLOCKS[pool] || []) {
+    const gaps = (it.sentence || "").split("___").length - 1;
+    if (gaps !== 1) err(it.id, `sentence debe tener exactamente un "___" (tiene ${gaps})`);
+    if (!(D[catName] || {})[it[cat]]) err(it.id, `${cat} desconocido "${it[cat]}"`);
+    if (!isStr(it.answer) || !Array.isArray(it.accepted) || !it.accepted.includes(it.answer)) err(it.id, "answer debe estar en accepted");
+    if (!isStr(it.why)) err(it.id, "falta why (la regla en una línea)");
+    if (it.ref === undefined) err(it.id, "falta ref: el contenido de Use of English debe estar contrastado con una fuente oficial");
+    for (const a of it.accepted || []) {
+      if (pool === "openCloze" && !Uoe.part2Ok(a)) err(it.id, `«${a}» no cumple la parte 2: una sola palabra, sin contracciones`);
+      if (pool === "wordFormation" && !Uoe.part3Ok(a, it.stem)) err(it.id, `«${a}» no cumple la parte 3: la palabra base debe cambiar`);
+    }
+    if (pool === "wordFormation" && (!isStr(it.stem) || it.stem !== it.stem.toUpperCase())) err(it.id, "stem obligatorio y en MAYÚSCULAS");
   }
 }
 
