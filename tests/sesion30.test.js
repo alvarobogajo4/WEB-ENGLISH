@@ -102,3 +102,25 @@ test("El estado del prototipo se normaliza: un valor dañado no rompe la sesión
     assert.doesNotThrow(() => S.build(D, raw, DAY, C, seeded()));
   }
 });
+
+test("Migración: un progreso v7 pasa a v8 con «hoy» vacío y sin perder nada; los datos raros se descartan", () => {
+  const old = { version: 7, streak: { current: 3, best: 9, lastDate: "2026-11-20" },
+    items: { "G-001": { ef: 2.4, reps: 2, interval: 6, due: "2026-12-01", seen: 3, correct: 3, lapses: 0, lastSeen: "2026-11-25" } },
+    custom: [{ id: "U-1", en: "pick your brain", es: "consultar", example: "" }], sessions: [] };
+  const st = C.State.normalize(old);
+  assert.equal(st.version, 8);
+  assert.deepEqual(st.hoy, { learned: {}, sessions: [], speakAloud: false });
+  assert.equal(st.items["G-001"].reps, 2);
+  assert.equal(st.streak.best, 9);
+  assert.equal(st.custom.length, 1);
+
+  const raw = { ...old, hoy: { learned: { "CN-001": "2026-11-29", "x y": "2026-11-29", "PV-001": "ayer" },
+    sessions: [{ date: "2026-11-29", total: 22, ok: 18, first: 12, secs: 1700 }, { date: "mal" }, 7], speakAloud: "sí" } };
+  const h = C.State.normalize(raw).hoy;
+  assert.deepEqual(h.learned, { "CN-001": "2026-11-29" });
+  assert.equal(h.sessions.length, 1);
+  assert.equal(h.speakAloud, false);
+  // Ida y vuelta: exportar e importar conserva «hoy».
+  const back = C.State.fromImport(JSON.stringify(C.State.toExport(C.State.normalize(raw))));
+  assert.deepEqual(back.hoy, h);
+});

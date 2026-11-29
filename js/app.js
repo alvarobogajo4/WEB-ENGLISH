@@ -481,6 +481,62 @@
     }
   };
 
+  /* ------------------------------------------------------------------- Hoy */
+  /* Sesión de 30 minutos (js/sesion30.js + js/hoy.js) con el progreso de siempre:
+   * el repaso espaciado y los errores van a Store.state.items/errors (SRS.record) y
+   * los chunks aprendidos y el resumen de cada sesión, a Store.state.hoy.
+   * La posición en curso se guarda en localStorage: si iOS cierra la app a mitad
+   * de sesión, al volver ese mismo día se sigue en el mismo paso. */
+  const S30 = window.E20_S30;
+  const Hoy = {
+    RUN_KEY: "e20_hoy_run",
+    available() { return !!(S30 && window.E20_HOY); },
+    view() {
+      const h = Store.state.hoy;
+      return { items: Store.state.items, learned: h.learned, sessions: h.sessions, speakAloud: h.speakAloud };
+    },
+    loadRun() {
+      try {
+        const r = JSON.parse(localStorage.getItem(this.RUN_KEY) || "null");
+        return r && r.today === Util.today() ? r : null;
+      } catch (_) { return null; }
+    },
+    adapter() {
+      return {
+        view: () => Hoy.view(),
+        answer: (step, q, example) => {
+          const it = (D.BLOCKS[step.pool] || []).find((x) => x.id === step.srs);
+          if (it) SRS.record({ pool: step.pool, it }, q, example);
+        },
+        finish: (session, results) => {
+          const v = S30.finish(Hoy.view(), session, results, Util.today());
+          Store.state.hoy = { ...Store.state.hoy, learned: v.learned, sessions: v.sessions };
+          Stats.registerSessionDay();
+          Store.save();
+        },
+        exit: () => App.go("home"),
+        saveRun: (snap) => { try { localStorage.setItem(Hoy.RUN_KEY, JSON.stringify(snap)); } catch (_) { /* sin almacenamiento: no se podrá continuar tras cerrar */ } },
+        clearRun: () => { try { localStorage.removeItem(Hoy.RUN_KEY); } catch (_) {} }
+      };
+    },
+    mount(root) {
+      const a = this.adapter(), snap = this.loadRun();
+      if (!(snap && window.E20_HOY.resume(root, a, snap))) window.E20_HOY.start(root, a);
+    },
+    /* Chunks aprendidos en los últimos `days` días, del más reciente al más antiguo. */
+    recentChunks(days = 7) {
+      const today = Util.today(), out = [];
+      for (const [id, d] of Object.entries(Store.state.hoy.learned)) {
+        if (Util.daysBetween(d, today) > days - 1) continue;
+        for (const pool of S30.CHUNK_POOLS) {
+          const it = (D.BLOCKS[pool] || []).find((x) => x.id === id);
+          if (it) { out.push({ ...S30.chunkOf(pool, it, D), date: d }); break; }
+        }
+      }
+      return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    }
+  };
+
   /* ----------------------------------------------------------------- Stats */
   const Stats = {
     streak() { return C.Streak.view(Store.state.streak, Util.today()); },
@@ -1467,6 +1523,7 @@
     render() {
       const v = App.view;
       this.exitAsk = false;
+      if (v === "hoy") { this.lastKey = "hoy"; Hoy.mount(this.root); return; }
       this.root.innerHTML = v === "home" ? this.home() : v === "session" ? this.session() : this.summary();
       if (v === "session") { this.afterSessionRender(); Session.persist(); }
       // Solo vuelve arriba al cambiar de pantalla / ítem, no al responder dentro del mismo ítem.
@@ -1764,11 +1821,21 @@
       return `
       <section class="space-y-6 fade-in">
         ${recoveredBanner}
+        ${this.hoyCard(st)}
+        ${Nube.on ? "" : cloudCard}
+        ${recurring.length ? errorsCard : ""}
+        <details id="mas" class="group rounded-2xl border border-zinc-800 bg-zinc-900/20" ${this.masOpen ? "open" : ""}>
+          <summary class="cursor-pointer select-none list-none px-6 py-4 flex items-center justify-between gap-3">
+            <span><span class="text-sm font-semibold text-zinc-200">Más</span>
+            <span class="block text-xs text-zinc-500">Sesión clásica de 20 min, entrenar en silencio, Skills Lab, nivel, estadísticas, banco de palabras y copia de seguridad</span></span>
+            <span class="text-zinc-500 group-open:rotate-90 transition" aria-hidden="true">›</span>
+          </summary>
+        <div class="space-y-6 px-3 pb-4 sm:px-4">
         <div class="rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900 to-zinc-950 p-6 sm:p-8">
           <div class="flex flex-wrap items-start justify-between gap-6">
             <div class="max-w-md">
-              <p class="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">Sesión diaria · repaso 4 · oído 4 · soltura 12 min</p>
-              <h1 class="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-50">${st.doneToday ? "Sesión de hoy completada." : "Tus 20 minutos de hoy."}</h1>
+              <p class="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">Sesión clásica · repaso 4 · oído 4 · soltura 12 min</p>
+              <h2 class="mt-2 text-xl sm:text-2xl font-semibold tracking-tight text-zinc-50">Sesión clásica de 20 minutos</h2>
               <p class="mt-2 text-sm text-zinc-400 leading-relaxed">${st.doneToday
                 ? "Puedes repetir otra sesión o reforzar un bloque concreto. El repaso espaciado prioriza lo que fallas."
                 : "Un repaso exprés de lo que toca, entrenar el oído con Mark, Sarah y Jake, y la mayor parte del tiempo hablando: el mismo mensaje tres veces, cada vez con más soltura."}</p>
@@ -1782,7 +1849,7 @@
           </div>
           <div class="mt-6 flex flex-wrap items-center gap-4">
             <button data-action="start" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-50 px-6 py-3.5 text-sm font-semibold text-zinc-950 hover:bg-white active:scale-[.99] transition shadow-lg shadow-black/30">
-              ${st.doneToday ? "Nueva sesión de 20 min" : "Empezar sesión de 20 min"} <kbd class="hidden sm:inline font-mono text-[10px] text-zinc-500 border border-zinc-300 rounded px-1">Enter</kbd>
+              Empezar sesión de 20 min
             </button>
             <div class="flex items-center gap-2 text-xs text-zinc-500">Nivel ${levelSwitch}</div>
           </div>
@@ -1790,8 +1857,6 @@
         </div>
 
         ${this.trainCard()}
-
-        ${Nube.on ? "" : cloudCard}
 
         ${c1Hint}
 
@@ -1801,7 +1866,7 @@
 
         ${levelCard}
 
-        ${errorsCard}
+        ${recurring.length ? "" : errorsCard}
 
         <div class="grid gap-6 lg:grid-cols-5">
           <div class="lg:col-span-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-5">
@@ -1869,7 +1934,55 @@
           ${Store.persistent ? "" : `<span class="text-amber-400">⚠ El navegador no permite guardar el progreso (modo privado).</span>`}
           <span id="reset-zone"><button data-action="reset-ask" class="hover:text-rose-400 transition">Reiniciar progreso</button></span>
         </div>
+        </div>
+        </details>
       </section>`;
+    },
+
+    /* Tarjeta principal: la sesión de 30 minutos, la racha y lo de esta semana. */
+    masOpen: false,
+    hoyCard(st) {
+      if (!Hoy.available()) return "";
+      const h = Store.state.hoy, today = Util.today();
+      const doneToday = h.sessions.some((x) => x.date === today);
+      const inRun = !!Hoy.loadRun();
+      const weekDays = new Set(h.sessions.filter((x) => Util.daysBetween(x.date, today) <= 6).map((x) => x.date)).size;
+      const learned = Object.keys(h.learned).length;
+      const week = Hoy.recentChunks(7);
+      const label = inRun ? "Continuar la sesión" : doneToday ? "Otra sesión de 30 min" : "Empezar · 30 min";
+      const blocks = S30.BLOCKS.map((b) => `<li class="flex items-baseline justify-between gap-3 py-1.5">
+          <span class="text-sm text-zinc-200"><span class="font-mono text-xs text-amber-400">${b.n}</span> ${b.title} <span class="text-zinc-500">· ${Util.esc(b.subtitle)}</span></span>
+          <span class="text-xs text-zinc-500 tabular-nums shrink-0">${b.minutes} min</span></li>`).join("");
+      const weekList = week.length
+        ? `<ul class="mt-2 divide-y divide-zinc-800/80">${week.map((c) => `<li class="py-2">
+            <div class="flex items-baseline justify-between gap-2"><span class="text-sm font-semibold text-amber-300">${Util.esc(c.en)}</span><span class="text-[11px] text-zinc-500 shrink-0">${Util.esc(c.tag || c.kind)}</span></div>
+            <p class="text-xs text-zinc-400 leading-relaxed">${Util.esc(c.example || c.inContext)}</p></li>`).join("")}</ul>`
+        : `<p class="mt-2 text-xs text-zinc-500">Aquí aparecerán los chunks que aprendas: llévalos a tus reuniones y clases.</p>`;
+      return `<div class="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-zinc-900 to-zinc-950 p-5 sm:p-8">
+          <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+              <p class="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-400/90">Hoy · 30 minutos</p>
+              <h1 class="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-50">${doneToday ? "Sesión de hoy hecha ✓" : "Tus 30 minutos de hoy"}</h1>
+            </div>
+            <div class="text-right shrink-0"><div class="text-[11px] uppercase tracking-wider text-zinc-500">Racha</div>
+              <div class="flex items-baseline justify-end gap-1"><span class="text-3xl font-semibold tabular-nums ${st.current ? "text-amber-400" : "text-zinc-600"}">${st.current}</span><span class="text-xs text-zinc-500">${st.current === 1 ? "día" : "días"}</span></div></div>
+          </div>
+          <ul class="mt-3 border-y border-zinc-800/80 py-1.5">${blocks}</ul>
+          <button data-action="hoy-start" class="mt-4 w-full inline-flex items-center justify-center rounded-xl bg-amber-400 px-6 py-3.5 text-base font-semibold text-zinc-950 hover:bg-amber-300 active:scale-[.99] transition">${label}</button>
+          <label class="mt-3 flex items-start gap-3 cursor-pointer select-none">
+            <input type="checkbox" data-action="hoy-aloud" class="mt-1 h-4 w-4 accent-amber-400" ${h.speakAloud ? "checked" : ""}>
+            <span class="text-sm text-zinc-300">Dilo también en voz alta <span class="block text-xs text-zinc-500">Después de escribir, lo dices. Unos segundos más por ejercicio.</span></span>
+          </label>
+          <div class="mt-4 grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2"><div class="text-lg font-semibold tabular-nums text-zinc-100">${weekDays}<span class="text-xs text-zinc-500">/5</span></div><div class="text-[11px] text-zinc-500">días esta semana</div></div>
+            <div class="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2"><div class="text-lg font-semibold tabular-nums text-zinc-100">${learned}</div><div class="text-[11px] text-zinc-500">chunks aprendidos</div></div>
+            <div class="rounded-xl border border-zinc-800 bg-zinc-950/60 py-2"><div class="text-lg font-semibold tabular-nums text-zinc-100">${st.best}</div><div class="text-[11px] text-zinc-500">mejor racha</div></div>
+          </div>
+          <div class="mt-5">
+            <h2 class="text-sm font-semibold text-zinc-200">Lo de esta semana <span class="font-normal text-zinc-500">· para tus reuniones y clases</span></h2>
+            ${weekList}
+          </div>
+        </div>`;
     },
 
     /* ---- SESSION ---- */
@@ -2999,6 +3112,7 @@
       Speech.init();
       this.bind();
       if (Session.restore()) this.view = "session";
+      else if (Hoy.available() && Hoy.loadRun()) this.view = "hoy"; // iOS cerró la app a mitad de sesión
       Views.render();
       this.registerSW();
       Sync.init();
@@ -3114,6 +3228,7 @@
         const a = el.dataset.action;
         switch (a) {
           case "start": Session.start("full"); break;
+          case "hoy-start": if (Hoy.available()) this.go("hoy"); break;
           case "drill": Session.start("drill", el.dataset.block); break;
           case "choose": Session.choose(Number(el.dataset.idx)); break;
           case "lchoose": Session.answerListening(Number(el.dataset.q), Number(el.dataset.idx)); break;
@@ -3208,9 +3323,13 @@
         else { const msg = document.getElementById("word-msg"); if (msg) msg.textContent = "Esa palabra ya está en tu banco (o falta el significado)."; }
       });
 
+      // «Más» se queda abierto al volver a pintar el inicio (p. ej. tras importar una copia).
+      root.addEventListener("toggle", (e) => { if (e.target.id === "mas") Views.masOpen = e.target.open; }, true);
+
       root.addEventListener("change", (e) => {
         const el = e.target;
         if (el.dataset.action === "toggle-tts") { Store.state.settings.tts = el.checked; Store.save(); }
+        if (el.dataset.action === "hoy-aloud") { Store.state.hoy.speakAloud = el.checked; Store.save(); }
         if (el.dataset.action === "toggle-produce") { Store.state.settings.produceFirst = el.checked; Store.save(); }
         if (el.dataset.action === "voice") { Store.state.settings.voice = el.value; Store.save(); Speech.say("Hi! This is how I sound.", { lang: el.value }); }
         if (el.dataset.action === "check" && Session.s) { Session.s.current.checks[Number(el.dataset.idx)] = el.checked; Session.persist(); }
@@ -3248,7 +3367,7 @@
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         const tag = e.target.tagName;
         const typing = tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT";
-        if (this.view === "home" && e.key === "Enter" && !typing && tag !== "BUTTON") { e.preventDefault(); Session.start("full"); return; }
+        if (this.view === "home" && e.key === "Enter" && !typing && tag !== "BUTTON" && tag !== "SUMMARY") { e.preventDefault(); if (Hoy.available()) this.go("hoy"); else Session.start("full"); return; }
         if (this.view !== "session" || !Session.s) return;
         // Con la confirmación de salida abierta: Esc la cierra y Enter activa el botón enfocado.
         if (Views.exitAsk) { if (e.key === "Escape") { e.preventDefault(); Views.hideExitAsk(); } return; }

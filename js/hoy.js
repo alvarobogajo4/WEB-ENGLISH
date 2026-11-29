@@ -1,16 +1,22 @@
-/* Prototipo de la sesión de 30 minutos (fase 1): pantalla.
- * Guarda su progreso en localStorage con la clave e20_proto_v1, separada de la app
- * (e20_c1_v1): probar el prototipo no cambia tu progreso real. */
+/* =============================================================================
+ * English 20 Minutes — «Hoy»: pantalla de la sesión de 30 minutos
+ * -----------------------------------------------------------------------------
+ * Pinta la sesión que construye js/sesion30.js (Aprende · Practica · Repasa ·
+ * Para esta semana). No guarda nada por su cuenta: todo pasa por un adaptador
+ * que le da la app (js/app.js), para que el progreso sea el de siempre:
+ *   adapter.view()                    → { items, learned, sessions, speakAloud }
+ *   adapter.answer(step, q, example)  → guarda la respuesta (SM-2 + errores)
+ *   adapter.finish(session, results)  → cierra la sesión (chunks aprendidos, racha)
+ *   adapter.exit()                    → vuelve al inicio
+ *   adapter.saveRun(snap) / clearRun() → posición en curso (si iOS cierra la app,
+ *                                        al volver se continúa en el mismo paso)
+ * Estilos en css/hoy.css (todo bajo .hoy).
+ * ========================================================================== */
 (function () {
   "use strict";
   const C = window.E20_CORE, D = window.E20_DATA, S = window.E20_S30;
-  const KEY = "e20_proto_v1";
-  const app = document.getElementById("app");
 
-  const load = () => { try { return S.normalize(JSON.parse(localStorage.getItem(KEY) || "null")); } catch { return S.blank(); } };
-  const save = (st) => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* modo privado: sigue sin guardar */ } };
-
-  /* h("div.clase", { onclick }, hijos…) — el texto siempre va como textContent (sin HTML inyectado). */
+  /* h("div.clase", { onclick }, hijos…) — el texto siempre va como textContent. */
   function h(sel, attrs, ...kids) {
     const [tag, ...cls] = sel.split(".");
     const el = document.createElement(tag || "div");
@@ -26,7 +32,6 @@
   }
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-  /* Frase con el hueco resaltado (o con una expresión resaltada). */
   function sentenceEl(text, highlight) {
     if (highlight) {
       const i = text.toLowerCase().indexOf(highlight.toLowerCase());
@@ -36,48 +41,40 @@
     return h("p.sentence", parts[0], parts.length > 1 ? h("span.gap", "_____") : null, parts.slice(1).join("___"));
   }
 
-  let state = load();
-  let run = null; // { session, i, results, blockStart, stepStart, tick }
+  let root = null, A = null, run = null;
+  const speakAloud = () => !!A.view().speakAloud;
 
-  /* ------------------------------------------------------------ Inicio */
-  function home() {
-    stopClock();
-    const last = state.sessions[state.sessions.length - 1];
-    const learned = Object.keys(state.learned).length;
-    app.replaceChildren(
-      h("section.hero",
-        h("p.eyebrow", "Prototipo · fase 1"),
-        h("h1", "Tus 30 minutos de hoy"),
-        h("p.muted", "Aprendes 3 chunks nuevos, los practicas escribiendo y repasas lo que toca. Lo hablado, en tus reuniones y clases.")),
-      h("ol.plan", S.BLOCKS.map((b) => h("li",
-        h("span.num", String(b.n)),
-        h("div", h("strong", b.title), h("span.muted.small", b.subtitle)),
-        h("span.min", `${b.minutes} min`)))),
-      h("label.toggle",
-        h("input", { type: "checkbox", checked: state.speakAloud, onchange: (e) => { state.speakAloud = e.target.checked; save(state); } }),
-        h("span", h("strong", "Dilo también en voz alta"), h("span.muted.small", "Después de escribir, lo dices. Unos segundos más por ejercicio."))),
-      h("button.primary", { onclick: start }, "Empezar"),
-      h("p.muted.small.center", last
-        ? `Última sesión: ${last.date} · ${last.ok}/${last.total} bien · ${learned} chunks aprendidos`
-        : "El prototipo guarda su progreso aparte: no cambia el de la app."),
-      h("p.small.center", h("a", { href: "./" }, "Volver a la app actual"))
-    );
+  /* ------------------------------------------------------------ Entrada */
+  function start(el, adapter) {
+    root = el; A = adapter;
+    const today = C.Util.today();
+    const session = S.build(D, A.view(), today, C);
+    begin({ session, today, i: 0, results: [], shownBlock: null });
   }
 
-  /* ------------------------------------------------------------ Sesión */
-  function start() {
-    const today = C.Util.today();
-    const session = S.build(D, state, today, C);
-    run = { session, today, i: 0, results: [], blockStart: Date.now(), stepStart: Date.now(), shownBlock: null };
+  /* Continúa una sesión guardada (mismo día). Devuelve false si no es válida. */
+  function resume(el, adapter, snap) {
+    if (!snap || snap.today !== C.Util.today() || !snap.session || !Array.isArray(snap.session.steps) || !(snap.i < snap.session.steps.length)) return false;
+    root = el; A = adapter;
+    begin({ session: snap.session, today: snap.today, i: snap.i, results: Array.isArray(snap.results) ? snap.results : [], shownBlock: null });
+    return true;
+  }
+
+  function begin(r) {
+    stop();
+    run = { ...r, blockStart: Date.now(), stepStart: Date.now() };
     run.tick = setInterval(updateClock, 1000);
     step();
   }
-  function stopClock() { if (run && run.tick) clearInterval(run.tick); }
+  function stop() { if (run && run.tick) clearInterval(run.tick); }
+  function persist() { A.saveRun({ session: run.session, today: run.today, i: run.i, results: run.results }); }
+  function leave() { stop(); run = null; A.clearRun(); A.exit(); }
 
   function updateClock() {
-    const el = document.getElementById("clock");
+    const el = root && root.querySelector("#hoy-clock");
     if (!el || !run) return;
     const cur = run.session.steps[run.i];
+    if (!cur) return;
     const secs = (Date.now() - run.blockStart) / 1000, max = S.blockSeconds(cur.block);
     el.textContent = `${mmss(secs)} / ${mmss(max)}`;
     el.classList.toggle("over", secs > max);
@@ -86,30 +83,30 @@
   function frame(cur, body) {
     const b = S.BLOCKS.find((x) => x.key === cur.block);
     const pct = Math.round((run.i / run.session.steps.length) * 100);
-    app.replaceChildren(
-      h("div.topbar",
-        h("button.ghost", { onclick: () => { if (confirm("¿Salir de la sesión? Lo respondido ya está guardado.")) home(); }, "aria-label": "Salir" }, "✕"),
-        h("span.chip", `${b.n} · ${b.title}`),
-        h("span.clock", { id: "clock" }, "")),
-      h("div.bar", h("span", { style: `width:${pct}%` })),
-      h("section.card.fade", body)
-    );
+    const exit = h("button.ghost", { "aria-label": "Salir de la sesión", onclick: () => {
+      if (confirm("¿Salir de la sesión? Lo que has respondido ya está guardado.")) leave();
+    } }, "✕");
+    root.replaceChildren(h("div.hoy",
+      h("div.topbar", exit, h("span.chip", `${b.n} · ${b.title}`), h("span.clock", { id: "hoy-clock" }, "")),
+      h("div.bar", { role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" }, h("span", { style: `width:${pct}%` })),
+      h("section.card.fade", body)));
     updateClock();
-    const first = app.querySelector("input[type=text], textarea");
+    window.scrollTo({ top: 0 });
+    const first = root.querySelector("input[type=text], textarea");
     if (first) first.focus({ preventScroll: true });
   }
 
   function step() {
     const cur = run.session.steps[run.i];
-    if (!cur) return home();
+    if (!cur) return leave();
+    persist();
     if (run.shownBlock !== cur.block) {
       run.shownBlock = cur.block;
       run.blockStart = Date.now();
       return blockIntro(cur);
     }
     run.stepStart = Date.now();
-    const R = RENDER[cur.type];
-    frame(cur, R(cur));
+    frame(cur, RENDER[cur.type](cur));
   }
 
   function blockIntro(cur) {
@@ -124,15 +121,14 @@
     ]);
   }
 
-  /* Guarda la respuesta y pasa al siguiente paso. */
-  function answer(cur, q) {
-    const secs = Math.round((Date.now() - run.stepStart) / 1000);
+  /* Guarda la respuesta. example = { given, expected } si falla (para «Tus errores recurrentes»). */
+  function answer(cur, q, example = null) {
+    const secs = Math.min(600, Math.round((Date.now() - run.stepStart) / 1000));
     run.results.push({ id: cur.srs, type: cur.type, q, secs });
-    if (cur.srs && q != null) { state = S.record(state, cur.srs, q, run.today, C); save(state); }
+    if (cur.srs && q != null) A.answer(cur, q, q < 3 ? example : null);
   }
   function next() { run.i++; step(); }
 
-  /* Bloque de feedback común: ✓ / ✗, la respuesta, la regla y (opcional) «dilo en voz alta». */
   function feedback(ok, { answer: ans, why, model, extra } = {}) {
     return h("div.fb" + (ok === true ? ".ok" : ok === false ? ".ko" : ""),
       ok === true ? h("p.fbh", "✓ Bien") : ok === false ? h("p.fbh", "✗ No es así") : null,
@@ -140,9 +136,13 @@
       model ? h("p", h("span.muted", "Un nativo diría: "), h("em", model)) : null,
       why ? h("p.small", why) : null,
       extra || null,
-      state.speakAloud && ok !== false ? h("p.small.aloud", "🔊 Ahora dilo en voz alta, una vez, a ritmo normal.") : null);
+      speakAloud() && ok !== false ? h("p.small.aloud", "🔊 Ahora dilo en voz alta, una vez, a ritmo normal.") : null);
   }
-  const contBtn = (label = "Continuar") => h("button.primary", { onclick: next }, label);
+  const contBtn = (label = "Continuar") => {
+    const b = h("button.primary", { onclick: next }, label);
+    setTimeout(() => b.focus({ preventScroll: true }), 0); // Enter = continuar
+    return b;
+  };
 
   const RENDER = {
     card(cur) {
@@ -158,13 +158,12 @@
     },
 
     choose(cur) {
-      const box = h("div.opts");
-      const out = h("div");
+      const box = h("div.opts"), out = h("div");
       cur.options.forEach((o) => box.append(h("button.opt", { onclick: (e) => {
         const ok = o === cur.answer;
         box.querySelectorAll("button").forEach((b) => { b.disabled = true; if (b.textContent === cur.answer) b.classList.add("right"); });
         if (!ok) e.currentTarget.classList.add("wrong");
-        answer(cur, S.quality({ correct: ok }));
+        answer(cur, S.quality({ correct: ok }), { given: o, expected: cur.answer });
         out.replaceChildren(feedback(ok, { answer: ok ? null : cur.answer, why: cur.why }), contBtn());
       } }, o)));
       return [h("p.prompt", cur.prompt), sentenceEl(cur.sentence, cur.highlight), box, out];
@@ -174,40 +173,40 @@
 
     gapType(cur) {
       let hinted = false;
-      const input = h("input", { type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: "Escribe aquí", "aria-label": "Tu respuesta" });
-      const hint = h("div");
-      const out = h("div");
+      const input = h("input", { type: "text", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", placeholder: "Escribe aquí", "aria-label": "Tu respuesta", lang: "en" });
+      const hint = h("div"), out = h("div");
       const check = () => {
         if (!input.value.trim()) return input.focus();
         const ok = C.Answer.accepts(input.value, cur.accepted);
         input.disabled = true; actions.remove(); hint.remove();
-        const q = S.quality({ correct: ok, hinted });
-        answer(cur, q);
+        answer(cur, S.quality({ correct: ok, hinted }), { given: input.value.trim(), expected: cur.answer });
         const extra = ok ? null : h("button.link", { onclick: () => {
           // «Lo mío también vale»: otra forma correcta que el contenido no tenía prevista.
           run.results[run.results.length - 1].q = 3;
-          state = S.record(state, cur.srs, 3, run.today, C); save(state); next();
+          A.answer(cur, 3, null);
+          next();
         } }, "Lo mío también es correcto");
         out.replaceChildren(feedback(ok, { answer: ok && !cur.model ? null : cur.answer, model: cur.model, why: cur.why, extra }), contBtn());
       };
-      input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } });
       const actions = h("div.row",
         h("button.primary", { onclick: check }, "Comprobar"),
         cur.hintOptions ? h("button.secondary", { onclick: (e) => {
           hinted = true; e.currentTarget.remove();
           hint.replaceChildren(h("p.small.muted", "Pista (la nota baja un poco):"), h("div.chips", cur.hintOptions.map((o) => h("span.pill", o))));
+          input.focus();
         } }, "Ver opciones") : null);
       return [h("p.prompt", cur.prompt), cur.source ? h("p.source", cur.source) : null, sentenceEl(cur.sentence), input, hint, actions, out];
     },
 
     produce(cur) {
       let tries = 0;
-      const ta = h("textarea", { rows: "3", autocapitalize: "sentences", spellcheck: "false", placeholder: "Escribe tu frase", "aria-label": "Tu frase" });
+      const ta = h("textarea", { rows: "3", autocapitalize: "sentences", spellcheck: "false", placeholder: "Escribe tu frase", "aria-label": "Tu frase", lang: "en" });
       const out = h("div");
       const grade = () => h("div",
         h("p.small.muted", "Compárate con el modelo: ¿lo tuyo es igual de correcto y natural?"),
         h("div.grade", [["wrong", "No era así"], ["almost", "Casi"], ["ok", "Igual de bien"]].map(([v, l]) =>
-          h("button.secondary", { onclick: () => { answer(cur, S.quality({ verdict: v })); next(); } }, l))));
+          h("button.secondary", { onclick: () => { answer(cur, S.quality({ verdict: v }), { given: ta.value.trim(), expected: cur.model }); next(); } }, l))));
       const check = () => {
         if (!ta.value.trim()) return ta.focus();
         tries++;
@@ -218,10 +217,10 @@
         }
         ta.disabled = true; btn.remove();
         out.replaceChildren(
-          h("div.fb" + (used ? ".ok" : ".ko"), h("p.fbh", used ? `✓ Has usado la expresión` : `Esta vez no ha salido «${cur.target}»`),
+          h("div.fb" + (used ? ".ok" : ".ko"), h("p.fbh", used ? "✓ Has usado la expresión" : `Esta vez no ha salido «${cur.target}»`),
             h("p", h("span.muted", "Un nativo diría: "), h("em", cur.model)),
             cur.why ? h("p.small", cur.why) : null,
-            state.speakAloud && used ? h("p.small.aloud", "🔊 Ahora dilo en voz alta, una vez, a ritmo normal.") : null),
+            speakAloud() && used ? h("p.small.aloud", "🔊 Ahora dilo en voz alta, una vez, a ritmo normal.") : null),
           grade());
       };
       const btn = h("button.primary", { onclick: check }, "Comprobar");
@@ -235,7 +234,7 @@
         const ok = i === right;
         box.querySelectorAll("button").forEach((b, k) => { b.disabled = true; if (k === right) b.classList.add("wrong"); });
         if (!ok) e.currentTarget.classList.add("picked");
-        answer(cur, S.quality({ correct: ok }));
+        answer(cur, S.quality({ correct: ok }), { given: C.Train.core(t), expected: cur.wrong });
         out.replaceChildren(feedback(ok, { answer: C.Train.fixed(cur.sentence, cur.wrong, cur.fix), why: cur.why }), contBtn());
       } }, t)));
       return [h("p.prompt", cur.prompt), box, out];
@@ -250,9 +249,10 @@
       order.forEach((k) => pool.append(h("button.tok", { onclick: (e) => {
         picked.push(k); e.currentTarget.disabled = true; redraw();
         if (picked.length === toks.length) {
-          const ok = C.Train.orderOk(picked.map((x) => toks[x]), cur.sentence, cur.alt);
+          const said = picked.map((x) => toks[x]);
+          const ok = C.Train.orderOk(said, cur.sentence, cur.alt);
           pool.remove(); undo.remove();
-          answer(cur, S.quality({ correct: ok }));
+          answer(cur, S.quality({ correct: ok }), { given: said.join(" "), expected: cur.sentence });
           out.replaceChildren(feedback(ok, { answer: ok ? null : cur.sentence, why: cur.why }), contBtn());
         }
       } }, toks[k])));
@@ -266,7 +266,7 @@
     close(cur) {
       const res = run.results.filter((r) => r.q != null);
       const ok = res.filter((r) => r.q >= 3).length, first = res.filter((r) => r.q >= 5).length;
-      const mins = Math.round(run.results.reduce((a, r) => a + r.secs, 0) / 60);
+      const mins = Math.round(run.results.reduce((a, r) => a + (r.secs || 0), 0) / 60);
       return [
         h("p.eyebrow", "Hoy"),
         h("div.stats",
@@ -274,14 +274,12 @@
           h("div", h("strong", String(first)), h("span.small.muted", "a la primera")),
           h("div", h("strong", `${mins} min`), h("span.small.muted", "de práctica"))),
         h("h2", "Llévate esto a tu próxima reunión o clase"),
-        h("p.muted.small", "Intenta usar al menos uno. Después, en el apunte rápido (fase 3), marcarás cuál te salió."),
+        h("p.muted.small", "Intenta usar al menos uno. Los tienes también en la pantalla de inicio, en «Lo de esta semana»."),
         h("ul.carry", cur.carry.map((c) => h("li", h("strong", c.en), h("span.small.muted", c.tag || c.kind), h("p.small", c.example || c.inContext)))),
-        h("button.primary", { onclick: () => {
-          state = S.finish(state, run.session, run.results, run.today); save(state); stopClock(); home();
-        } }, "Terminar")
+        h("button.primary", { onclick: () => { A.finish(run.session, run.results); leave(); } }, "Terminar")
       ];
     }
   };
 
-  home();
+  window.E20_HOY = { start, resume, stop };
 })();

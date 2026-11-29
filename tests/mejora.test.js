@@ -62,7 +62,7 @@ test("State v5: guarda producciones válidas y descarta las rotas", () => {
       { date: "mal", text: "x" }, { date: "2026-11-13", text: "  " }, null
     ]
   });
-  assert.equal(s.version, 7);
+  assert.equal(s.version, 8);
   assert.equal(s.productions.length, 1);
   assert.equal(s.productions[0].reviewed, false);
 });

@@ -314,11 +314,11 @@
   const str = (v, max = 300) => (typeof v === "string" ? v.slice(0, max) : "");
 
   const State = {
-    VERSION: 7,
+    VERSION: 8,
     VOICES: ["en-GB", "en-US", "en-AU"],
     fresh() {
       return {
-        version: 7,
+        version: 8,
         streak: { current: 0, best: 0, lastDate: null },
         items: {},       // id → registro SM-2 (ver SRS)
         errors: {},      // patrón → registro de errores (ver Errors)
@@ -332,6 +332,7 @@
         plan: null,        // último plan del día de /plan-del-dia: { fecha, tips, topics }
         personal: [],      // ejercicios personalizados de los planes (zona «Para ti»), ver Plan
         fixes: [],         // tus errores corregidos por la IA, convertidos en repaso (ver Fix)
+        hoy: { learned: {}, sessions: [], speakAloud: false }, // sesión de 30 min (js/sesion30.js): chunk → día en que se aprendió
         settings: { tts: true, voice: "en-GB", level: "b2", lastExport: null, produceFirst: true, synced: [] }
       };
     },
@@ -385,6 +386,24 @@
       };
     },
 
+    /* Sesión de 30 minutos: chunks aprendidos (id → fecha), resumen de cada sesión
+     * { date, total, ok, first, secs } y el ajuste «Dilo también en voz alta». */
+    MAX_HOY_SESSIONS: 400,
+    normalizeHoy(h) {
+      const out = { learned: {}, sessions: [], speakAloud: false };
+      if (!isObj(h)) return out;
+      if (isObj(h.learned)) {
+        for (const [id, d] of Object.entries(h.learned)) if (/^[A-Za-z0-9_-]{1,40}$/.test(id) && isDate(d)) out.learned[id] = d;
+      }
+      if (Array.isArray(h.sessions)) {
+        out.sessions = h.sessions.filter((x) => isObj(x) && isDate(x.date))
+          .map((x) => ({ date: x.date, total: nonNeg(x.total), ok: nonNeg(x.ok), first: nonNeg(x.first), secs: nonNeg(x.secs) }))
+          .slice(-State.MAX_HOY_SESSIONS);
+      }
+      out.speakAloud = h.speakAloud === true;
+      return out;
+    },
+
     normalizeGym(g) {
       const last = {};
       if (isObj(g) && isObj(g.last)) {
@@ -424,8 +443,9 @@
       const st = isObj(parsed.streak) ? parsed.streak : {};
       return {
         ...base,
-        version: 7,
+        version: 8,
         gym: State.normalizeGym(parsed.gym),
+        hoy: State.normalizeHoy(parsed.hoy),
         plan: Plan.normalizeStored(parsed.plan),
         personal: Array.isArray(parsed.personal) ? parsed.personal.map((it) => Plan.cleanItem(it)).filter(Boolean).slice(-Plan.MAX_ITEMS) : [],
         fixes: Array.isArray(parsed.fixes) ? parsed.fixes.map(Fix.clean).filter(Boolean).slice(-Fix.MAX) : [],

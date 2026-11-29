@@ -1,0 +1,77 @@
+/* «Hoy» — sesión de 30 minutos (js/hoy.js). Todo bajo .hoy para convivir con
+ * Tailwind sin pisarse. Sin dependencias externas: funciona sin conexión. */
+.hoy {
+  --bg: #09090b; --panel: #18181b; --line: #27272a; --text: #e4e4e7; --muted: #a1a1aa;
+  --accent: #fbbf24; --ok: #34d399; --ko: #f87171; --ok-bg: rgba(52, 211, 153, .1); --ko-bg: rgba(248, 113, 113, .1);
+  --radius: 14px;
+  max-width: 560px; margin: 0 auto; color: var(--text); font-size: 16px; line-height: 1.5;
+}
+.hoy h2 { font-size: 21px; line-height: 1.3; margin: 4px 0 10px; font-weight: 600; }
+.hoy p { margin: 0 0 10px; }
+.hoy .muted { color: var(--muted); }
+.hoy .small { font-size: 14px; }
+.hoy .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-bottom: 4px; font-weight: 600; }
+
+.hoy button { font: inherit; color: inherit; cursor: pointer; border-radius: 12px; min-height: 48px; -webkit-tap-highlight-color: transparent; }
+.hoy button:disabled { cursor: default; }
+.hoy button:focus-visible, .hoy input:focus-visible, .hoy textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hoy .primary { width: 100%; background: var(--accent); color: #18181b; border: 0; font-weight: 600; margin: 8px 0; padding: 0 16px; }
+.hoy .secondary { background: var(--panel); border: 1px solid var(--line); padding: 0 14px; flex: 1; }
+.hoy .ghost { background: none; border: 0; color: var(--muted); min-height: 40px; width: 40px; font-size: 18px; }
+.hoy .link { background: none; border: 0; color: var(--accent); min-height: 40px; padding: 0; text-decoration: underline; }
+.hoy .row { display: flex; gap: 8px; align-items: center; }
+.hoy .row .primary { flex: 2; }
+
+.hoy .topbar { display: flex; align-items: center; gap: 8px; margin: -8px 0 8px; }
+.hoy .chip { flex: 1; font-size: 14px; font-weight: 600; }
+.hoy .clock { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); }
+.hoy .clock.over { color: var(--accent); }
+.hoy .bar { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; margin-bottom: 16px; }
+.hoy .bar span { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+
+.hoy .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 16px; }
+.hoy .prompt { color: var(--muted); font-size: 15px; }
+.hoy .sentence { font-size: 19px; line-height: 1.45; }
+.hoy .gap { color: var(--accent); letter-spacing: .05em; }
+.hoy mark { background: rgba(251, 191, 36, .2); color: var(--text); border-radius: 4px; padding: 0 2px; }
+.hoy .source { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 16px; }
+.hoy .chunk { font-size: 26px; color: var(--accent); margin: 6px 0 8px; }
+.hoy .ex { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.hoy .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 2px; }
+.hoy .pills, .hoy .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.hoy .pill { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--muted); }
+.hoy .pill.alt { color: var(--accent); border-color: rgba(251, 191, 36, .4); }
+
+/* 17 px o más: Safari en iPhone no hace zoom al tocar el campo. */
+.hoy input[type=text], .hoy textarea { width: 100%; font: inherit; font-size: 17px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 6px 0; }
+.hoy textarea { resize: vertical; }
+.hoy input:disabled, .hoy textarea:disabled { opacity: .75; }
+
+.hoy .opts { display: grid; gap: 8px; margin: 10px 0; }
+.hoy .opt { background: var(--bg); border: 1px solid var(--line); text-align: left; padding: 10px 14px; }
+.hoy .opt.right { border-color: var(--ok); background: var(--ok-bg); }
+.hoy .opt.wrong, .hoy .tok.wrong { border-color: var(--ko); background: var(--ko-bg); }
+.hoy .tok.picked { border-color: var(--muted); }
+.hoy .tokens { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.hoy .tok { background: var(--bg); border: 1px solid var(--line); padding: 0 12px; min-height: 44px; }
+.hoy .tok:disabled:not(.wrong):not(.picked) { opacity: .35; }
+.hoy .built { min-height: 56px; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+
+.hoy .fb { border-radius: 12px; padding: 12px 14px; margin: 12px 0 4px; border: 1px solid var(--line); }
+.hoy .fb.ok { border-color: rgba(52, 211, 153, .5); background: var(--ok-bg); }
+.hoy .fb.ko { border-color: rgba(248, 113, 113, .5); background: var(--ko-bg); }
+.hoy .fbh { font-weight: 600; margin-bottom: 6px; }
+.hoy .aloud { color: var(--accent); margin: 6px 0 0; }
+.hoy .grade { display: flex; gap: 8px; margin-top: 6px; }
+.hoy .grade button { font-size: 15px; }
+
+.hoy .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 18px; }
+.hoy .stats div { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+.hoy .stats strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.hoy .carry { list-style: none; padding: 0; margin: 0 0 8px; }
+.hoy .carry li { border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; }
+.hoy .carry strong { color: var(--accent); }
+
+.hoy .fade { animation: hoy-fade .2s ease-out both; }
+@keyframes hoy-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hoy .fade { animation: none; } .hoy .bar span { transition: none; } }

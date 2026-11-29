@@ -38,7 +38,7 @@ test("Plan: el modelo debe usar la expresión pedida", () => {
 
 test("State v7: plan y ejercicios personales se conservan y se limpian", () => {
   const s = State.normalize({ items: {}, plan: { fecha: "2026-11-15", tips: [{ titulo: "a", texto: "b" }], topics: [] }, personal: [gap(), { basura: 1 }] });
-  assert.equal(s.version, 7);
+  assert.equal(s.version, 8);
   assert.equal(s.plan.tips.length, 1);
   assert.equal(s.personal.length, 1);
   assert.deepEqual(State.normalize({ items: {} }).personal, []);

@@ -18,18 +18,22 @@ Cada bloque tiene un reloj de referencia. Si se acaba el tiempo, el bloque no se
 
 **Fuera de la app** (donde se gana el tiempo de verdad): 20–30 minutos diarios escuchando podcasts o series en inglés australiano o británico sobre temas que te gusten, y una conversación real a la semana (un profesor nativo, o tu 1:1 con Mark preparado con `/fluidez-activa`).
 
-## Prototipo: sesión de 30 minutos centrada en ejercicios (rediseño, fase 1)
+## Hoy: la sesión de 30 minutos (la principal desde diciembre de 2026)
 
-`prototipo.html` es la sesión nueva que se está probando. No cambia nada de la app actual y guarda su progreso aparte (clave `e20_proto_v1`), así que probarla no toca tu progreso.
+Al abrir la app, la tarjeta **«Hoy»** tiene un solo botón. La sesión está centrada en **ejercicios**: la práctica oral la cubren tus clases y tus reuniones en inglés, y la app te prepara para ellas.
 
 | Bloque | Min | Qué haces |
 |---|---|---|
 | **1 · Aprende** | 10 | 3 chunks nuevos al día (un conector, un phrasal verb y una expresión): tarjeta con significado y ejemplos, reconocerlo con opciones y escribir una frase tuya con él |
 | **2 · Practica** | 12 | 10 ejercicios con lo de estas dos semanas: ¿qué función cumple el conector?, une las frases, hueco escrito, reformular, encontrar el error y ordenar |
 | **3 · Repasa** | 6 | Repaso espaciado (SM-2) escribiendo, sin opciones delante; ver las opciones es una pista que baja la nota |
-| **4 · Para esta semana** | 2 | Los 3 chunks que te llevas a tu próxima reunión o clase |
+| **4 · Para esta semana** | 2 | Los 3 chunks que te llevas a tu próxima reunión o clase (también en el inicio, en «Lo de esta semana») |
 
-La práctica oral la cubren las clases y las reuniones; la opción «Dilo también en voz alta» añade un paso hablado tras cada respuesta. Lógica en `js/sesion30.js` (probada en `tests/sesion30.test.js`); pantalla en `js/proto-ui.js`, con estilos propios que funcionan sin conexión.
+- Usa el **progreso de siempre**: el repaso espaciado y «Tus errores recurrentes» son los mismos que en el resto de la app, y todo va a la nube si está activada. Cuenta para la racha.
+- Si iOS cierra la app a mitad de sesión, al volver ese mismo día sigues en el mismo paso.
+- «Dilo también en voz alta» (opcional) añade un paso hablado tras cada respuesta.
+- El resto de la app (sesión clásica de 20 min, Entrenar en silencio, Skills Lab, nivel, estadísticas, banco y copia de seguridad) sigue igual, en **«Más»**.
+- Código: lógica en `js/sesion30.js` (probada en `tests/sesion30.test.js`), pantalla en `js/hoy.js`, estilos en `css/hoy.css` (sin dependencias externas). Datos en `state.hoy`: `{ learned: { id: fecha }, sessions: [{ date, total, ok, first, secs }], speakAloud }`.
 
 ## Nivel B2 / C1
 
@@ -285,7 +289,7 @@ Clave `e20_c1_v1`. Se mantiene desde la v1 y cada versión migra la anterior, as
 
 ```js
 {
-  version: 6,
+  version: 8,
   streak:      { current, best, lastDate },
   items:       { "MM-007": { ef, reps, interval, due, seen, correct, lapses, lastSeen } }, // SM-2
   errors:      { "g:Present perfect": { label, n, ok, run, last, lastOk, dates, examples } },
@@ -296,6 +300,7 @@ Clave `e20_c1_v1`. Se mantiene desde la v1 y cada versión migra la anterior, as
   delivery:    [{ date, secs, words, wpm, fillers, authority, social }],
   productions: [{ date, id, scenario, brief, text, spoken, secs, wpm, score, social }], // últimos 30 retos y frases de «Úsalo»
   gym:         { last: { connectors: "YYYY-MM-DD", … } },          // último día de cada zona del Skills Lab
+  hoy:         { learned: { "CN-001": "YYYY-MM-DD" }, sessions: [{ date, total, ok, first, secs }], speakAloud }, // sesión de 30 min
   settings:    { tts, voice: "en-GB" | "en-US" | "en-AU", level: "b2" | "c1", lastExport, produceFirst, synced }
 }
 ```
