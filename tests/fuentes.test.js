@@ -104,3 +104,36 @@ test("Texto completo (partes 2 y 3): 8 huecos en orden, con fuente; la tanda es 
   const mixed = S.buildTopic(D, null, "2026-12-01", C, "uoe", null).steps.filter((x) => x.srs);
   assert.ok(!mixed.some((x) => x.type === "cloze"), "una tanda mezclada no mete textos completos");
 });
+
+/* ---------------------------------------------------------------- Gramática (revisión de noviembre de 2026) */
+const all = (p) => D.BLOCKS[p];
+const find = (id) => ["grammar", "errorSpot", "wordOrder"].flatMap(all).find((it) => it.id === id);
+
+test("Gramática, «Encuentra el error» y «Ordena la frase»: los 129 ítems citan Cambridge (Grammar Today o Dictionary)", () => {
+  const items = ["grammar", "errorSpot", "wordOrder"].flatMap(all);
+  assert.equal(items.length, 129);
+  for (const it of items) {
+    assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
+    for (const r of it.ref) assert.match(r.url, /^https:\/\/dictionary\.cambridge\.org\/(grammar\/british-grammar|dictionary\/english)\//, it.id);
+  }
+});
+
+test("Revisión de gramática: ya no hay opciones que también eran correctas", () => {
+  const gone = { "G-004": "will present", "G-005": "am sharing", "G-014": "will roll out", "G-033": "had", "G-044": "said to",
+    "G-048": "will meet", "G-055": "'ll have presented", "G-056": "am always checking" };
+  for (const [id, opt] of Object.entries(gone)) assert.ok(!find(id).options.includes(opt), `${id} aún tiene «${opt}»`);
+  assert.match(find("G-003").sentence, /since Monday/, "con since Monday, «worked» ya no vale");
+  assert.match(find("G-007").sentence, /would be able to/, "con would, «have» ya no vale");
+});
+
+test("Revisión: «Encuentra el error» siempre tiene un error real y «Ordena la frase» acepta los otros órdenes correctos", () => {
+  const es = find("ES-022");
+  assert.equal(es.wrong, "carpet");
+  assert.ok(C.Train.spotIndex(es.sentence, es.wrong) >= 0);
+  assert.ok(!/said to me\)\.?$/.test(find("ES-009").why), "la explicación de say/tell ya no se contradice");
+  const ord = (id, s) => C.Train.orderOk(C.Train.orderTokens(s).toks, find(id).sentence, find(id).alt);
+  assert.ok(ord("WO-026", "By tomorrow the report will be finished."));
+  assert.ok(ord("WO-019", "At this time there isn't much traffic."));
+  assert.ok(ord("WO-005", "My English isn't yet good enough."));
+  assert.ok(ord("WO-030", "Tonight I'd rather stay at home."));
+});
