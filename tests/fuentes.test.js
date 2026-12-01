@@ -137,3 +137,14 @@ test("Revisión: «Encuentra el error» siempre tiene un error real y «Ordena l
   assert.ok(ord("WO-005", "My English isn't yet good enough."));
   assert.ok(ord("WO-030", "Tonight I'd rather stay at home."));
 });
+
+/* ---------------------------------------------------------------- Expresiones y colocaciones (diciembre de 2026) */
+test("Expresiones y colocaciones: los 60 citan Cambridge y ya no tienen opciones dobles", () => {
+  const items = [...D.BLOCKS.idioms, ...D.BLOCKS.collocations];
+  assert.equal(items.length, 60);
+  for (const it of items) assert.ok(it.ref && /^https:\/\/dictionary\.cambridge\.org\//.test(it.ref[0].url), it.id);
+  const byId2 = (id) => items.find((x) => x.id === id);
+  const gone = { "ID-017": "call it a night", "ID-027": "carry their weight", "B2-001": "cut out", "B2-024": "put", "B2-030": "stand up" };
+  for (const [id, opt] of Object.entries(gone)) assert.ok(!byId2(id).options.includes(opt), `${id} aún tiene «${opt}»`);
+  for (const [id, lv] of Object.entries({ "ID-014": "c1", "ID-017": "c1", "ID-026": "c1", "B2-011": "b2", "B2-015": "b2", "B2-027": "b2" })) assert.equal(byId2(id).level, lv, id);
+});
