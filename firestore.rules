@@ -1,0 +1,14 @@
+rules_version = '2';
+// Reglas de Firestore para English 20 Minutes.
+// Cada persona solo puede leer y escribir SU documento (users/{su uid}); nadie más.
+// (Firestore limita cada documento a 1 MB; el progreso ocupa bastante menos.)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

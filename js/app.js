@@ -120,6 +120,7 @@
       catch (e) { persistent = false; }
       Sync.schedule();
       Nube.markDirty();
+      Cuenta.markDirty();
     }
     function reset() { state = C.State.fresh(); save(); }
     function replace(next) { state = next; recoveredKey = null; save(); }
@@ -298,6 +299,73 @@
       this.refresh();
     },
     refresh() { if (App.view === "home") Views.render(); }
+  };
+
+  /* ---------------------------------------------------------------- Cuenta */
+  /* Tu cuenta (Firebase, js/cuenta.js): el mismo progreso en el móvil, la tablet y el PC.
+   * Sincronizar = leer la nube, fusionar con este dispositivo (C.Merge: nada se pierde)
+   * y subir el resultado. Se hace al abrir la app, al volver a ella y unos segundos
+   * después de cada respuesta. Sin configuración (js/firebase-config.js) no hace nada. */
+  const Cuenta = {
+    user: null, phase: "off", error: "", note: "", lastSync: 0, busy: false, again: false, timer: null, applying: false,
+    draftEmail: "", // el email escrito se conserva si un intento falla (la contraseña no se guarda)
+    get configured() { return !!(window.E20_FIREBASE_CONFIG && window.E20_CUENTA); },
+    get api() { return window.E20_CUENTA; },
+    /* En la app instalada de iOS la ventana de Google puede fallar: allí se entra con email. */
+    get googleOk() { return !(window.navigator.standalone === true); },
+    async init() {
+      if (!this.configured) return;
+      this.phase = "loading";
+      try {
+        await this.api.load(window.E20_FIREBASE_CONFIG);
+        this.api.onUser((u) => {
+          this.user = u;
+          this.phase = u ? "in" : "out";
+          if (u) this.sync(); else this.refresh();
+        });
+      } catch (_) { this.phase = "error"; this.error = "No se pudo conectar con tu cuenta (¿sin conexión?). Tu progreso sigue guardado en este dispositivo."; this.refresh(); }
+    },
+    markDirty() {
+      if (!this.user || this.applying) return;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.sync(), 4000);
+    },
+    async sync() {
+      if (!this.user) return;
+      if (this.busy) { this.again = true; return; }
+      this.busy = true;
+      let changed = false;
+      try {
+        const uid = this.user.uid;
+        const remote = await this.api.read(uid);
+        const local = Store.state;
+        const merged = remote ? C.Merge.states(local, remote.state) : C.State.normalize(local);
+        if (!C.Merge.same(merged, local)) {
+          this.applying = true; Store.replace(merged); this.applying = false; changed = true;
+          this.note = "Progreso actualizado con lo que hiciste en otro dispositivo.";
+        }
+        if (!remote || !C.Merge.same(merged, remote.state)) await this.api.write(uid, merged, Nube.cfg.device || "");
+        this.lastSync = Date.now(); this.error = "";
+      } catch (e) { this.applying = false; this.error = e.message || "Sin conexión: se guardará cuando vuelva la red."; }
+      finally {
+        this.busy = false;
+        if (this.again) { this.again = false; setTimeout(() => this.sync(), 500); }
+      }
+      this.refresh(changed);
+    },
+    async run(fn, okNote = "") {
+      this.error = ""; this.note = "";
+      try { await fn(); if (okNote) this.note = okNote; } catch (e) { this.error = e.message; }
+      this.refresh(true);
+    },
+    signOut() { this.run(() => this.api.signOut(), "Has cerrado sesión. Tu progreso sigue en este dispositivo y en tu cuenta."); },
+    /* Vuelve a pintar el inicio o «Mi progreso», salvo si estás escribiendo en un campo. */
+    refresh(force = false) {
+      if (!["home", "progreso"].includes(App.view)) return;
+      const a = document.activeElement;
+      if (!force && a && ["INPUT", "TEXTAREA"].includes(a.tagName)) return;
+      Views.render();
+    }
   };
 
   /* -------------------------------------------------------------------- AI */
@@ -480,6 +548,7 @@
       s.items[it.id] = C.SRS.nextRecord(s.items[it.id], q, today);
       const pat = Content.patternOf(pool, it);
       s.errors = C.Errors.record(s.errors, pat.key, pat.label, C.SRS.isCorrect(q), today, example ? { id: it.id, ...example } : null);
+      s.daily = C.Progress.add(s.daily || {}, pool, C.SRS.isCorrect(q), today); // «Mi progreso»: aciertos por día y tipo
       Store.save();
     },
 
@@ -659,6 +728,71 @@
 
     /* Patrones de error activos, los peores primero. */
     recurringErrors() { return C.Errors.ranked(Store.state.errors, Util.today()); },
+
+    /* «Mi progreso» · acierto por tipo (todo el historial) con su tendencia de 14 días. */
+    byCategory() {
+      const P = C.Progress, today = Util.today(), index = Content.index(), acc = {};
+      for (const [id, rec] of Object.entries(Store.state.items)) {
+        const pool = (index[id] && index[id].pool) || (id.startsWith("N-") ? "notes" : id.startsWith("U-") ? "custom" : null);
+        const cat = P.catOf(pool);
+        if (!cat || !rec.seen) continue;
+        acc[cat] = acc[cat] || { ok: 0, seen: 0 };
+        acc[cat].ok += rec.correct; acc[cat].seen += rec.seen;
+      }
+      return Object.keys(P.CATS).filter((c) => acc[c] && acc[c].seen >= 3)
+        .map((c) => ({ cat: c, label: P.CATS[c], seen: acc[c].seen, pct: Math.round((acc[c].ok / acc[c].seen) * 100), trend: P.trend(Store.state.daily, c, today) }));
+    },
+
+    /* «Mi progreso» · vocabulario activo. */
+    vocab() {
+      const h = Store.state.hoy, items = Store.state.items, ids = Object.keys(h.learned);
+      return { learned: ids.length, mastered: ids.filter((id) => C.SRS.isMastered(items[id])).length, used: S30 ? S30.usedCount(h) : 0, notes: h.notes.length };
+    },
+
+    /* «Mi progreso» · zonas de mejora (máx. 5), cada una con su acción directa:
+     *   tema → una tanda de «Practica por tema» de ese punto · hoy → la sesión de 30 min
+     *   (sus repasos dan prioridad a tus errores) · apunte → completar apuntes · drill → «Repasar mis errores». */
+    zones2() {
+      const today = Util.today(), out = [], seen = new Set();
+      const grammarSubs = S30 ? new Set(S30.topicSubs(D, "grammar").map((x) => x.key)) : new Set();
+      const target = (key) => {
+        const [k, ...rest] = key.split(":"), v = rest.join(":");
+        if (["g", "s", "o"].includes(k)) return { go: "tema", topic: "grammar", sub: grammarSubs.has(v) ? v : "" };
+        if (k === "d") return { go: "tema", topic: "connectors", sub: v };
+        if (k === "pv") return { go: "tema", topic: "phrasal", sub: "" };
+        if (k === "x") return { go: "tema", topic: "uoe", sub: "p4" };
+        if (k === "u2") return { go: "tema", topic: "uoe", sub: "p2" };
+        if (k === "u3") return { go: "tema", topic: "uoe", sub: "p3" };
+        if (k === "ut") return { go: "tema", topic: "uoe", sub: "txt" };
+        if (["a", "u", "i"].includes(k)) return { go: "hoy" };
+        return { go: "drill" };
+      };
+      const cta = { tema: "Practicar", hoy: "Sesión", apunte: "Completar", drill: "Repasar" };
+      for (const { key, p, status, active } of C.Errors.ranked(Store.state.errors, today)) {
+        const t = target(key), id = `${t.go}|${t.topic || ""}|${t.sub || ""}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const ex = p.examples && p.examples[0];
+        out.push({ ...t, cta: cta[t.go], title: p.label,
+          why: `${status === "critical" ? "Error crítico" : "Error que se repite"}: ${active} fallos en ${C.Errors.WINDOW} días${ex && ex.expected ? ` (pusiste «${ex.given}» → «${ex.expected}»)` : ""}.` });
+        if (out.length >= 3) break;
+      }
+      const CAT_GO = { grammar: { topic: "grammar" }, connectors: { topic: "connectors" }, phrasal: { topic: "phrasal" },
+        uoe1: { topic: "uoe", sub: "p1" }, uoe2: { topic: "uoe", sub: "p2" }, uoe3: { topic: "uoe", sub: "p3" }, uoe4: { topic: "uoe", sub: "p4" }, uoeText: { topic: "uoe", sub: "txt" } };
+      for (const c of this.byCategory().filter((x) => x.seen >= 8 && x.pct < 75).sort((a, b) => a.pct - b.pct)) {
+        const g = CAT_GO[c.cat], t = g ? { go: "tema", topic: g.topic, sub: g.sub || "" } : { go: "hoy" };
+        const id = `${t.go}|${t.topic || ""}|${t.sub || ""}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        out.push({ ...t, cta: cta[t.go], title: c.label, why: `${c.pct}% de acierto en ${c.seen} respuestas${c.trend.delta !== null ? ` (${c.trend.delta >= 0 ? "+" : ""}${c.trend.delta} puntos en 14 días)` : ""}.` });
+        if (out.length >= 5) break;
+      }
+      const pending = S30 ? S30.pendingNotes(Store.state.hoy).length : 0;
+      if (pending && out.length < 5) out.push({ go: "apunte", cta: cta.apunte, title: "Apuntes pendientes", why: `${pending} ${pending === 1 ? "cosa que no te salió aún no tiene" : "cosas que no te salieron aún no tienen"} la versión en inglés: complétalas para que entren en tu repaso.` });
+      const due = Object.entries(Store.state.items).filter(([, r]) => r.seen && r.due && r.due < today).length;
+      if (due >= 15 && out.length < 5) out.push({ go: "hoy", cta: cta.hoy, title: "Repasos atrasados", why: `${due} ejercicios esperan su repaso. La sesión de 30 minutos los va recuperando poco a poco.` });
+      return out.slice(0, 5);
+    },
 
     /* Indicadores continuos para «Tu nivel de expresión»: lo de después del último
      * chequeo frente a lo de antes. { now, before } por indicador (null = sin datos). */
@@ -1603,7 +1737,7 @@
       if (v === "apunte") { this.lastKey = "apunte"; window.E20_HOY.apunte(this.root, Hoy.apunteAdapter()); return; }
       if (v === "temas") { this.lastKey = "temas"; window.E20_HOY.topics(this.root, Hoy.topicsAdapter()); return; }
       if (v === "tema") { this.lastKey = "tema"; Hoy.mountTopic(this.root); return; }
-      this.root.innerHTML = v === "home" ? this.home() : v === "session" ? this.session() : this.summary();
+      this.root.innerHTML = v === "home" ? this.home() : v === "progreso" ? this.progress() : v === "session" ? this.session() : this.summary();
       if (v === "session") { this.afterSessionRender(); Session.persist(); }
       // Solo vuelve arriba al cambiar de pantalla / ítem, no al responder dentro del mismo ítem.
       const s = Session.s;
@@ -1869,7 +2003,7 @@
             <button data-action="cloud-off" class="text-zinc-500 hover:text-rose-300">Desconectar este dispositivo</button></div>
           </div>`
         : `<div class="rounded-2xl border border-sky-400/30 bg-zinc-900/40 p-6 space-y-3">
-            <h2 class="text-sm font-semibold text-zinc-200">☁ Activa el guardado automático <span class="font-normal text-zinc-500">· una sola vez</span></h2>
+            <h2 class="text-sm font-semibold text-zinc-200">${Cuenta.configured ? "Copia en GitHub para el tutor del ordenador <span class=\"font-normal text-zinc-500\">· opcional</span>" : "☁ Activa el guardado automático <span class=\"font-normal text-zinc-500\">· una sola vez</span>"}</h2>
             <p class="text-xs text-zinc-400 leading-relaxed">Así tu progreso se guarda solo en tu cuenta de GitHub y el tutor del ordenador lo ve sin que exportes nada.</p>
             <ol class="text-sm text-zinc-300 space-y-1.5 list-decimal list-inside">
               <li><a href="${Nube.TOKEN_URL}" target="_blank" rel="noopener" class="text-sky-300 underline underline-offset-2">Abre esta página de GitHub</a> (inicia sesión si te lo pide).</li>
@@ -1900,8 +2034,9 @@
       return `
       <section class="space-y-6 fade-in">
         ${recoveredBanner}
+        ${this.accountCard()}
         ${this.hoyCard(st)}
-        ${Nube.on ? "" : cloudCard}
+        ${Nube.on || Cuenta.configured ? "" : cloudCard}
         ${recurring.length ? errorsCard : ""}
         <details id="mas" class="group rounded-2xl border border-zinc-800 bg-zinc-900/20" ${this.masOpen ? "open" : ""}>
           <summary class="cursor-pointer select-none list-none px-6 py-4 flex items-center justify-between gap-3">
@@ -1995,7 +2130,7 @@
           <div class="grid gap-3 sm:grid-cols-3">${drillBtns}</div>
         </div>
 
-        ${Nube.on ? cloudCard : ""}
+        ${Nube.on || Cuenta.configured ? cloudCard : ""}
 
         ${backupCard}
 
@@ -2015,6 +2150,104 @@
         </div>
         </div>
         </details>
+      </section>`;
+    },
+
+    /* Tu cuenta: entrar (email y contraseña o Google) o, ya dentro, el estado del guardado. */
+    accountCard() {
+      if (!Cuenta.configured) return "";
+      const msg = Cuenta.error ? `<p role="alert" class="mt-2 text-xs text-rose-300">${Util.esc(Cuenta.error)}</p>`
+        : Cuenta.note ? `<p class="mt-2 text-xs text-emerald-300">${Util.esc(Cuenta.note)}</p>` : "";
+      if (Cuenta.phase === "loading") return `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 px-5 py-3 text-sm text-zinc-400">☁ Conectando con tu cuenta…</div>`;
+      if (Cuenta.phase === "in" && Cuenta.user) {
+        const m = Cuenta.lastSync ? Math.round((Date.now() - Cuenta.lastSync) / 60000) : null;
+        const when = Cuenta.busy ? "Sincronizando…" : m === null ? "Conectando…" : m < 1 ? "Progreso guardado ahora mismo" : `Progreso guardado hace ${m} min`;
+        return `<div class="rounded-2xl border ${Cuenta.error ? "border-amber-400/30" : "border-emerald-400/25"} bg-zinc-900/40 px-5 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0"><p class="text-sm text-zinc-200 truncate">☁ <strong>${Util.esc(Cuenta.user.email || Cuenta.user.name || "Tu cuenta")}</strong></p>
+            <p class="text-xs ${Cuenta.error ? "text-amber-300" : "text-emerald-300/90"}">${when} · el mismo progreso en todos tus dispositivos</p></div>
+            <button data-action="cuenta-out" class="text-xs text-zinc-500 hover:text-rose-300">Cerrar sesión</button>
+          </div>${msg}</div>`;
+      }
+      const input = "w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-base text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40";
+      return `<div class="rounded-2xl border border-sky-400/30 bg-zinc-900/40 p-5 space-y-3">
+          <div><h2 class="text-base font-semibold text-zinc-100">☁ Entra en tu cuenta</h2>
+          <p class="mt-1 text-xs text-zinc-400 leading-relaxed">Tu progreso se guarda solo y lo tienes igual en el móvil, la tablet y el ordenador. Lo que ya has hecho en este dispositivo se suma a tu cuenta: no se pierde nada.</p></div>
+          <form id="cuenta-form" class="space-y-2" autocomplete="on">
+            <input id="c-email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" required placeholder="Tu email" value="${Util.esc(Cuenta.draftEmail)}" class="${input}">
+            <input id="c-pass" type="password" autocomplete="current-password" required placeholder="Contraseña (mínimo 6 caracteres)" class="${input}">
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 rounded-xl bg-sky-300 px-4 py-3 text-sm font-semibold text-zinc-950 hover:bg-sky-200">Entrar</button>
+              <button type="button" data-action="cuenta-up" class="flex-1 rounded-xl border border-sky-300/50 px-4 py-3 text-sm font-semibold text-sky-100 hover:bg-sky-300/10">Crear cuenta</button>
+            </div>
+          </form>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button data-action="cuenta-reset" class="text-xs text-zinc-400 underline underline-offset-2 hover:text-zinc-200">He olvidado mi contraseña</button>
+            ${Cuenta.googleOk ? `<button data-action="cuenta-google" class="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-500">Entrar con Google</button>` : ""}
+          </div>
+          ${Cuenta.googleOk ? "" : `<p class="text-xs text-zinc-500">En la app instalada del iPhone se entra con email y contraseña. Para usar Google, abre la web en Safari.</p>`}
+          ${msg}
+        </div>`;
+    },
+
+    /* «Mi progreso»: zonas de mejora, constancia, vocabulario activo y acierto por tipo. */
+    progress() {
+      const st = Store.state, today = Util.today(), P = C.Progress;
+      const streak = Stats.streak();
+      const weeks = P.weeks(st, today, 8);
+      const thisWeek = weeks[weeks.length - 1].days;
+      const zones = Stats.zones2();
+      const voc = Stats.vocab();
+      const cats = Stats.byCategory();
+      const btn = (z) => `<button data-action="zona" data-go="${z.go}" data-topic="${z.topic || ""}" data-sub="${Util.esc(z.sub || "")}" class="shrink-0 rounded-lg bg-amber-400 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-amber-300">${z.cta}</button>`;
+      const zoneRows = zones.length ? zones.map((z) => `<li class="flex items-center justify-between gap-3 py-3 border-b border-zinc-800/80 last:border-0">
+          <div class="min-w-0"><p class="text-sm font-medium text-zinc-100">${Util.esc(z.title)}</p><p class="text-xs text-zinc-400 leading-relaxed">${Util.esc(z.why)}</p></div>${btn(z)}</li>`).join("")
+        : `<p class="text-sm text-zinc-500">Aún no hay datos suficientes. Haz unas cuantas sesiones y aquí verás en qué fijarte.</p>`;
+      const maxBar = 7;
+      const bars = weeks.map((w, i) => {
+        const h = Math.round((w.days / maxBar) * 100);
+        const lbl = i === weeks.length - 1 ? "Esta" : `${w.start.slice(8)}/${w.start.slice(5, 7)}`;
+        return `<div class="flex-1 flex flex-col items-center gap-1" title="Semana del ${w.start}: ${w.days} días">
+          <div class="text-[11px] tabular-nums ${w.days >= 5 ? "text-emerald-300" : "text-zinc-400"}">${w.days}</div>
+          <div class="w-full max-w-[26px] h-20 flex items-end rounded bg-zinc-800/60"><div class="w-full rounded ${w.days >= 5 ? "bg-emerald-400" : "bg-amber-400/80"}" style="height:${Math.max(4, h)}%"></div></div>
+          <div class="text-[10px] text-zinc-500">${lbl}</div></div>`;
+      }).join("");
+      const arrow = (t) => (t.delta === null ? `<span class="text-zinc-600">—</span>` : t.delta >= 3 ? `<span class="text-emerald-300">▲ ${t.delta}</span>` : t.delta <= -3 ? `<span class="text-rose-300">▼ ${-t.delta}</span>` : `<span class="text-zinc-400">= ${t.delta >= 0 ? "+" : ""}${t.delta}</span>`);
+      const catRows = cats.length ? cats.map((c) => {
+        const tone = c.pct >= 80 ? "bg-emerald-400" : c.pct >= 65 ? "bg-amber-400" : "bg-rose-400";
+        return `<li class="py-2.5 border-b border-zinc-800/80 last:border-0">
+          <div class="flex items-baseline justify-between gap-2"><span class="text-sm text-zinc-200">${Util.esc(c.label)}</span>
+          <span class="text-xs tabular-nums text-zinc-400"><strong class="text-sm text-zinc-100">${c.pct}%</strong> · ${c.seen} resp. · ${arrow(c.trend)}</span></div>
+          <div class="mt-1.5 h-1.5 rounded bg-zinc-800"><div class="h-1.5 rounded ${tone}" style="width:${c.pct}%"></div></div></li>`;
+      }).join("") : `<p class="text-sm text-zinc-500">Cuando respondas ejercicios aparecerá tu acierto por tipo.</p>`;
+      const tile = (v, l, tone = "text-zinc-100") => `<div class="rounded-xl border border-zinc-800 bg-zinc-950/60 px-2 py-3 text-center"><div class="text-2xl font-semibold tabular-nums ${tone}">${v}</div><div class="text-[11px] text-zinc-500 leading-tight">${l}</div></div>`;
+      return `<section class="space-y-5 fade-in max-w-2xl mx-auto">
+        <div class="flex items-center justify-between"><button data-action="home" class="text-sm text-zinc-400 hover:text-zinc-100">← Inicio</button>
+          ${Cuenta.user ? `<span class="text-xs text-emerald-300/90">☁ Guardado en tu cuenta</span>` : ""}</div>
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-50">Mi progreso</h1>
+
+        <div class="rounded-2xl border border-amber-400/30 bg-zinc-900/40 p-5">
+          <h2 class="text-sm font-semibold text-zinc-200">Zonas de mejora <span class="font-normal text-zinc-500">· lo que más te conviene practicar</span></h2>
+          <ul class="mt-1">${zoneRows}</ul>
+        </div>
+
+        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
+          <h2 class="text-sm font-semibold text-zinc-200">Constancia</h2>
+          <div class="mt-3 grid grid-cols-3 gap-2">${tile(streak.current, streak.current === 1 ? "día de racha" : "días de racha", streak.current ? "text-amber-400" : "text-zinc-500")}${tile(`${thisWeek}<span class="text-sm text-zinc-500">/5</span>`, "días esta semana", thisWeek >= 5 ? "text-emerald-300" : "text-zinc-100")}${tile(streak.best, "mejor racha")}</div>
+          <p class="mt-4 text-[11px] uppercase tracking-wider text-zinc-500">Días practicados por semana · objetivo 5</p>
+          <div class="mt-2 flex items-end gap-1.5">${bars}</div>
+        </div>
+
+        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
+          <h2 class="text-sm font-semibold text-zinc-200">Vocabulario activo</h2>
+          <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">${tile(voc.learned, "chunks aprendidos")}${tile(voc.mastered, "dominados (3 repasos)", "text-sky-300")}${tile(voc.used, "usados de verdad", voc.used ? "text-emerald-300" : "text-zinc-100")}${tile(voc.notes, "apuntes de clase y reuniones")}</div>
+          <p class="mt-3 text-xs text-zinc-500 leading-relaxed">«Usados de verdad» son los chunks que marcaste en el apunte rápido tras una clase o reunión: es la mejor señal de que ya forman parte de tu inglés activo.</p>
+        </div>
+
+        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
+          <h2 class="text-sm font-semibold text-zinc-200">Acierto por tipo <span class="font-normal text-zinc-500">· tendencia: últimos 14 días frente a los 14 anteriores</span></h2>
+          <ul class="mt-1">${catRows}</ul>
+        </div>
       </section>`;
     },
 
@@ -2064,6 +2297,10 @@
           <ul class="mt-3 border-y border-zinc-800/80 py-1.5">${blocks}</ul>
           ${focusRow}
           <button data-action="hoy-start" class="mt-4 w-full inline-flex items-center justify-center rounded-xl bg-amber-400 px-6 py-3.5 text-base font-semibold text-zinc-950 hover:bg-amber-300 active:scale-[.99] transition">${label}</button>
+          <button data-action="progreso" class="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-left hover:border-zinc-500 transition">
+            <span class="block text-sm font-semibold text-zinc-100">📈 Mi progreso</span>
+            <span class="block text-xs text-zinc-500">Zonas de mejora, constancia, vocabulario activo y acierto por tipo</span>
+          </button>
           <button data-action="temas" class="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-left hover:border-zinc-500 transition">
             <span class="block text-sm font-semibold text-zinc-100">🎯 Practica por tema <span class="font-normal text-zinc-500">· 5–10 min</span></span>
             <span class="block text-xs text-zinc-500">Gramática, conectores, phrasal verbs y Use of English (formato B2 First)</span>
@@ -3205,7 +3442,11 @@
   const App = {
     view: "home",
 
-    go(view) { this.view = view; Views.render(); },
+    go(view) {
+      // Versión nueva lista: se aplica al volver al inicio, nunca a mitad de un ejercicio.
+      if (this.updateReady && view === "home") { this.updateReady = false; location.reload(); return; }
+      this.view = view; Views.render();
+    },
 
     init() {
       Store.load();
@@ -3221,6 +3462,7 @@
       this.registerSW();
       Sync.init();
       Nube.sync();
+      Cuenta.init();
     },
 
     /* ---- Copia de seguridad ---- */
@@ -3357,6 +3599,30 @@
           case "retry-error": Session.retryError(Number(el.dataset.idx)); break;
           case "save-selffix": Session.saveSelfFix(); break;
           case "drill-errors": Session.start("errors"); break;
+          case "progreso": this.go("progreso"); break;
+          case "zona": {
+            const g = el.dataset.go;
+            if (g === "tema") Hoy.startTopic(el.dataset.topic, el.dataset.sub || null);
+            else if (g === "hoy") this.go("hoy");
+            else if (g === "apunte") this.go("apunte");
+            else Session.start("errors");
+            break;
+          }
+          case "cuenta-up": {
+            const em = (document.getElementById("c-email") || {}).value || "", pw = (document.getElementById("c-pass") || {}).value || "";
+            Cuenta.draftEmail = em;
+            Cuenta.run(() => window.E20_CUENTA.signUp(em, pw));
+            break;
+          }
+          case "cuenta-reset": {
+            const em = (document.getElementById("c-email") || {}).value || "";
+            Cuenta.draftEmail = em;
+            if (!em.trim()) { Cuenta.error = "Escribe tu email arriba y vuelve a pulsar «He olvidado mi contraseña»."; Cuenta.refresh(true); break; }
+            Cuenta.run(() => window.E20_CUENTA.reset(em), "Te hemos enviado un email para crear una contraseña nueva (mira también en spam).");
+            break;
+          }
+          case "cuenta-google": Cuenta.run(() => window.E20_CUENTA.google()); break;
+          case "cuenta-out": Cuenta.signOut(); break;
           case "gym": Session.s = null; Session.clearSnapshot(); Session.start("gym", el.dataset.zone); break;
           case "check-task": Session.checkTask(); break;
           case "grade-task": Session.gradeTask(el.dataset.v); break;
@@ -3422,6 +3688,13 @@
       });
 
       root.addEventListener("submit", (e) => {
+        if (e.target.id === "cuenta-form") {
+          e.preventDefault();
+          const em = document.getElementById("c-email").value, pw = document.getElementById("c-pass").value;
+          Cuenta.draftEmail = em;
+          Cuenta.run(() => window.E20_CUENTA.signIn(em, pw));
+          return;
+        }
         if (e.target.id !== "word-form") return;
         e.preventDefault();
         const en = document.getElementById("w-en").value, es = document.getElementById("w-es").value, ex = document.getElementById("w-ex").value;
@@ -3465,6 +3738,7 @@
       // Reloj en pausa con la pestaña oculta; la sesión se guarda al salir o recargar.
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) Nube.push(true); else if (this.view === "home") Nube.sync();
+        if (!document.hidden) { Cuenta.sync(); if (this.swReg) this.swReg.update().catch(() => {}); }
         if (this.view !== "session" || !Session.s) return;
         if (document.hidden) Session.pause(); else Session.resume();
       });
@@ -3509,10 +3783,20 @@
       });
     },
 
+    /* Service worker + actualización automática: cuando se publica una versión nueva,
+     * el service worker nuevo toma el control y la app se recarga sola si estás en el
+     * inicio, en «Mi progreso» o en los temas; si estás en mitad de algo, espera a que
+     * vuelvas al inicio. Al volver a la app se comprueba si hay versión nueva. */
     registerSW() {
-      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-        navigator.serviceWorker.register("./sw.js").catch(() => { /* offline opcional */ });
-      }
+      if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+      let hadController = !!navigator.serviceWorker.controller; // la primera instalación no recarga
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController) { hadController = true; return; }
+        if (this.reloading) return;
+        if (["home", "progreso", "temas"].includes(this.view)) { this.reloading = true; location.reload(); }
+        else this.updateReady = true;
+      });
+      navigator.serviceWorker.register("./sw.js").then((reg) => { this.swReg = reg; }).catch(() => { /* offline opcional */ });
     }
   };
 

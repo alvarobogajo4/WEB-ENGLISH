@@ -18,6 +18,20 @@ Cada bloque tiene un reloj de referencia. Si se acaba el tiempo, el bloque no se
 
 **Fuera de la app** (donde se gana el tiempo de verdad): 20–30 minutos diarios escuchando podcasts o series en inglés australiano o británico sobre temas que te gusten, y una conversación real a la semana (un profesor nativo, o tu 1:1 con Mark preparado con `/fluidez-activa`).
 
+## Tu cuenta y «Mi progreso»
+
+- **Tu cuenta (Firebase, gratis):** entras con email y contraseña (o con Google en el navegador) y tu progreso es el mismo en el iPhone, la tablet y el ordenador.
+  - Se sincroniza solo: al abrir la app, al volver a ella y unos segundos después de cada respuesta.
+  - Si practicas en dos dispositivos, los progresos **se juntan solos** (`C.Merge` en `js/core.js`): nada se pierde.
+  - Cómo crear el proyecto y cómo funciona: [`docs/cuenta-firebase.md`](docs/cuenta-firebase.md).
+  - Sin configurar (`js/firebase-config.js` = `null`), la app guarda en el dispositivo como siempre.
+- **📈 Mi progreso** (botón en la tarjeta «Hoy»):
+  - **zonas de mejora:** tus errores recurrentes y los tipos con menos acierto, cada uno con un botón que abre una tanda de ese punto;
+  - **constancia:** racha y días por semana durante 8 semanas, con objetivo de 5;
+  - **vocabulario activo:** chunks aprendidos, dominados y usados de verdad;
+  - **acierto por tipo:** con la tendencia de los últimos 14 días frente a los 14 anteriores, que sale del registro diario `state.daily`.
+- **Actualización automática:** al publicar una versión nueva, la app se recarga sola cuando estás en el inicio; nunca a mitad de un ejercicio.
+
 ## Hoy: la sesión de 30 minutos (la principal desde diciembre de 2026)
 
 Al abrir la app, la tarjeta **«Hoy»** tiene un solo botón. La sesión está centrada en **ejercicios**: la práctica oral la cubren tus clases y tus reuniones en inglés, y la app te prepara para ellas.
@@ -307,6 +321,7 @@ Clave `e20_c1_v1`. Se mantiene desde la v1 y cada versión migra la anterior, as
   delivery:    [{ date, secs, words, wpm, fillers, authority, social }],
   productions: [{ date, id, scenario, brief, text, spoken, secs, wpm, score, social }], // últimos 30 retos y frases de «Úsalo»
   gym:         { last: { connectors: "YYYY-MM-DD", … } },          // último día de cada zona del Skills Lab
+  daily:       { "YYYY-MM-DD": { grammar: [aciertos, total], connectors: […], … } },  // «Mi progreso» (últimos 180 días)
   hoy:         { learned: { "CN-001": "YYYY-MM-DD" }, sessions: [{ date, total, ok, first, secs }], speakAloud, // sesión de 30 min
                  notes: [{ id: "N-…", date, where, es, en }], used: { "CN-001": ["YYYY-MM-DD"] }, logs: [{ date, where, used, notes, words }], // apunte rápido
                  focus: "mix" | "grammar" | "connectors" | "phrasal" | "uoe", topicLast: { "connectors:contrast": "YYYY-MM-DD" } }, // foco y temas

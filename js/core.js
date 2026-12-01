@@ -332,7 +332,8 @@
         plan: null,        // último plan del día de /plan-del-dia: { fecha, tips, topics }
         personal: [],      // ejercicios personalizados de los planes (zona «Para ti»), ver Plan
         fixes: [],         // tus errores corregidos por la IA, convertidos en repaso (ver Fix)
-        hoy: { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [], focus: "mix", topicLast: {} }, // sesión de 30 min y apunte rápido (js/sesion30.js)
+        hoy: { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [], focus: "mix", topicLast: {} },
+        daily: {},         // aciertos por día y tipo de ejercicio: { "AAAA-MM-DD": { grammar: [aciertos, total], … } } (ver Progress) // sesión de 30 min y apunte rápido (js/sesion30.js)
         settings: { tts: true, voice: "en-GB", level: "b2", lastExport: null, produceFirst: true, synced: [] }
       };
     },
@@ -478,6 +479,7 @@
         version: 8,
         gym: State.normalizeGym(parsed.gym),
         hoy: State.normalizeHoy(parsed.hoy),
+        daily: Progress.normalizeDaily(parsed.daily),
         plan: Plan.normalizeStored(parsed.plan),
         personal: Array.isArray(parsed.personal) ? parsed.personal.map((it) => Plan.cleanItem(it)).filter(Boolean).slice(-Plan.MAX_ITEMS) : [],
         fixes: Array.isArray(parsed.fixes) ? parsed.fixes.map(Fix.clean).filter(Boolean).slice(-Fix.MAX) : [],
@@ -1170,6 +1172,176 @@
     }
   };
 
+  /* -------------------------------------------------------------- Progress */
+  /* «Mi progreso»: cada pool pertenece a un tipo de ejercicio. Cada respuesta suma al
+   * registro del día ({ fecha: { tipo: [aciertos, total] } }, últimos MAX_DAYS días);
+   * con él se calculan las tendencias (últimos 14 días frente a los 14 anteriores). */
+  const Progress = {
+    MAX_DAYS: 180,
+    CATS: {
+      grammar: "Gramática", connectors: "Conectores", phrasal: "Phrasal verbs", idioms: "Expresiones",
+      uoe1: "Use of English · Parte 1", uoe2: "Use of English · Parte 2", uoe3: "Use of English · Parte 3",
+      uoe4: "Use of English · Parte 4", uoeText: "Use of English · Textos", phrases: "Frases de conversación y reuniones",
+      vocab: "Vocabulario", traps: "Trampas del español", mine: "Tus apuntes y tu banco", listening: "Listening", speaking: "Retos hablados"
+    },
+    POOL_CAT: {
+      grammar: "grammar", errorSpot: "grammar", wordOrder: "grammar", connectors: "connectors", phrasalVerbs: "phrasal", idioms: "idioms",
+      collocations: "uoe1", openCloze: "uoe2", wordFormation: "uoe3", transformations: "uoe4", uoeTexts: "uoeText",
+      conversation: "phrases", meetingMoves: "phrases", everydayVocab: "vocab", hrVocab: "vocab", registerUpgrade: "vocab",
+      traps: "traps", natural: "traps", match: "traps", notes: "mine", custom: "mine", fixes: "mine", listening: "listening", challenges: "speaking"
+    },
+    catOf(pool) { return Progress.POOL_CAT[pool] || null; },
+    normalizeDaily(d) {
+      const out = {};
+      if (!isObj(d)) return out;
+      const days = Object.keys(d).filter(isDate).sort().slice(-Progress.MAX_DAYS);
+      for (const day of days) {
+        if (!isObj(d[day])) continue;
+        const row = {};
+        for (const [cat, v] of Object.entries(d[day])) {
+          if (!Progress.CATS[cat] || !Array.isArray(v)) continue;
+          const ok = nonNeg(v[0]), total = nonNeg(v[1]);
+          if (total) row[cat] = [Math.min(ok, total), total];
+        }
+        if (Object.keys(row).length) out[day] = row;
+      }
+      return out;
+    },
+    /* Suma una respuesta al registro del día (devuelve un registro nuevo). */
+    add(daily, pool, correct, today) {
+      const cat = Progress.catOf(pool);
+      if (!cat) return daily;
+      const day = { ...(daily[today] || {}) };
+      const [ok, total] = day[cat] || [0, 0];
+      day[cat] = [ok + (correct ? 1 : 0), total + 1];
+      const out = { ...daily, [today]: day };
+      const keys = Object.keys(out).sort();
+      for (const k of keys.slice(0, Math.max(0, keys.length - Progress.MAX_DAYS))) delete out[k];
+      return out;
+    },
+    /* Acierto de un tipo entre dos fechas (incluidas): { ok, total, pct } */
+    window(daily, cat, from, to) {
+      let ok = 0, total = 0;
+      for (const [day, row] of Object.entries(daily || {})) if (day >= from && day <= to && row[cat]) { ok += row[cat][0]; total += row[cat][1]; }
+      return { ok, total, pct: total ? Math.round((ok / total) * 100) : null };
+    },
+    /* Tendencia: últimos 14 días frente a los 14 anteriores (null si no hay datos suficientes). */
+    trend(daily, cat, today) {
+      const now = Progress.window(daily, cat, Util.addDays(today, -13), today);
+      const before = Progress.window(daily, cat, Util.addDays(today, -27), Util.addDays(today, -14));
+      if (now.total < 5 || before.total < 5) return { now, before, delta: null };
+      return { now, before, delta: now.pct - before.pct };
+    },
+    /* Días con práctica (sesión clásica, sesión de 30 min o tandas). */
+    practiceDays(state) {
+      const days = new Set();
+      for (const s of state.sessions || []) if (isDate(s.date)) days.add(s.date);
+      for (const s of (state.hoy && state.hoy.sessions) || []) if (isDate(s.date)) days.add(s.date);
+      for (const d of Object.keys(state.daily || {})) days.add(d);
+      return [...days].sort();
+    },
+    /* Días practicados en cada una de las últimas n semanas (lunes a domingo), de la más antigua a la actual. */
+    weeks(state, today, n = 8) {
+      const days = new Set(Progress.practiceDays(state));
+      const [y, m, d] = today.split("-").map(Number);
+      const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // 0 = lunes
+      const monday = Util.addDays(today, -dow);
+      const out = [];
+      for (let w = n - 1; w >= 0; w--) {
+        const start = Util.addDays(monday, -7 * w);
+        let count = 0;
+        for (let i = 0; i < 7; i++) if (days.has(Util.addDays(start, i))) count++;
+        out.push({ start, days: count });
+      }
+      return out;
+    }
+  };
+
+  /* ----------------------------------------------------------------- Merge */
+  /* Fusión de dos progresos (este dispositivo y la nube) sin perder nada: lo practicado
+   * en el móvil y en la tablet se junta solo, sin preguntar con cuál te quedas.
+   *   - Repaso espaciado (items): por ítem, el registro con el repaso más reciente.
+   *   - Listas (sesiones, banco, apuntes, retos…): unión sin duplicados.
+   *   - Ajustes del dispositivo (voz, nivel, foco…): los de este dispositivo.
+   *   - Racha: se recalcula con los días practicados de los dos. */
+  const Merge = {
+    byKey(a, b, key, max = Infinity, sort = null) {
+      const map = new Map();
+      for (const x of [...(a || []), ...(b || [])]) { const k = key(x); if (!map.has(k)) map.set(k, x); }
+      let out = [...map.values()];
+      if (sort) out.sort(sort);
+      return out.slice(-max);
+    },
+    laterRec(x, y, at) {
+      if (!x) return y; if (!y) return x;
+      const ax = at(x) || "", ay = at(y) || "";
+      if (ax !== ay) return ax > ay ? x : y;
+      return (y.seen || y.n || 0) > (x.seen || x.n || 0) ? y : x;
+    },
+    perKey(a, b, pick) {
+      const out = { ...(a || {}) };
+      for (const [k, v] of Object.entries(b || {})) out[k] = k in out ? pick(out[k], v) : v;
+      return out;
+    },
+    /* Racha tras fusionar: la más larga que acabe en el último día de sesión (de cualquiera
+     * de los dos dispositivos). Solo cuentan las sesiones (no las tandas por tema). */
+    streak(L, R, sessionDays) {
+      const lastDay = sessionDays.length ? sessionDays[sessionDays.length - 1] : null;
+      const last = [lastDay, L.lastDate, R.lastDate].filter(Boolean).sort().pop() || null;
+      if (!last) return { current: 0, best: Math.max(L.best || 0, R.best || 0), lastDate: null };
+      const cand = [];
+      if (lastDay === last) {
+        let run = 1;
+        for (let i = sessionDays.length - 2; i >= 0 && Util.daysBetween(sessionDays[i], sessionDays[i + 1]) === 1; i--) run++;
+        cand.push(run);
+      }
+      if (L.lastDate === last) cand.push(L.current || 0);
+      if (R.lastDate === last) cand.push(R.current || 0);
+      const current = Math.max(1, ...cand);
+      return { current, best: Math.max(L.best || 0, R.best || 0, current), lastDate: last };
+    },
+    states(localRaw, remoteRaw, today = Util.today()) {
+      const L = State.normalize(localRaw), R = State.normalize(remoteRaw);
+      const seenAt = (r) => r.lastSeen;
+      const errAt = (p) => [p.last || "", p.lastOk || ""].sort()[1];
+      const sessionDays = [...new Set([L, R].flatMap((x) => [...x.sessions.map((s) => s.date), ...x.hoy.sessions.map((s) => s.date)]).filter(isDate))].sort();
+      const out = {
+        ...L,
+        items: Merge.perKey(L.items, R.items, (x, y) => Merge.laterRec(x, y, seenAt)),
+        errors: Merge.perKey(L.errors, R.errors, (x, y) => Merge.laterRec(x, y, errAt)),
+        sessions: Merge.byKey(L.sessions, R.sessions, (s) => `${s.date}|${s.ts || ""}`, Infinity, (a, b) => (a.ts || 0) - (b.ts || 0)),
+        custom: Merge.byKey(L.custom, R.custom, (w) => w.en.trim().toLowerCase()),
+        nivel: Nivel.merge(L.nivel, R.nivel),
+        fluidez: [L.fluidez, R.fluidez].filter(Boolean).sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || ""))).pop() || null,
+        delivery: Merge.byKey(L.delivery, R.delivery, (d) => `${d.date}|${d.secs}|${d.words}`, State.MAX_DELIVERY),
+        productions: Merge.byKey(L.productions, R.productions, (p) => `${p.date}|${p.id}|${p.text.slice(0, 40)}`, State.MAX_PRODUCTIONS),
+        gym: { last: Merge.perKey(L.gym.last, R.gym.last, (x, y) => (x > y ? x : y)) },
+        plan: [L.plan, R.plan].filter(Boolean).sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || ""))).pop() || null,
+        personal: Merge.byKey(L.personal, R.personal, (it) => it.id),
+        fixes: Merge.byKey(L.fixes, R.fixes, (f) => f.id),
+        hoy: {
+          ...L.hoy,
+          learned: Merge.perKey(L.hoy.learned, R.hoy.learned, (x, y) => (x < y ? x : y)),
+          sessions: Merge.byKey(L.hoy.sessions, R.hoy.sessions, (s) => `${s.date}|${s.total}|${s.ok}|${s.secs}`, State.MAX_HOY_SESSIONS, (a, b) => a.date.localeCompare(b.date)),
+          notes: (() => {
+            const map = new Map();
+            for (const n of [...L.hoy.notes, ...R.hoy.notes]) { const prev = map.get(n.id); if (!prev || (!prev.en && n.en)) map.set(n.id, n); }
+            return [...map.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-State.MAX_NOTES);
+          })(),
+          used: Merge.perKey(L.hoy.used, R.hoy.used, (x, y) => [...new Set([...x, ...y])].sort().slice(-20)),
+          logs: Merge.byKey(L.hoy.logs, R.hoy.logs, (x) => JSON.stringify(x), State.MAX_LOGS, (a, b) => a.date.localeCompare(b.date)),
+          topicLast: Merge.perKey(L.hoy.topicLast, R.hoy.topicLast, (x, y) => (x > y ? x : y))
+        },
+        daily: Merge.perKey(L.daily, R.daily, (x, y) => Merge.perKey(x, y, (p, q) => (q[1] > p[1] ? q : p))),
+        settings: { ...L.settings, synced: [...new Set([...L.settings.synced, ...R.settings.synced])].slice(-100) }
+      };
+      out.streak = Merge.streak(L.streak, R.streak, sessionDays);
+      return State.normalize(out);
+    },
+    /* ¿Hay algo en b que a no tenga? (para decidir si hay que subir o adoptar) */
+    same(a, b) { return JSON.stringify(State.normalize(a)) === JSON.stringify(State.normalize(b)); }
+  };
+
   /* ------------------------------------------------------------------- Uoe */
   /* Reglas oficiales de Use of English de Cambridge B2 First (manual para profesores,
    * Reading and Use of English, «Advice by task»):
@@ -1243,7 +1415,7 @@
       .filter((h) => h.n);
   }
 
-  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Fix, Train, Gym, Plan, Cloud, Uoe, HEDGES, countHedges };
+  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Fix, Train, Gym, Plan, Cloud, Uoe, Progress, Merge, HEDGES, countHedges };
   root.E20_CORE = Core;
   if (typeof module !== "undefined" && module.exports) module.exports = Core;
 })(typeof window !== "undefined" ? window : globalThis);
