@@ -14,7 +14,7 @@ El alumno: hispanohablante, B2 camino de un **B2 muy alto (B2+)**, HR Data Analy
 
 ## Pasos
 
-1. `node scripts/plan.js estado`. Lee sus errores activos (con lo que dijo → lo correcto), sus últimas frases y lo que ya tiene en «Para ti» (no lo repitas).
+1. `node scripts/plan.js estado`. Si dice que no encuentra su progreso, pídele en una línea que ejecute una sola vez `node scripts/cuenta.js entrar` en una terminal (conecta el ordenador con su cuenta de la app) y repite. Lee sus errores activos (con lo que dijo → lo correcto), sus últimas frases y lo que ya tiene en «Para ti» (no lo repitas).
 2. Elige **2–3 focos**: los patrones críticos o emergentes y los fallos que se repiten en sus frases. Si pasó un argumento, ese es el foco. Si no hay errores, sube un poco el nivel en lo último que practicó.
 3. Escribe `progreso/plan-borrador.json` (formato abajo) con Write.
 4. `node scripts/plan.js publicar progreso/plan-borrador.json`. Si dice que algún ejercicio no es válido, corrige **solo esos** en el borrador y vuelve a publicar.

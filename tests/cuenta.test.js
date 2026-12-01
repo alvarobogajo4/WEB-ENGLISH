@@ -66,3 +66,17 @@ test("Mi progreso: registro diario por tipo, tendencia y semanas", () => {
   assert.equal(w[3].days, 1, "esta semana: 1 día");
   assert.equal(Progress.catOf("openCloze"), "uoe2");
 });
+
+test("Tutor del ordenador: sin conectar (o en modo prueba) no usa la cuenta; claves del buzón válidas", () => {
+  const path = require("node:path");
+  const os = require("node:os");
+  const dir = require("node:fs").mkdtempSync(path.join(os.tmpdir(), "e20-cuenta-"));
+  process.env.FLUIDEZ_DIR = dir; delete process.env.E20_CUENTA; process.env.E20_CUENTA_DIR = dir;
+  const cuenta = require("../scripts/cuenta.js");
+  assert.equal(cuenta.configured(), false, "en modo prueba (FLUIDEZ_DIR) no se usa la cuenta");
+  assert.equal(cuenta.pullState(dir), null);
+  assert.equal(cuenta.upload(path.join(dir, "x.json")), false);
+  assert.equal(cuenta.inboxKey("banco-para-app-2026-12-01.json"), "f_banco_para_app_2026_12_01_json");
+  assert.match(cuenta.inboxKey("plan-para-app-2026-12-01.json"), /^[A-Za-z_][A-Za-z0-9_]*$/, "clave válida como campo de Firestore");
+  delete process.env.FLUIDEZ_DIR; delete process.env.E20_CUENTA_DIR;
+});

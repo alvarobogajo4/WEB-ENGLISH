@@ -339,12 +339,30 @@
         const uid = this.user.uid;
         const remote = await this.api.read(uid);
         const local = Store.state;
-        const merged = remote ? C.Merge.states(local, remote.state) : C.State.normalize(local);
+        const merged = remote && remote.state ? C.Merge.states(local, remote.state) : C.State.normalize(local);
         if (!C.Merge.same(merged, local)) {
           this.applying = true; Store.replace(merged); this.applying = false; changed = true;
           this.note = "Progreso actualizado con lo que hiciste en otro dispositivo.";
         }
-        if (!remote || !C.Merge.same(merged, remote.state)) await this.api.write(uid, merged, Nube.cfg.device || "");
+        if (!remote || !remote.state || !C.Merge.same(merged, remote.state)) await this.api.write(uid, merged, Nube.cfg.device || "");
+        // Buzón del tutor del ordenador (/fluidez-activa, /plan-del-dia, /chequeo-nivel): se añade
+        // una sola vez (por nombre de archivo, como con GitHub) y se vacía.
+        const inbox = (remote && remote.inbox) || [];
+        if (inbox.length) {
+          const notes = [], done = [];
+          for (const f of inbox) {
+            done.push(f.key);
+            if (!C.Cloud.INBOX_RE.test(f.name) || Store.state.settings.synced.includes(f.name)) continue;
+            try {
+              const parsed = C.State.parseFile(f.content);
+              if (["bank", "nivel", "plan"].includes(parsed.kind)) notes.push(App.applyFile(parsed));
+            } catch (_) { /* archivo no válido: se ignora */ }
+            Store.state.settings.synced = [...Store.state.settings.synced, f.name].slice(-100);
+          }
+          Store.save();
+          await this.api.clearInbox(uid, done);
+          if (notes.length) { this.note = notes.join(" "); changed = true; }
+        }
         this.lastSync = Date.now(); this.error = "";
       } catch (e) { this.applying = false; this.error = e.message || "Sin conexión: se guardará cuando vuelva la red."; }
       finally {

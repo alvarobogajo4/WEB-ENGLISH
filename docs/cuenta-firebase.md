@@ -59,4 +59,21 @@ No hay que cerrar nada.
 | `js/app.js` · `Cuenta` | Sincroniza: lee la nube, fusiona con `C.Merge.states` (`js/core.js`) y sube el resultado. Lo hace al abrir la app, al volver a ella y 4 segundos después de cada cambio |
 | `tests/cuenta.test.js` | Pruebas de la fusión y del registro de «Mi progreso» |
 
-El guardado en GitHub (gist) sigue disponible en «Más», para el tutor del ordenador (`/fluidez-activa`, `/plan-del-dia`).
+## El tutor del ordenador (`/fluidez-activa`, `/plan-del-dia`, `/chequeo-nivel`)
+
+Lee tu progreso **de esta misma cuenta**. Para conectarlo, una sola vez:
+1. Abre una terminal en la carpeta del proyecto.
+2. Ejecuta `node scripts/cuenta.js entrar` y escribe el email y la contraseña de la app.
+
+**Qué se guarda en el ordenador:** no la contraseña, solo un permiso renovable, en `progreso/cuenta.json`. Esa carpeta nunca se sube a GitHub.
+
+| Orden | Para qué |
+|---|---|
+| `node scripts/cuenta.js estado` | Ver con qué cuenta está conectado el ordenador |
+| `node scripts/cuenta.js salir` | Desconectar el ordenador |
+
+Lo que prepara el tutor (chunks, plan del día, chequeo de nivel) llega a la app por un **buzón** dentro de tu propio documento (campo `inbox`):
+- la app lo añade sola al abrirse, una sola vez, y lo vacía;
+- nunca toca tu progreso, porque la app guarda con `merge`.
+
+**Por dentro:** `scripts/cuenta.js` usa las API REST públicas de Firebase, sin dependencias. `scripts/nube.js` usa primero la cuenta y, si el ordenador no está conectado, el gist de GitHub, que sigue disponible en «Más».

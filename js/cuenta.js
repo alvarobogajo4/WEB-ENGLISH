@@ -5,7 +5,8 @@
  *   - Authentication: email y contraseña (funciona también en la app instalada del
  *     iPhone) y Google (en el navegador; en la app instalada de iOS la ventana de
  *     Google puede fallar, por eso se ofrece el email como vía principal).
- *   - Firestore: un documento por persona, users/{uid} = { state, updatedAt, device }.
+ *   - Firestore: un documento por persona, users/{uid} = { state, updatedAt, device, inbox }.
+ *     inbox = «buzón» del tutor del ordenador (scripts/cuenta.js): { clave: JSON { name, content } }.
  * El SDK se carga solo si hay configuración (js/firebase-config.js), desde la CDN
  * oficial de Firebase, con la versión fijada. La app lo usa a través de E20_CUENTA.
  * ========================================================================== */
@@ -63,12 +64,22 @@
         const snap = await sdk.getDoc(sdk.doc(db, "users", uid));
         if (!snap.exists()) return null;
         const d = snap.data();
-        return { state: JSON.parse(d.state), updatedAt: d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : 0, device: d.device || "" };
+        const inbox = [];
+        for (const [key, v] of Object.entries(d.inbox || {})) { try { const f = JSON.parse(v); if (f && f.name && typeof f.content === "string") inbox.push({ key, ...f }); } catch (_) { /* entrada dañada: se ignora */ } }
+        return { state: d.state ? JSON.parse(d.state) : null, updatedAt: d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : 0, device: d.device || "", inbox };
       } catch (e) { throw nice(e); }
     },
     async write(uid, state, device) {
-      try { await sdk.setDoc(sdk.doc(db, "users", uid), { state: JSON.stringify(state), updatedAt: sdk.serverTimestamp(), device, app: "english-20-minutes" }); }
+      // merge: true → no toca el buzón (lo que el tutor haya dejado mientras tanto se conserva).
+      try { await sdk.setDoc(sdk.doc(db, "users", uid), { state: JSON.stringify(state), updatedAt: sdk.serverTimestamp(), device, app: "english-20-minutes" }, { merge: true }); }
       catch (e) { throw nice(e); }
+    },
+    /* Vacía del buzón lo ya aplicado. */
+    async clearInbox(uid, keys) {
+      if (!keys.length) return;
+      const upd = {};
+      for (const k of keys) upd[`inbox.${k}`] = sdk.deleteField();
+      try { await sdk.updateDoc(sdk.doc(db, "users", uid), upd); } catch (e) { throw nice(e); }
     }
   };
 

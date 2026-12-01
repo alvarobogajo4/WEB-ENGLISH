@@ -1,4 +1,6 @@
 /* Guardado automático en la nube — lado del ordenador.
+ * Primero se usa TU CUENTA de la app (Firebase, scripts/cuenta.js: node scripts/cuenta.js
+ * entrar, una vez). Si el ordenador no está conectado a ella, se sigue con el gist de GitHub: 
  * La app del iPhone guarda su estado en un gist secreto de la cuenta de GitHub
  * del alumno (descripción C.Cloud.DESCRIPTION). Aquí se usa la sesión de GitHub
  * que ya tiene el ordenador (gh), sin configurar nada:
@@ -33,8 +35,12 @@ function findGist() {
   return cached;
 }
 
+const cuenta = require("./cuenta.js");
+
 /* Devuelve la ruta del archivo bajado o null. */
 function pullState(dir) {
+  const fromAccount = cuenta.pullState(dir);
+  if (fromAccount) return fromAccount;
   const id = findGist();
   if (!id) return null;
   try {
@@ -52,8 +58,9 @@ function pullState(dir) {
   } catch (_) { return null; }
 }
 
-/* Sube un archivo al gist. Devuelve true si se subió. */
+/* Sube un archivo para la app (a tu cuenta o, si no, al gist). Devuelve true si se subió. */
 function upload(file) {
+  if (cuenta.configured()) return cuenta.upload(file);
   const id = findGist();
   if (!id) return false;
   const tmp = path.join(os.tmpdir(), `e20-nube-${process.pid}-${Date.now()}.json`);
