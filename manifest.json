@@ -1,13 +1,13 @@
 {
-  "name": "English 20 Minutes",
-  "short_name": "English 20",
-  "description": "20 minutos diarios de inglés: conversación, reuniones, vocabulario, gramática, listening y speaking.",
+  "name": "English Daily",
+  "short_name": "English Daily",
+  "description": "30 minutos al día para hablar inglés con soltura.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#09090b",
+  "background_color": "#f6f5f2",
   "theme_color": "#09090b",
   "icons": [
     {

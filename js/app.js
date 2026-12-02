@@ -309,6 +309,9 @@
   const Cuenta = {
     user: null, phase: "off", error: "", note: "", lastSync: 0, busy: false, again: false, timer: null, applying: false,
     draftEmail: "", // el email escrito se conserva si un intento falla (la contraseña no se guarda)
+    SKIP_KEY: "e20_sin_cuenta", // «Continuar sin cuenta»: no volver a mostrar la pantalla de entrada
+    get skipped() { try { return localStorage.getItem(this.SKIP_KEY) === "1"; } catch (_) { return false; } },
+    set skipped(v) { try { if (v) localStorage.setItem(this.SKIP_KEY, "1"); else localStorage.removeItem(this.SKIP_KEY); } catch (_) {} },
     get configured() { return !!(window.E20_FIREBASE_CONFIG && window.E20_CUENTA); },
     get api() { return window.E20_CUENTA; },
     /* En la app instalada de iOS la ventana de Google puede fallar: allí se entra con email. */
@@ -321,7 +324,11 @@
         this.api.onUser((u) => {
           this.user = u;
           this.phase = u ? "in" : "out";
-          if (u) this.sync(); else this.refresh();
+          if (u) {
+            if (App.view === "entrada") App.go("home");
+            this.sync();
+          } else if (!this.skipped && ["home", "perfil"].includes(App.view)) App.go("entrada");
+          else this.refresh();
         });
       } catch (_) { this.phase = "error"; this.error = "No se pudo conectar con tu cuenta (¿sin conexión?). Tu progreso sigue guardado en este dispositivo."; this.refresh(); }
     },
@@ -376,10 +383,10 @@
       try { await fn(); if (okNote) this.note = okNote; } catch (e) { this.error = e.message; }
       this.refresh(true);
     },
-    signOut() { this.run(() => this.api.signOut(), "Has cerrado sesión. Tu progreso sigue en este dispositivo y en tu cuenta."); },
+    signOut() { this.skipped = false; this.run(() => this.api.signOut(), "Has cerrado sesión. Tu progreso sigue en este dispositivo y en tu cuenta."); },
     /* Vuelve a pintar el inicio o «Mi progreso», salvo si estás escribiendo en un campo. */
     refresh(force = false) {
-      if (!["home", "progreso"].includes(App.view)) return;
+      if (!["home", "progreso", "perfil", "entrada"].includes(App.view)) return;
       const a = document.activeElement;
       if (!force && a && ["INPUT", "TEXTAREA"].includes(a.tagName)) return;
       Views.render();
@@ -642,7 +649,7 @@
           });
         },
         startTopic: (id, sub) => Hoy.startTopic(id, sub),
-        exit: () => App.go("home")
+        exit: () => App.go("practicar")
       };
     },
     startTopic(id, sub) { this.topicReq = { id, sub: sub || null }; App.go("tema"); },
@@ -1748,14 +1755,37 @@
     root: document.getElementById("app"),
     lastKey: null,
 
+    /* Vistas con barra de pestañas y vistas antiguas (Tailwind, en oscuro hasta rediseñarlas). */
+    TABS: { home: "home", practicar: "practicar", progreso: "progreso", perfil: "perfil" },
+    LEGACY: ["session", "summary", "progreso", "antiguo"],
+    chrome(v) {
+      const tab = this.TABS[v];
+      const bar = document.getElementById("tabbar");
+      if (bar) {
+        bar.hidden = !tab;
+        bar.querySelectorAll("[data-tab]").forEach((b) => (b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+      }
+      document.body.classList.toggle("ui-has-tabs", !!tab);
+      const legacy = this.LEGACY.includes(v);
+      document.body.classList.toggle("ui-wide", legacy);
+      if (legacy) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+    },
+
     render() {
       const v = App.view;
       this.exitAsk = false;
+      this.chrome(v);
+      if (v === "entrada" || v === "practicar" || v === "perfil" || v === "home") {
+        this.root.innerHTML = v === "entrada" ? this.entrada() : v === "practicar" ? this.practicar() : v === "perfil" ? this.perfil() : this.hoyHome();
+        if (v !== this.lastKey) window.scrollTo({ top: 0 });
+        this.lastKey = v;
+        return;
+      }
       if (v === "hoy") { this.lastKey = "hoy"; Hoy.mount(this.root); return; }
       if (v === "apunte") { this.lastKey = "apunte"; window.E20_HOY.apunte(this.root, Hoy.apunteAdapter()); return; }
       if (v === "temas") { this.lastKey = "temas"; window.E20_HOY.topics(this.root, Hoy.topicsAdapter()); return; }
       if (v === "tema") { this.lastKey = "tema"; Hoy.mountTopic(this.root); return; }
-      this.root.innerHTML = v === "home" ? this.home() : v === "progreso" ? this.progress() : v === "session" ? this.session() : this.summary();
+      this.root.innerHTML = v === "antiguo" ? this.home() : v === "progreso" ? this.progress() : v === "session" ? this.session() : this.summary();
       if (v === "session") { this.afterSessionRender(); Session.persist(); }
       // Solo vuelve arriba al cambiar de pantalla / ítem, no al responder dentro del mismo ítem.
       const s = Session.s;
@@ -2168,6 +2198,147 @@
         </div>
         </div>
         </details>
+      </section>`;
+    },
+
+    /* ================= English Daily · pantallas con el sistema de diseño (css/ui.css) ================= */
+
+    /* Avisos breves arriba de Hoy: progreso dañado, sincronización, lo que llegó del tutor. */
+    notices() {
+      const out = [];
+      if (Store.recoveredKey) out.push(`<div class="ui-note ui-note-ko" role="alert"><b>No se pudo leer tu progreso guardado.</b> No lo hemos borrado: hay una copia en el navegador. Si tienes un archivo de copia, impórtalo en Perfil → Copia de seguridad. <button data-action="dismiss-recovered" class="ui-btn ui-btn-ghost">Entendido</button></div>`);
+      if (Cuenta.error) out.push(`<div class="ui-note ui-note-ko" role="alert">${Util.esc(Cuenta.error)}</div>`);
+      const note = Cuenta.note || Sync.note;
+      if (note) out.push(`<div class="ui-note ui-note-ok">${Util.esc(note)}</div>`);
+      return out.length ? `<div class="ui-stack" style="margin-bottom:12px">${out.join("")}</div>` : "";
+    },
+
+    /* Pestaña «Hoy»: lo mínimo para empezar. */
+    hoyHome() {
+      const st = Stats.streak(), today = Util.today(), h = Store.state.hoy;
+      const days = new Set([...Store.state.sessions.map((x) => x.date), ...h.sessions.map((x) => x.date)]);
+      const [y, m, d] = today.split("-").map(Number);
+      const monday = Util.addDays(today, -((new Date(y, m - 1, d).getDay() + 6) % 7));
+      const week = ["L", "M", "X", "J", "V", "S", "D"].map((l, i) => { const day = Util.addDays(monday, i); return { l, done: days.has(day), today: day === today }; });
+      const weekDone = week.filter((x) => x.done).length;
+      const hour = new Date().getHours();
+      const greeting = hour < 6 || hour >= 21 ? "Buenas noches" : hour < 13 ? "Buenos días" : "Buenas tardes";
+      const date = new Date(y, m - 1, d).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+      const doneToday = h.sessions.some((x) => x.date === today), inRun = !!Hoy.loadRun();
+      const label = inRun ? "Continuar la sesión" : doneToday ? "Otra sesión · 30 min" : "Empezar · 30 min";
+      const pending = S30.pendingNotes(h).length;
+      const steps = S30.BLOCKS.map((b) => `<div class="ui-step"><b>${b.minutes}′</b><span>${b.key === "close" ? "Llévatelo" : Util.esc(b.title)}</span></div>`).join("");
+      const focus = Object.entries(S30.FOCUS).map(([k, f]) => `<option value="${k}" ${h.focus === k ? "selected" : ""}>Foco: ${Util.esc(f.label)}</option>`).join("");
+      return `<section class="ui-screen fade-in">
+        ${this.notices()}
+        <div class="ui-row ui-between" style="align-items:flex-start">
+          <div><p class="ui-eyebrow">${Util.esc(date)}</p><h1 class="ui-h1">${greeting}</h1></div>
+          <span class="ui-chip ${st.current ? "ui-chip-accent" : ""}" title="Racha de días seguidos">🔥 ${st.current} ${st.current === 1 ? "día" : "días"}</span>
+        </div>
+        <div class="ui-card ui-gap">
+          <div class="ui-row ui-between"><b>Esta semana</b><span class="ui-xs">${weekDone} de 5 días</span></div>
+          <div class="ui-week">${week.map((w) => `<div><div class="ui-day">${w.l}</div><div class="ui-dot ${w.done ? "is-done" : ""} ${w.today && !w.done ? "is-today" : ""}">${w.done ? "✓" : ""}</div></div>`).join("")}</div>
+        </div>
+        <div class="ui-card ui-stack ui-gap">
+          <div><p class="ui-title">${doneToday ? "Sesión de hoy hecha ✓" : "Tu sesión de hoy"}</p><p class="ui-small ui-muted">3 chunks nuevos, práctica y repaso · 30 min</p></div>
+          <div class="ui-steps">${steps}</div>
+          <select class="ui-select" data-action="hoy-focus-select" aria-label="Foco de la sesión">${focus}</select>
+          <button class="ui-btn ui-btn-primary" data-action="hoy-start">${label}</button>
+        </div>
+        <div class="ui-list ui-gap">
+          <button class="ui-item" data-action="apunte"><span class="ui-ico">📝</span><span class="ui-body"><span class="ui-item-title">Apunte rápido</span><span class="ui-xs">Después de una clase o reunión · 2 min</span></span>${pending ? `<span class="ui-chip ui-chip-accent ui-badge">${Util.plural(pending, "pendiente", "pendientes")}</span>` : ""}<span class="ui-chev">›</span></button>
+        </div>
+      </section>`;
+    },
+
+    /* Pestaña «Practicar»: por tema y otras formas (incluida la sesión clásica y la de sin hablar). */
+    practicar() {
+      const ICON = { grammar: "📐", connectors: "🔗", phrasal: "🧩", uoe: "🎓" };
+      const topics = Hoy.topicsAdapter().topics().map((t) => {
+        const pct = t.total ? Math.round((t.mastered / t.total) * 100) : 0;
+        return `<button class="ui-item" data-action="temas"><span class="ui-ico">${ICON[t.id] || "📘"}</span><span class="ui-body"><span class="ui-item-title">${Util.esc(t.title)}</span>
+          ${t.parts ? `<span class="ui-xs">Partes 1–4 y texto completo semanal</span>` : `<span class="ui-xs">${t.mastered} de ${t.total} dominados${t.due ? ` · ${t.due} para repasar` : ""}</span>`}
+          <span style="display:block;height:6px;border-radius:6px;background:var(--ui-surface-2);margin-top:6px;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(pct, t.mastered ? 3 : 0)}%;background:var(--ui-accent)"></span></span></span><span class="ui-chev">›</span></button>`;
+      }).join("");
+      const errN = Stats.recurringErrors().length ? Session.errorQueueSize() : 0;
+      return `<section class="ui-screen fade-in">
+        <h1 class="ui-h1">Practicar</h1>
+        <p class="ui-muted ui-small">Elige qué entrenar. Lo que falles vuelve en tu repaso.</p>
+        <h2 class="ui-h2">Por tema · 5–10 min</h2>
+        <div class="ui-list">${topics}</div>
+        <h2 class="ui-h2">Otras formas</h2>
+        <div class="ui-list">
+          <button class="ui-item" data-action="start"><span class="ui-ico">🎙️</span><span class="ui-body"><span class="ui-item-title">Sesión hablada · 20 min</span><span class="ui-xs">Repaso, oído con shadowing y hablar 4/3/2 (la sesión clásica)</span></span><span class="ui-chev">›</span></button>
+          <div class="ui-item"><span class="ui-ico">🤫</span><span class="ui-body"><span class="ui-item-title">Sin hablar</span><span class="ui-xs">Solo tocando: para el gimnasio o el transporte</span>
+            <span class="ui-row" style="gap:8px;margin-top:8px">${TRAIN_MINUTES.map((m) => `<button class="ui-btn ui-btn-secondary ui-btn-small" data-action="train" data-min="${m}">${m} min</button>`).join("")}</span></span></div>
+          ${errN ? `<button class="ui-item" data-action="drill-errors"><span class="ui-ico">🎯</span><span class="ui-body"><span class="ui-item-title">Repasar mis errores</span><span class="ui-xs">Solo lo que se te repite · ${Util.plural(errN, "ejercicio", "ejercicios")}</span></span><span class="ui-chev">›</span></button>`
+            : `<div class="ui-item"><span class="ui-ico">🎯</span><span class="ui-body"><span class="ui-item-title">Repasar mis errores</span><span class="ui-xs">Ahora no tienes errores que se repitan.</span></span></div>`}
+        </div>
+      </section>`;
+    },
+
+    /* Pestaña «Perfil»: cuenta, preferencias, tus datos y herramientas antiguas. */
+    perfil() {
+      const set = Store.state.settings, h = Store.state.hoy;
+      const sw = (action, on, disabled = false) => `<span class="ui-switch"><input type="checkbox" data-action="${action}" ${on ? "checked" : ""} ${disabled ? "disabled" : ""}><span></span></span>`;
+      let account = "";
+      if (Cuenta.configured) {
+        if (Cuenta.user) {
+          const m = Cuenta.lastSync ? Math.round((Date.now() - Cuenta.lastSync) / 60000) : null;
+          const when = Cuenta.busy ? "Sincronizando…" : m === null ? "Conectando…" : m < 1 ? "Sincronizado ahora mismo" : `Sincronizado hace ${m} min`;
+          account = `<div class="ui-card ui-row ui-gap"><span class="ui-logo" style="width:48px;height:48px">${Util.esc((Cuenta.user.email || "?").charAt(0).toUpperCase())}</span>
+            <span class="ui-body"><b style="display:block;overflow:hidden;text-overflow:ellipsis">${Util.esc(Cuenta.user.email || Cuenta.user.name || "Tu cuenta")}</b><span class="ui-xs"><span class="${Cuenta.error ? "ui-ko" : "ui-ok"}">●</span> ${Cuenta.error ? Util.esc(Cuenta.error) : when}</span></span></div>`;
+        } else {
+          account = `<div class="ui-card ui-stack ui-gap"><p><b>Sin cuenta</b></p><p class="ui-small ui-muted">Tu progreso solo está en este dispositivo. Con una cuenta lo tienes igual en el móvil, la tablet y el ordenador.</p>
+            <button class="ui-btn ui-btn-primary" data-action="ir-entrada">Entrar o crear cuenta</button></div>`;
+        }
+      }
+      const voices = [["en-GB", "Británico"], ["en-US", "Americano"], ["en-AU", "Australiano"]];
+      return `<section class="ui-screen fade-in">
+        <h1 class="ui-h1">Perfil</h1>
+        ${account}
+        <h2 class="ui-h2">Preferencias</h2>
+        <div class="ui-list">
+          <div class="ui-item"><span class="ui-body"><span class="ui-item-title">Nivel</span><span class="ui-xs">B2 da prioridad al contenido central</span></span>
+            <span class="ui-seg" role="group" aria-label="Nivel">${["b2", "c1"].map((lv) => `<button data-action="level" data-level="${lv}" aria-pressed="${set.level === lv}">${lv.toUpperCase()}</button>`).join("")}</span></div>
+          <label class="ui-item"><span class="ui-body"><span class="ui-item-title">Acento de la voz</span><span class="ui-xs">Para escuchar y dictar</span></span>
+            <select class="ui-select" style="width:auto;min-height:40px" data-action="voice">${voices.map(([v, l]) => `<option value="${v}" ${set.voice === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          <label class="ui-item"><span class="ui-body"><span class="ui-item-title">Dilo también en voz alta</span><span class="ui-xs">En la sesión de 30 min, tras escribir, lo dices</span></span>${sw("hoy-aloud", h.speakAloud)}</label>
+          <label class="ui-item"><span class="ui-body"><span class="ui-item-title">Leer en voz alta al acertar</span><span class="ui-xs">${Speech.supported ? "La app pronuncia la respuesta" : "Este navegador no tiene voz"}</span></span>${sw("toggle-tts", set.tts, !Speech.supported)}</label>
+          <label class="ui-item"><span class="ui-body"><span class="ui-item-title">Decirlo antes de ver las opciones</span><span class="ui-xs">En la sesión hablada</span></span>${sw("toggle-produce", set.produceFirst)}</label>
+        </div>
+        <h2 class="ui-h2">Tus datos</h2>
+        <div class="ui-list">
+          <div class="ui-item"><span class="ui-ico">💾</span><span class="ui-body"><span class="ui-item-title">Copia de seguridad</span><span class="ui-xs">Un archivo con todo tu progreso</span>
+            <span class="ui-row" style="gap:8px;margin-top:8px"><button class="ui-btn ui-btn-secondary ui-btn-small" data-action="export">Exportar</button><button class="ui-btn ui-btn-secondary ui-btn-small" data-action="import">Importar</button></span>
+            <input type="file" id="import-file" data-action="import-file" accept="application/json,.json" hidden><span id="backup-zone" class="ui-small" style="display:block;margin-top:6px" aria-live="polite"></span></span></div>
+          <div class="ui-item"><span class="ui-ico">💻</span><span class="ui-body"><span class="ui-item-title">Tutor del ordenador</span><span class="ui-xs">${Cuenta.user ? "Lee tu progreso de esta cuenta. En el ordenador, una vez: node scripts/cuenta.js entrar" : "Con una cuenta, /fluidez-activa y /plan-del-dia leen tu progreso solos"}</span></span></div>
+          <button class="ui-item" data-action="antiguo"><span class="ui-ico">🗂️</span><span class="ui-body"><span class="ui-item-title">Herramientas antiguas</span><span class="ui-xs">Skills Lab, banco de palabras, nivel, estadísticas, copia en GitHub… (se irán reubicando)</span></span><span class="ui-chev">›</span></button>
+        </div>
+        ${Cuenta.user ? `<div class="ui-list ui-gap" style="margin-top:24px"><button class="ui-item" data-action="cuenta-out"><span class="ui-body ui-ko"><span class="ui-item-title">Cerrar sesión</span></span></button></div>` : ""}
+        <p class="ui-xs" style="text-align:center;margin-top:20px">English Daily · tu progreso nunca se borra al cerrar sesión</p>
+      </section>`;
+    },
+
+    /* Pantalla de entrada (solo si hay cuenta configurada y no has entrado ni elegido seguir sin cuenta). */
+    entrada() {
+      const msg = Cuenta.error ? `<div class="ui-note ui-note-ko" role="alert">${Util.esc(Cuenta.error)}</div>` : Cuenta.note ? `<div class="ui-note ui-note-ok">${Util.esc(Cuenta.note)}</div>` : "";
+      return `<section class="ui-screen ui-welcome fade-in">
+        <div class="ui-brand"><span class="ui-logo">ED</span><span><b>English Daily</b><span class="ui-xs" style="display:block">30 minutos al día</span></span></div>
+        <h1 class="ui-h1" style="margin-top:28px">Habla inglés con soltura, a tu ritmo.</h1>
+        <p class="ui-muted" style="margin-top:8px">Entra para guardar tu progreso y tenerlo igual en el móvil, la tablet y el ordenador.</p>
+        <form id="cuenta-form" class="ui-stack" style="margin-top:24px" autocomplete="on">
+          <input id="c-email" class="ui-field" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" required placeholder="Email" value="${Util.esc(Cuenta.draftEmail)}" aria-label="Email">
+          <input id="c-pass" class="ui-field" type="password" autocomplete="current-password" required placeholder="Contraseña (mínimo 6 caracteres)" aria-label="Contraseña">
+          ${msg}
+          <button type="submit" class="ui-btn ui-btn-primary">${Cuenta.phase === "loading" ? "Conectando…" : "Entrar"}</button>
+          <button type="button" class="ui-btn ui-btn-secondary" data-action="cuenta-up">Crear cuenta nueva</button>
+        </form>
+        ${Cuenta.googleOk ? `<div class="ui-divider">o</div><button class="ui-btn ui-btn-secondary" data-action="cuenta-google"><b>G</b> Entrar con Google</button>` : `<p class="ui-xs" style="margin-top:12px">En la app instalada del iPhone se entra con email y contraseña.</p>`}
+        <div class="ui-row ui-between" style="margin-top:12px">
+          <button class="ui-btn ui-btn-ghost" data-action="cuenta-reset">He olvidado mi contraseña</button>
+          <button class="ui-btn ui-btn-ghost" style="color:var(--ui-text-2)" data-action="cuenta-skip">Continuar sin cuenta</button>
+        </div>
       </section>`;
     },
 
@@ -3460,6 +3631,9 @@
   const App = {
     view: "home",
 
+    /* Vista a la que volver tras una acción de ajustes o datos (Perfil o Herramientas antiguas). */
+    back() { return ["antiguo", "perfil"].includes(this.view) ? this.view : "home"; },
+
     go(view) {
       // Versión nueva lista: se aplica al volver al inicio, nunca a mitad de un ejercicio.
       if (this.updateReady && view === "home") { this.updateReady = false; location.reload(); return; }
@@ -3504,10 +3678,10 @@
         if (can) {
           try {
             await navigator.share({ files: [file], title: "Copia de English 20" });
-            this.go("home");
+            this.go(this.back());
             return this.backupMsg("Copia enviada. Si la guardaste en OneDrive → English20, el tutor del ordenador la encontrará solo.", "text-emerald-300");
           } catch (e) {
-            if (e && e.name === "AbortError") { this.go("home"); return this.backupMsg("Envío cancelado: no se ha guardado ninguna copia.", "text-zinc-400"); }
+            if (e && e.name === "AbortError") { this.go(this.back()); return this.backupMsg("Envío cancelado: no se ha guardado ninguna copia.", "text-zinc-400"); }
             /* otro error: se descarga como siempre */
           }
         }
@@ -3518,7 +3692,7 @@
       a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      this.go("home");
+      this.go(this.back());
       this.backupMsg("Copia descargada. Guárdala en OneDrive o en el móvil.", "text-emerald-300");
     },
     async readImport(file) {
@@ -3532,7 +3706,7 @@
         if (parsed.kind === "bank" || parsed.kind === "nivel" || parsed.kind === "plan") {
           const msg = this.applyFile(parsed);
           this.pendingImport = null;
-          this.go("home");
+          this.go(this.back());
           return this.backupMsg(msg, "text-emerald-300");
         }
         const next = parsed.state;
@@ -3585,6 +3759,9 @@
 
     bind() {
       const root = Views.root;
+      // La barra de pestañas está fuera de #app: escucha sus propios toques.
+      const bar = document.getElementById("tabbar");
+      if (bar) bar.addEventListener("click", (e) => { const t = e.target.closest("[data-tab]"); if (t) this.go(t.dataset.tab); });
 
       root.addEventListener("click", (e) => {
         const el = e.target.closest("[data-action]");
@@ -3618,6 +3795,10 @@
           case "save-selffix": Session.saveSelfFix(); break;
           case "drill-errors": Session.start("errors"); break;
           case "progreso": this.go("progreso"); break;
+          case "tab": this.go(el.dataset.tab); break;
+          case "antiguo": this.go("antiguo"); break;
+          case "ir-entrada": Cuenta.skipped = false; Cuenta.error = ""; Cuenta.note = ""; this.go("entrada"); break;
+          case "cuenta-skip": Cuenta.skipped = true; Cuenta.error = ""; Cuenta.note = ""; this.go("home"); break;
           case "zona": {
             const g = el.dataset.go;
             if (g === "tema") Hoy.startTopic(el.dataset.topic, el.dataset.sub || null);
@@ -3648,11 +3829,11 @@
             const msg = document.getElementById("ai-msg");
             if (msg) { msg.className = "mt-2 text-zinc-400"; msg.textContent = "Conectando…"; }
             AI.connect((document.getElementById("ai-url") || {}).value, (document.getElementById("ai-key") || {}).value)
-              .then(() => this.go("home"))
+              .then(() => this.go(this.back()))
               .catch((err) => { const m = document.getElementById("ai-msg"); if (m) { m.className = "mt-2 text-rose-300"; m.textContent = err.message; } });
             break;
           }
-          case "ai-off": AI.disconnect(); this.go("home"); break;
+          case "ai-off": AI.disconnect(); this.go(this.back()); break;
           case "next": Session.next(); break;
           case "evaluate": Session.evaluateChallenge(); break;
           case "finish-challenge": Session.finishChallenge(); break;
@@ -3664,25 +3845,25 @@
           case "cloud-connect": {
             const inp = document.getElementById("cloud-token"), msg = document.getElementById("cloud-msg");
             if (msg) { msg.className = "text-xs text-zinc-400"; msg.textContent = "Conectando…"; }
-            Nube.connect(inp ? inp.value : "").then(() => this.go("home")).catch((err) => {
+            Nube.connect(inp ? inp.value : "").then(() => this.go(this.back())).catch((err) => {
               const m = document.getElementById("cloud-msg");
               if (m) { m.className = "text-xs text-rose-300"; m.textContent = err.message || "No se pudo conectar."; }
             });
             break;
           }
           case "cloud-sync": Nube.sync(); break;
-          case "cloud-off": Nube.disconnect(); this.go("home"); break;
+          case "cloud-off": Nube.disconnect(); this.go(this.back()); break;
           case "cloud-use-remote": Nube.resolve(true); break;
           case "cloud-use-local": Nube.resolve(false); break;
           case "import": { const f = document.getElementById("import-file"); if (f) { f.value = ""; f.click(); } break; }
           case "import-yes":
             if (this.pendingImport) {
               Store.replace(this.pendingImport); this.pendingImport = null; Session.clearSnapshot();
-              this.go("home"); this.backupMsg("Progreso importado.", "text-emerald-300");
+              this.go(this.back()); this.backupMsg("Progreso importado.", "text-emerald-300");
             }
             break;
           case "import-no": this.pendingImport = null; this.backupMsg(""); break;
-          case "dismiss-recovered": Store.dismissRecovered(); this.go("home"); break;
+          case "dismiss-recovered": Store.dismissRecovered(); this.go(this.back()); break;
           case "speak": {
             // En el shadowing se respeta la velocidad elegida (Normal / Lento).
             const rate = el.dataset.shadow && Session.s && Session.s.current && Session.s.current.rate ? Session.s.current.rate * 0.95 : undefined;
@@ -3690,18 +3871,18 @@
             break;
           }
           case "mic": Voice.toggle(); break;
-          case "level": Store.state.settings.level = el.dataset.level; Store.save(); this.go("home"); break;
+          case "level": Store.state.settings.level = el.dataset.level; Store.save(); this.go(this.back()); break;
           case "add-gloss":
             Content.addWord(el.dataset.en, el.dataset.es, "");
             el.disabled = true; el.textContent = "✓ En tu banco"; el.className = "shrink-0 text-xs text-emerald-400";
             break;
-          case "del-word": Content.removeWord(el.dataset.id); this.go("home"); break;
+          case "del-word": Content.removeWord(el.dataset.id); this.go(this.back()); break;
           case "reset-ask":
             document.getElementById("reset-zone").innerHTML =
               `<span class="text-rose-300">¿Seguro? Se borra todo, también tu banco de palabras.</span> <button data-action="reset-yes" class="ml-2 text-rose-400 font-semibold hover:underline">Sí, borrar</button> <button data-action="reset-no" class="ml-2 hover:text-zinc-200">Cancelar</button>`;
             break;
-          case "reset-yes": Store.reset(); this.go("home"); break;
-          case "reset-no": this.go("home"); break;
+          case "reset-yes": Store.reset(); this.go(this.back()); break;
+          case "reset-no": this.go(this.back()); break;
         }
       });
 
@@ -3717,7 +3898,7 @@
         e.preventDefault();
         const en = document.getElementById("w-en").value, es = document.getElementById("w-es").value, ex = document.getElementById("w-ex").value;
         const added = Content.addWord(en, es, ex);
-        if (added) { this.go("home"); const msg = document.getElementById("word-msg"); if (msg) msg.textContent = `«${en.trim()}» añadida a tu banco.`; document.getElementById("w-en").focus(); }
+        if (added) { this.go(this.back()); const msg = document.getElementById("word-msg"); if (msg) msg.textContent = `«${en.trim()}» añadida a tu banco.`; document.getElementById("w-en").focus(); }
         else { const msg = document.getElementById("word-msg"); if (msg) msg.textContent = "Esa palabra ya está en tu banco (o falta el significado)."; }
       });
 
@@ -3728,6 +3909,7 @@
         const el = e.target;
         if (el.dataset.action === "toggle-tts") { Store.state.settings.tts = el.checked; Store.save(); }
         if (el.dataset.action === "hoy-aloud") { Store.state.hoy.speakAloud = el.checked; Store.save(); }
+        if (el.dataset.action === "hoy-focus-select" && S30 && S30.FOCUS[el.value]) { Store.state.hoy.focus = el.value; Store.save(); }
         if (el.dataset.action === "toggle-produce") { Store.state.settings.produceFirst = el.checked; Store.save(); }
         if (el.dataset.action === "voice") { Store.state.settings.voice = el.value; Store.save(); Speech.say("Hi! This is how I sound.", { lang: el.value }); }
         if (el.dataset.action === "check" && Session.s) { Session.s.current.checks[Number(el.dataset.idx)] = el.checked; Session.persist(); }

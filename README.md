@@ -1,4 +1,18 @@
-# English 20 Minutes
+# English Daily
+
+> Antes «English 20 Minutes». La app se llama **English Daily** desde diciembre de 2026 (la sesión principal dura 30 minutos).
+
+## Cómo está organizada (diciembre de 2026)
+
+| Pestaña | Qué hay |
+|---|---|
+| **Hoy** | Saludo, racha, días de la semana, la sesión de 30 minutos (con su foco) y el apunte rápido |
+| **Practicar** | Por tema (gramática, conectores, phrasal verbs, Use of English) y otras formas: sesión hablada de 20 min (la clásica), sin hablar (3/5/10 min) y repasar mis errores |
+| **Progreso** | Zonas de mejora, constancia, vocabulario activo y acierto por tipo |
+| **Perfil** | Cuenta, preferencias (nivel, acento, voz alta), copia de seguridad, tutor del ordenador y herramientas antiguas |
+
+- **Entrada:** si hay cuenta configurada y no has entrado, la app abre una pantalla de entrada (email y contraseña, Google o «Continuar sin cuenta»). Una vez dentro, no vuelve a salir.
+- **Diseño:** `css/ui.css`, el sistema de diseño (claro u oscuro según el dispositivo, tipografía del sistema, un acento ámbar). Las pantallas antiguas (sesión clásica, Skills Lab, banco…) siguen con Tailwind y en oscuro hasta pasarlas al estilo nuevo.
 
 PWA de **20 minutos diarios** para pasar de **B1+/B2 a un inglés fluido (B2+ → C1)**: conversación con soltura y vocabulario amplio, dentro y fuera del trabajo. El contexto profesional es un perfil de **HR Data Analytics** en una multinacional con **jefe australiano** y proyectos con EE. UU. y Reino Unido.
 
