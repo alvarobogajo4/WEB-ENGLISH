@@ -7,12 +7,12 @@
 | Pestaña | Qué hay |
 |---|---|
 | **Hoy** | Saludo, racha, días de la semana, la sesión de 30 minutos (con su foco) y el apunte rápido |
-| **Practicar** | Por tema (gramática, conectores, phrasal verbs, Use of English) y otras formas: sesión hablada de 20 min (la clásica), sin hablar (3/5/10 min) y repasar mis errores |
-| **Progreso** | Zonas de mejora, constancia, vocabulario activo y acierto por tipo |
-| **Perfil** | Cuenta, preferencias (nivel, acento, voz alta), copia de seguridad, tutor del ordenador y herramientas antiguas |
+| **Practicar** | Por tema (gramática, conectores, phrasal verbs, Use of English) y otras formas: sesión hablada de 20 min (la clásica), sin hablar (3/5/10 min), refuerzo por bloque, repasar mis errores y «Para ti» (el plan de /plan-del-dia, si lo hay) |
+| **Progreso** | Zonas de mejora, constancia, vocabulario activo y acierto por tipo; subpáginas: nivel de expresión, errores recurrentes, banco de palabras y estadísticas de la sesión hablada |
+| **Perfil** | Cuenta, preferencias (nivel, acento, voz alta), copia de seguridad, tutor del ordenador, copia en GitHub (opcional), cerrar sesión y reiniciar progreso |
 
 - **Entrada:** si hay cuenta configurada y no has entrado, la app abre una pantalla de entrada (email y contraseña, Google o «Continuar sin cuenta»). Una vez dentro, no vuelve a salir.
-- **Diseño:** `css/ui.css`, el sistema de diseño (claro u oscuro según el dispositivo, tipografía del sistema, un acento ámbar). Las pantallas antiguas (sesión clásica, Skills Lab, banco…) siguen con Tailwind y en oscuro hasta pasarlas al estilo nuevo.
+- **Diseño:** `css/ui.css`, el sistema de diseño (claro u oscuro según el dispositivo, tipografía del sistema, un acento ámbar). Las subpáginas y la sesión clásica siguen con Tailwind y en oscuro hasta pasarlas al estilo nuevo. Ya no se muestran (el código sigue): las 4 zonas del Skills Lab, el corrector con IA de pago y la antigua pantalla de «Herramientas antiguas».
 
 PWA de **20 minutos diarios** para pasar de **B1+/B2 a un inglés fluido (B2+ → C1)**: conversación con soltura y vocabulario amplio, dentro y fuera del trabajo. El contexto profesional es un perfil de **HR Data Analytics** en una multinacional con **jefe australiano** y proyectos con EE. UU. y Reino Unido.
 

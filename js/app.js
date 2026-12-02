@@ -383,6 +383,13 @@
       try { await fn(); if (okNote) this.note = okNote; } catch (e) { this.error = e.message; }
       this.refresh(true);
     },
+    /* Reiniciar con la cuenta activa: el progreso vacío sustituye al de la nube (sin fusionar,
+     * o la siguiente sincronización lo traería de vuelta). */
+    async resetRemote() {
+      if (!this.user) return;
+      try { await this.api.write(this.user.uid, Store.state, Nube.cfg.device || ""); this.lastSync = Date.now(); }
+      catch (e) { this.error = e.message; }
+    },
     signOut() { this.skipped = false; this.run(() => this.api.signOut(), "Has cerrado sesión. Tu progreso sigue en este dispositivo y en tu cuenta."); },
     /* Vuelve a pintar el inicio o «Mi progreso», salvo si estás escribiendo en un campo. */
     refresh(force = false) {
@@ -1756,8 +1763,9 @@
     lastKey: null,
 
     /* Vistas con barra de pestañas y vistas antiguas (Tailwind, en oscuro hasta rediseñarlas). */
-    TABS: { home: "home", practicar: "practicar", progreso: "progreso", perfil: "perfil" },
-    LEGACY: ["session", "summary", "progreso", "antiguo"],
+    TABS: { home: "home", practicar: "practicar", progreso: "progreso", perfil: "perfil",
+      nivel: "progreso", errores: "progreso", banco: "progreso", estadisticas: "progreso", parati: "practicar", github: "perfil" },
+    LEGACY: ["session", "summary", "antiguo", "nivel", "errores", "banco", "estadisticas", "parati", "github"],
     chrome(v) {
       const tab = this.TABS[v];
       const bar = document.getElementById("tabbar");
@@ -1775,8 +1783,9 @@
       const v = App.view;
       this.exitAsk = false;
       this.chrome(v);
-      if (v === "entrada" || v === "practicar" || v === "perfil" || v === "home") {
-        this.root.innerHTML = v === "entrada" ? this.entrada() : v === "practicar" ? this.practicar() : v === "perfil" ? this.perfil() : this.hoyHome();
+      if (v === "entrada" || v === "practicar" || v === "perfil" || v === "home" || v === "progreso" || this.SUBPAGES[v]) {
+        this.root.innerHTML = v === "entrada" ? this.entrada() : v === "practicar" ? this.practicar() : v === "perfil" ? this.perfil()
+          : v === "progreso" ? this.progress() : this.SUBPAGES[v] ? this.subpage(v) : this.hoyHome();
         if (v !== this.lastKey) window.scrollTo({ top: 0 });
         this.lastKey = v;
         return;
@@ -1785,7 +1794,7 @@
       if (v === "apunte") { this.lastKey = "apunte"; window.E20_HOY.apunte(this.root, Hoy.apunteAdapter()); return; }
       if (v === "temas") { this.lastKey = "temas"; window.E20_HOY.topics(this.root, Hoy.topicsAdapter()); return; }
       if (v === "tema") { this.lastKey = "tema"; Hoy.mountTopic(this.root); return; }
-      this.root.innerHTML = v === "antiguo" ? this.home() : v === "progreso" ? this.progress() : v === "session" ? this.session() : this.summary();
+      this.root.innerHTML = v === "antiguo" ? this.home() : v === "session" ? this.session() : this.summary();
       if (v === "session") { this.afterSessionRender(); Session.persist(); }
       // Solo vuelve arriba al cambiar de pantalla / ítem, no al responder dentro del mismo ítem.
       const s = Session.s;
@@ -1931,7 +1940,11 @@
     },
 
     /* ---- HOME ---- */
-    home() {
+    /* Inicio antiguo: ya no se muestra, pero sus piezas (nivel, errores, banco,
+     * estadísticas, refuerzo, copia en GitHub…) se reutilizan en las páginas nuevas. */
+    home() { return this.legacyParts().html; },
+
+    legacyParts() {
       const st = Stats.streak();
       const ag = Stats.aggregate();
       const weak = Stats.weakestDomain(ag.byDomain);
@@ -2079,7 +2092,59 @@
           <div id="backup-zone" class="mt-3 text-sm empty:hidden" aria-live="polite"></div>
         </div>`;
 
-      return `
+      const statsCard = `
+        <div class="grid gap-6 lg:grid-cols-5">
+          <div class="lg:col-span-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-5">
+            <div class="flex items-baseline justify-between">
+              <h2 class="text-sm font-semibold text-zinc-200">Precisión por bloque</h2>
+              <span class="text-xs text-zinc-500">dominados / total</span>
+            </div>
+            ${blockRows}
+          </div>
+          <div class="lg:col-span-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-4">
+            <div class="flex items-baseline justify-between">
+              <h2 class="text-sm font-semibold text-zinc-200">Contenido dominado</h2>
+              <span class="text-xs text-zinc-500 tabular-nums">${Util.plural(sessionsTotal, "sesión", "sesiones")}</span>
+            </div>
+            <div class="flex items-baseline gap-2"><span class="text-4xl font-semibold tabular-nums text-zinc-50">${ag.mastered}</span><span class="text-sm text-zinc-500">/ ${ag.totalItems} ítems</span></div>
+            ${this.bar(Util.pct(ag.mastered, ag.totalItems), "bg-zinc-300")}
+            <p class="text-xs text-zinc-500 leading-relaxed">Un ítem está dominado cuando lo aciertas en 3 repasos espaciados seguidos. Cada acierto aleja el siguiente repaso (1, 6, 15, 38 días…). Un fallo lo devuelve al principio.</p>
+            ${recent.length ? `<div><div class="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">Últimas sesiones</div><div class="flex items-end gap-1">${spark}</div></div>` : ""}
+          </div>
+        </div>
+`;
+      const bankCard = `
+        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-sm font-semibold text-zinc-200">Mi banco de vocabulario <span class="font-normal text-zinc-500">· ${Util.plural(words.length, "palabra", "palabras")}</span></h2>
+            <span class="text-xs text-zinc-500">Entra en el bloque 1 cuando toca repasarla</span>
+          </div>
+          <form id="word-form" class="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]" autocomplete="off">
+            <input id="w-en" required maxlength="80" lang="en" placeholder="Inglés · e.g. pick your brain" class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40">
+            <input id="w-es" required maxlength="80" placeholder="Significado · consultar ideas" class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40">
+            <input id="w-ex" maxlength="160" lang="en" placeholder="Ejemplo (opcional) · Can I pick your brain about…?" class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40">
+            <button type="submit" class="rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-amber-300 transition">Añadir</button>
+          </form>
+          <p id="word-msg" class="mt-2 text-xs text-zinc-500 empty:hidden"></p>
+          ${wordList}
+        </div>
+`;
+      const domainCard = `
+        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+            <h2 class="text-sm font-semibold text-zinc-200">Precisión por ámbito</h2>
+            ${weak ? `<span class="text-xs text-rose-300/90">Punto débil: <strong>${D.DOMAINS[weak.key].es}</strong></span>` : `<span class="text-xs text-zinc-500">Se activa con algo de práctica</span>`}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${domainCells}</div>
+        </div>
+`;
+      const drillCard = `
+        <div>
+          <h2 class="text-sm font-semibold text-zinc-200 mb-3">Refuerzo por bloque <span class="font-normal text-zinc-500">· no cuenta para la racha</span></h2>
+          <div class="grid gap-3 sm:grid-cols-3">${drillBtns}</div>
+        </div>
+`;
+      const html = `
       <section class="space-y-6 fade-in">
         ${recoveredBanner}
         ${this.accountCard()}
@@ -2130,53 +2195,13 @@
 
         ${recurring.length ? "" : errorsCard}
 
-        <div class="grid gap-6 lg:grid-cols-5">
-          <div class="lg:col-span-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-5">
-            <div class="flex items-baseline justify-between">
-              <h2 class="text-sm font-semibold text-zinc-200">Precisión por bloque</h2>
-              <span class="text-xs text-zinc-500">dominados / total</span>
-            </div>
-            ${blockRows}
-          </div>
-          <div class="lg:col-span-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-4">
-            <div class="flex items-baseline justify-between">
-              <h2 class="text-sm font-semibold text-zinc-200">Contenido dominado</h2>
-              <span class="text-xs text-zinc-500 tabular-nums">${Util.plural(sessionsTotal, "sesión", "sesiones")}</span>
-            </div>
-            <div class="flex items-baseline gap-2"><span class="text-4xl font-semibold tabular-nums text-zinc-50">${ag.mastered}</span><span class="text-sm text-zinc-500">/ ${ag.totalItems} ítems</span></div>
-            ${this.bar(Util.pct(ag.mastered, ag.totalItems), "bg-zinc-300")}
-            <p class="text-xs text-zinc-500 leading-relaxed">Un ítem está dominado cuando lo aciertas en 3 repasos espaciados seguidos. Cada acierto aleja el siguiente repaso (1, 6, 15, 38 días…). Un fallo lo devuelve al principio.</p>
-            ${recent.length ? `<div><div class="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">Últimas sesiones</div><div class="flex items-end gap-1">${spark}</div></div>` : ""}
-          </div>
-        </div>
+${statsCard}
 
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 class="text-sm font-semibold text-zinc-200">Mi banco de vocabulario <span class="font-normal text-zinc-500">· ${Util.plural(words.length, "palabra", "palabras")}</span></h2>
-            <span class="text-xs text-zinc-500">Entra en el bloque 1 cuando toca repasarla</span>
-          </div>
-          <form id="word-form" class="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]" autocomplete="off">
-            <input id="w-en" required maxlength="80" lang="en" placeholder="Inglés · e.g. pick your brain" class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40">
-            <input id="w-es" required maxlength="80" placeholder="Significado · consultar ideas" class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40">
-            <input id="w-ex" maxlength="160" lang="en" placeholder="Ejemplo (opcional) · Can I pick your brain about…?" class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40">
-            <button type="submit" class="rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-amber-300 transition">Añadir</button>
-          </form>
-          <p id="word-msg" class="mt-2 text-xs text-zinc-500 empty:hidden"></p>
-          ${wordList}
-        </div>
+        ${bankCard}
 
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
-          <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-            <h2 class="text-sm font-semibold text-zinc-200">Precisión por ámbito</h2>
-            ${weak ? `<span class="text-xs text-rose-300/90">Punto débil: <strong>${D.DOMAINS[weak.key].es}</strong></span>` : `<span class="text-xs text-zinc-500">Se activa con algo de práctica</span>`}
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${domainCells}</div>
-        </div>
+        ${domainCard}
 
-        <div>
-          <h2 class="text-sm font-semibold text-zinc-200 mb-3">Refuerzo por bloque <span class="font-normal text-zinc-500">· no cuenta para la racha</span></h2>
-          <div class="grid gap-3 sm:grid-cols-3">${drillBtns}</div>
-        </div>
+        ${drillCard}
 
         ${Nube.on || Cuenta.configured ? cloudCard : ""}
 
@@ -2199,6 +2224,7 @@
         </div>
         </details>
       </section>`;
+      return { html, statsCard, bankCard, domainCard, drillCard, levelCard, errorsCard, recurring, c1Hint, cloudCard, backupCard, dueWords, words };
     },
 
     /* ================= English Daily · pantallas con el sistema de diseño (css/ui.css) ================= */
@@ -2266,11 +2292,14 @@
         <p class="ui-muted ui-small">Elige qué entrenar. Lo que falles vuelve en tu repaso.</p>
         <h2 class="ui-h2">Por tema · 5–10 min</h2>
         <div class="ui-list">${topics}</div>
+        ${Store.state.plan || Store.state.personal.length ? `<div class="ui-list ui-gap"><button class="ui-item" data-action="tab-go" data-view="parati"><span class="ui-ico">🧑‍🏫</span><span class="ui-body"><span class="ui-item-title">Para ti · de tu tutor</span><span class="ui-xs">Consejos y ejercicios de /plan-del-dia sobre tus fallos${Store.state.personal.length ? ` · ${Util.plural(Store.state.personal.length, "ejercicio", "ejercicios")}` : ""}</span></span><span class="ui-chev">›</span></button></div>` : ""}
         <h2 class="ui-h2">Otras formas</h2>
         <div class="ui-list">
           <button class="ui-item" data-action="start"><span class="ui-ico">🎙️</span><span class="ui-body"><span class="ui-item-title">Sesión hablada · 20 min</span><span class="ui-xs">Repaso, oído con shadowing y hablar 4/3/2 (la sesión clásica)</span></span><span class="ui-chev">›</span></button>
           <div class="ui-item"><span class="ui-ico">🤫</span><span class="ui-body"><span class="ui-item-title">Sin hablar</span><span class="ui-xs">Solo tocando: para el gimnasio o el transporte</span>
             <span class="ui-row" style="gap:8px;margin-top:8px">${TRAIN_MINUTES.map((m) => `<button class="ui-btn ui-btn-secondary ui-btn-small" data-action="train" data-min="${m}">${m} min</button>`).join("")}</span></span></div>
+          <div class="ui-item"><span class="ui-ico">🧱</span><span class="ui-body"><span class="ui-item-title">Refuerzo por bloque</span><span class="ui-xs">Un bloque de la sesión hablada · no cuenta para la racha</span>
+            <span class="ui-row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${BLOCK_ORDER.map((k) => `<button class="ui-btn ui-btn-secondary ui-btn-small" data-action="drill" data-block="${k}">${Util.esc(D.BLOCK_META[k].title)}</button>`).join("")}</span></span></div>
           ${errN ? `<button class="ui-item" data-action="drill-errors"><span class="ui-ico">🎯</span><span class="ui-body"><span class="ui-item-title">Repasar mis errores</span><span class="ui-xs">Solo lo que se te repite · ${Util.plural(errN, "ejercicio", "ejercicios")}</span></span><span class="ui-chev">›</span></button>`
             : `<div class="ui-item"><span class="ui-ico">🎯</span><span class="ui-body"><span class="ui-item-title">Repasar mis errores</span><span class="ui-xs">Ahora no tienes errores que se repitan.</span></span></div>`}
         </div>
@@ -2313,9 +2342,13 @@
             <span class="ui-row" style="gap:8px;margin-top:8px"><button class="ui-btn ui-btn-secondary ui-btn-small" data-action="export">Exportar</button><button class="ui-btn ui-btn-secondary ui-btn-small" data-action="import">Importar</button></span>
             <input type="file" id="import-file" data-action="import-file" accept="application/json,.json" hidden><span id="backup-zone" class="ui-small" style="display:block;margin-top:6px" aria-live="polite"></span></span></div>
           <div class="ui-item"><span class="ui-ico">💻</span><span class="ui-body"><span class="ui-item-title">Tutor del ordenador</span><span class="ui-xs">${Cuenta.user ? "Lee tu progreso de esta cuenta. En el ordenador, una vez: node scripts/cuenta.js entrar" : "Con una cuenta, /fluidez-activa y /plan-del-dia leen tu progreso solos"}</span></span></div>
-          <button class="ui-item" data-action="antiguo"><span class="ui-ico">🗂️</span><span class="ui-body"><span class="ui-item-title">Herramientas antiguas</span><span class="ui-xs">Skills Lab, banco de palabras, nivel, estadísticas, copia en GitHub… (se irán reubicando)</span></span><span class="ui-chev">›</span></button>
+          <button class="ui-item" data-action="tab-go" data-view="github"><span class="ui-ico">🐙</span><span class="ui-body"><span class="ui-item-title">Copia en GitHub</span><span class="ui-xs">Opcional: la usaba el tutor del ordenador antes de la cuenta</span></span><span class="ui-chev">›</span></button>
         </div>
-        ${Cuenta.user ? `<div class="ui-list ui-gap" style="margin-top:24px"><button class="ui-item" data-action="cuenta-out"><span class="ui-body ui-ko"><span class="ui-item-title">Cerrar sesión</span></span></button></div>` : ""}
+        <div class="ui-list ui-gap" style="margin-top:24px">
+          ${Cuenta.user ? `<button class="ui-item" data-action="cuenta-out"><span class="ui-body ui-ko"><span class="ui-item-title">Cerrar sesión</span></span></button>` : ""}
+          <div class="ui-item"><span class="ui-body"><span class="ui-item-title">Reiniciar progreso</span><span class="ui-xs">Borra todo tu progreso${Cuenta.user ? ", también el de tu cuenta" : ""}. No se puede deshacer.</span>
+            <span id="reset-zone" class="ui-small" style="display:block;margin-top:8px"><button class="ui-btn ui-btn-secondary ui-btn-small ui-ko" data-action="reset-ask">Reiniciar…</button></span></span></div>
+        </div>
         <p class="ui-xs" style="text-align:center;margin-top:20px">English Daily · tu progreso nunca se borra al cerrar sesión</p>
       </section>`;
     },
@@ -2382,61 +2415,70 @@
     /* «Mi progreso»: zonas de mejora, constancia, vocabulario activo y acierto por tipo. */
     progress() {
       const st = Store.state, today = Util.today(), P = C.Progress;
-      const streak = Stats.streak();
-      const weeks = P.weeks(st, today, 8);
-      const thisWeek = weeks[weeks.length - 1].days;
-      const zones = Stats.zones2();
-      const voc = Stats.vocab();
-      const cats = Stats.byCategory();
-      const btn = (z) => `<button data-action="zona" data-go="${z.go}" data-topic="${z.topic || ""}" data-sub="${Util.esc(z.sub || "")}" class="shrink-0 rounded-lg bg-amber-400 px-3 py-2 text-xs font-semibold text-zinc-950 hover:bg-amber-300">${z.cta}</button>`;
-      const zoneRows = zones.length ? zones.map((z) => `<li class="flex items-center justify-between gap-3 py-3 border-b border-zinc-800/80 last:border-0">
-          <div class="min-w-0"><p class="text-sm font-medium text-zinc-100">${Util.esc(z.title)}</p><p class="text-xs text-zinc-400 leading-relaxed">${Util.esc(z.why)}</p></div>${btn(z)}</li>`).join("")
-        : `<p class="text-sm text-zinc-500">Aún no hay datos suficientes. Haz unas cuantas sesiones y aquí verás en qué fijarte.</p>`;
-      const maxBar = 7;
-      const bars = weeks.map((w, i) => {
-        const h = Math.round((w.days / maxBar) * 100);
-        const lbl = i === weeks.length - 1 ? "Esta" : `${w.start.slice(8)}/${w.start.slice(5, 7)}`;
-        return `<div class="flex-1 flex flex-col items-center gap-1" title="Semana del ${w.start}: ${w.days} días">
-          <div class="text-[11px] tabular-nums ${w.days >= 5 ? "text-emerald-300" : "text-zinc-400"}">${w.days}</div>
-          <div class="w-full max-w-[26px] h-20 flex items-end rounded bg-zinc-800/60"><div class="w-full rounded ${w.days >= 5 ? "bg-emerald-400" : "bg-amber-400/80"}" style="height:${Math.max(4, h)}%"></div></div>
-          <div class="text-[10px] text-zinc-500">${lbl}</div></div>`;
-      }).join("");
-      const arrow = (t) => (t.delta === null ? `<span class="text-zinc-600">—</span>` : t.delta >= 3 ? `<span class="text-emerald-300">▲ ${t.delta}</span>` : t.delta <= -3 ? `<span class="text-rose-300">▼ ${-t.delta}</span>` : `<span class="text-zinc-400">= ${t.delta >= 0 ? "+" : ""}${t.delta}</span>`);
-      const catRows = cats.length ? cats.map((c) => {
-        const tone = c.pct >= 80 ? "bg-emerald-400" : c.pct >= 65 ? "bg-amber-400" : "bg-rose-400";
-        return `<li class="py-2.5 border-b border-zinc-800/80 last:border-0">
-          <div class="flex items-baseline justify-between gap-2"><span class="text-sm text-zinc-200">${Util.esc(c.label)}</span>
-          <span class="text-xs tabular-nums text-zinc-400"><strong class="text-sm text-zinc-100">${c.pct}%</strong> · ${c.seen} resp. · ${arrow(c.trend)}</span></div>
-          <div class="mt-1.5 h-1.5 rounded bg-zinc-800"><div class="h-1.5 rounded ${tone}" style="width:${c.pct}%"></div></div></li>`;
-      }).join("") : `<p class="text-sm text-zinc-500">Cuando respondas ejercicios aparecerá tu acierto por tipo.</p>`;
-      const tile = (v, l, tone = "text-zinc-100") => `<div class="rounded-xl border border-zinc-800 bg-zinc-950/60 px-2 py-3 text-center"><div class="text-2xl font-semibold tabular-nums ${tone}">${v}</div><div class="text-[11px] text-zinc-500 leading-tight">${l}</div></div>`;
+      const streak = Stats.streak(), weeks = P.weeks(st, today, 8), thisWeek = weeks[weeks.length - 1].days;
+      const zones = Stats.zones2(), voc = Stats.vocab(), cats = Stats.byCategory(), parts = this.legacyParts();
+      const advice = Stats.levelAdvice();
+      const tile = (v, l, cls = "") => `<div style="text-align:center"><b class="${cls}" style="display:block;font-size:26px;letter-spacing:-.02em">${v}</b><span class="ui-xs">${l}</span></div>`;
+      const zoneRows = zones.length ? zones.map((z, i) => `<div class="ui-item" style="border-left:3px solid var(--ui-accent)"><span class="ui-body"><span class="ui-item-title">${Util.esc(z.title)}</span><span class="ui-xs">${Util.esc(z.why)}</span></span>
+          <button class="ui-btn ${i === 0 ? "ui-btn-primary" : "ui-btn-secondary"} ui-btn-small" data-action="zona" data-go="${z.go}" data-topic="${z.topic || ""}" data-sub="${Util.esc(z.sub || "")}">${z.cta}</button></div>`).join("")
+        : `<div class="ui-item"><span class="ui-body ui-small ui-muted">Aún no hay datos suficientes. Haz unas cuantas sesiones y aquí verás en qué fijarte.</span></div>`;
+      const bars = weeks.map((w, i) => `<div style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px" title="Semana del ${w.start}: ${w.days} días">
+          <span class="ui-xs">${w.days}</span><i style="display:block;width:100%;max-width:22px;border-radius:6px;height:${Math.max(6, Math.round((w.days / 7) * 100))}%;background:${w.days >= 5 ? "var(--ui-ok)" : w.days ? "var(--ui-accent)" : "var(--ui-surface-2)"}"></i>
+          <span class="ui-xs">${i === weeks.length - 1 ? "Esta" : `${w.start.slice(8)}/${w.start.slice(5, 7)}`}</span></div>`).join("");
+      const arrow = (t) => (t.delta === null ? "" : t.delta >= 3 ? `<span class="ui-ok">▲ ${t.delta}</span>` : t.delta <= -3 ? `<span class="ui-ko">▼ ${-t.delta}</span>` : `<span class="ui-muted">=</span>`);
+      const catRows = cats.length ? cats.map((c) => `<div class="ui-item" style="display:block"><span class="ui-row ui-between"><span class="ui-item-title">${Util.esc(c.label)}</span><span class="ui-small"><b>${c.pct} %</b> ${arrow(c.trend)}</span></span>
+          <span class="ui-xs">${c.seen} respuestas</span>
+          <span style="display:block;height:6px;border-radius:6px;background:var(--ui-surface-2);margin-top:6px;overflow:hidden"><span style="display:block;height:100%;width:${c.pct}%;background:${c.pct >= 80 ? "var(--ui-ok)" : c.pct >= 65 ? "var(--ui-accent)" : "var(--ui-ko)"}"></span></span></div>`).join("")
+        : `<div class="ui-item"><span class="ui-body ui-small ui-muted">Cuando respondas ejercicios aparecerá tu acierto por tipo.</span></div>`;
+      const last = st.nivel[st.nivel.length - 1];
+      const recurringN = parts.recurring.length;
+      const sub = (view, ico, title, desc) => `<button class="ui-item" data-action="tab-go" data-view="${view}"><span class="ui-ico">${ico}</span><span class="ui-body"><span class="ui-item-title">${title}</span><span class="ui-xs">${desc}</span></span><span class="ui-chev">›</span></button>`;
+      return `<section class="ui-screen fade-in">
+        <h1 class="ui-h1">Progreso</h1>
+        ${advice === "up" ? `<div class="ui-note ui-note-ok ui-gap">Llevas 5 sesiones seguidas por encima del 85 % en B2: puedes subir a C1 en Perfil → Nivel.</div>`
+          : advice === "down" ? `<div class="ui-note ui-gap">Tus 3 últimas sesiones en C1 están por debajo del 60 %. Consolida unos días en B2 (Perfil → Nivel): no es un paso atrás.</div>` : ""}
+        <h2 class="ui-h2">Zonas de mejora</h2>
+        <div class="ui-list">${zoneRows}</div>
+        <h2 class="ui-h2">Constancia</h2>
+        <div class="ui-card">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${tile(streak.current, streak.current === 1 ? "día de racha" : "días de racha", streak.current ? "ui-accent" : "")}${tile(`${thisWeek}<span class="ui-xs">/5</span>`, "días esta semana", thisWeek >= 5 ? "ui-ok" : "")}${tile(streak.best, "mejor racha")}</div>
+          <p class="ui-xs" style="margin-top:14px">Días practicados por semana · objetivo 5</p>
+          <div style="display:flex;align-items:flex-end;gap:6px;height:110px;margin-top:6px">${bars}</div>
+        </div>
+        <h2 class="ui-h2">Vocabulario activo</h2>
+        <div class="ui-card"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${tile(voc.learned, "aprendidos")}${tile(voc.mastered, "dominados")}${tile(voc.used, "usados de verdad", voc.used ? "ui-ok" : "")}</div>
+          <p class="ui-xs" style="margin-top:12px">«Usados de verdad»: los que marcaste en el apunte rápido tras una clase o reunión.</p></div>
+        <h2 class="ui-h2">Acierto por tipo <span style="text-transform:none;letter-spacing:0;font-weight:400">· tendencia de 14 días</span></h2>
+        <div class="ui-list">${catRows}</div>
+        <h2 class="ui-h2">Más detalle</h2>
+        <div class="ui-list">
+          ${sub("nivel", "🏅", "Tu nivel de expresión", last ? `Último chequeo: ${Util.esc(last.global ? last.global.nivel : "")} · ${Util.esc(last.fecha || "")}` : "Con /chequeo-nivel en el ordenador")}
+          ${sub("errores", "🎯", "Errores recurrentes", recurringN ? `${Util.plural(recurringN, "patrón activo", "patrones activos")}` : "Ninguno ahora mismo")}
+          ${sub("banco", "📒", "Banco de palabras", `${Util.plural(parts.words.length, "palabra", "palabras")}${parts.dueWords ? ` · ${parts.dueWords} para repasar` : ""}`)}
+          ${sub("estadisticas", "📊", "Estadísticas de la sesión hablada", "Precisión por bloque y por ámbito")}
+        </div>
+      </section>`;
+    },
+
+    /* Subpáginas con piezas antiguas (en oscuro hasta la parte 3). */
+    SUBPAGES: {
+      nivel: ["progreso", "Progreso"], errores: ["progreso", "Progreso"], banco: ["progreso", "Progreso"], estadisticas: ["progreso", "Progreso"],
+      parati: ["practicar", "Practicar"], github: ["perfil", "Perfil"]
+    },
+    subpage(v) {
+      const [backView, backLabel] = this.SUBPAGES[v], P = this.legacyParts();
+      const body = {
+        nivel: P.levelCard,
+        errores: P.errorsCard,
+        banco: P.bankCard,
+        estadisticas: `${P.statsCard}<div class="mt-6">${P.domainCard}</div>`,
+        parati: (this.tutorCard() || `<p class="text-sm text-zinc-400">Aún no hay plan del día. En el ordenador, escribe /plan-del-dia en Claude Code: preparará consejos y ejercicios sobre tus fallos, y aparecerán aquí.</p>`)
+          + (Store.state.personal.length ? `<button data-action="gym" data-zone="personal" class="mt-4 w-full rounded-xl bg-amber-400 px-4 py-3 text-sm font-semibold text-zinc-950 hover:bg-amber-300">Practicar «Para ti» · ${Util.plural(Store.state.personal.length, "ejercicio", "ejercicios")}</button>` : ""),
+        github: P.cloudCard
+      }[v];
       return `<section class="space-y-5 fade-in max-w-2xl mx-auto">
-        <div class="flex items-center justify-between"><button data-action="home" class="text-sm text-zinc-400 hover:text-zinc-100">← Inicio</button>
-          ${Cuenta.user ? `<span class="text-xs text-emerald-300/90">☁ Guardado en tu cuenta</span>` : ""}</div>
-        <h1 class="text-2xl font-semibold tracking-tight text-zinc-50">Mi progreso</h1>
-
-        <div class="rounded-2xl border border-amber-400/30 bg-zinc-900/40 p-5">
-          <h2 class="text-sm font-semibold text-zinc-200">Zonas de mejora <span class="font-normal text-zinc-500">· lo que más te conviene practicar</span></h2>
-          <ul class="mt-1">${zoneRows}</ul>
-        </div>
-
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
-          <h2 class="text-sm font-semibold text-zinc-200">Constancia</h2>
-          <div class="mt-3 grid grid-cols-3 gap-2">${tile(streak.current, streak.current === 1 ? "día de racha" : "días de racha", streak.current ? "text-amber-400" : "text-zinc-500")}${tile(`${thisWeek}<span class="text-sm text-zinc-500">/5</span>`, "días esta semana", thisWeek >= 5 ? "text-emerald-300" : "text-zinc-100")}${tile(streak.best, "mejor racha")}</div>
-          <p class="mt-4 text-[11px] uppercase tracking-wider text-zinc-500">Días practicados por semana · objetivo 5</p>
-          <div class="mt-2 flex items-end gap-1.5">${bars}</div>
-        </div>
-
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
-          <h2 class="text-sm font-semibold text-zinc-200">Vocabulario activo</h2>
-          <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">${tile(voc.learned, "chunks aprendidos")}${tile(voc.mastered, "dominados (3 repasos)", "text-sky-300")}${tile(voc.used, "usados de verdad", voc.used ? "text-emerald-300" : "text-zinc-100")}${tile(voc.notes, "apuntes de clase y reuniones")}</div>
-          <p class="mt-3 text-xs text-zinc-500 leading-relaxed">«Usados de verdad» son los chunks que marcaste en el apunte rápido tras una clase o reunión: es la mejor señal de que ya forman parte de tu inglés activo.</p>
-        </div>
-
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5">
-          <h2 class="text-sm font-semibold text-zinc-200">Acierto por tipo <span class="font-normal text-zinc-500">· tendencia: últimos 14 días frente a los 14 anteriores</span></h2>
-          <ul class="mt-1">${catRows}</ul>
-        </div>
+        <button data-action="tab-go" data-view="${backView}" class="text-sm text-zinc-400 hover:text-zinc-100">← ${backLabel}</button>
+        ${body}
       </section>`;
     },
 
@@ -3632,7 +3674,7 @@
     view: "home",
 
     /* Vista a la que volver tras una acción de ajustes o datos (Perfil o Herramientas antiguas). */
-    back() { return ["antiguo", "perfil"].includes(this.view) ? this.view : "home"; },
+    back() { return ["antiguo", "perfil", "banco", "github", "nivel", "errores", "estadisticas", "parati"].includes(this.view) ? this.view : "home"; },
 
     go(view) {
       // Versión nueva lista: se aplica al volver al inicio, nunca a mitad de un ejercicio.
@@ -3796,6 +3838,7 @@
           case "drill-errors": Session.start("errors"); break;
           case "progreso": this.go("progreso"); break;
           case "tab": this.go(el.dataset.tab); break;
+          case "tab-go": this.go(el.dataset.view); break;
           case "antiguo": this.go("antiguo"); break;
           case "ir-entrada": Cuenta.skipped = false; Cuenta.error = ""; Cuenta.note = ""; this.go("entrada"); break;
           case "cuenta-skip": Cuenta.skipped = true; Cuenta.error = ""; Cuenta.note = ""; this.go("home"); break;
@@ -3879,9 +3922,9 @@
           case "del-word": Content.removeWord(el.dataset.id); this.go(this.back()); break;
           case "reset-ask":
             document.getElementById("reset-zone").innerHTML =
-              `<span class="text-rose-300">¿Seguro? Se borra todo, también tu banco de palabras.</span> <button data-action="reset-yes" class="ml-2 text-rose-400 font-semibold hover:underline">Sí, borrar</button> <button data-action="reset-no" class="ml-2 hover:text-zinc-200">Cancelar</button>`;
+              `<span class="text-rose-300">¿Seguro? Se borra todo, también tu banco de palabras${Cuenta.user ? " y el progreso de tu cuenta" : ""}.</span> <button data-action="reset-yes" class="ml-2 text-rose-400 font-semibold hover:underline">Sí, borrar</button> <button data-action="reset-no" class="ml-2 hover:text-zinc-200">Cancelar</button>`;
             break;
-          case "reset-yes": Store.reset(); this.go(this.back()); break;
+          case "reset-yes": Store.reset(); Cuenta.resetRemote(); this.go(this.back()); break;
           case "reset-no": this.go(this.back()); break;
         }
       });
