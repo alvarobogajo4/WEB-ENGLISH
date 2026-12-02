@@ -1765,7 +1765,7 @@
     /* Vistas con barra de pestañas y vistas antiguas (Tailwind, en oscuro hasta rediseñarlas). */
     TABS: { home: "home", practicar: "practicar", progreso: "progreso", perfil: "perfil",
       nivel: "progreso", errores: "progreso", banco: "progreso", estadisticas: "progreso", parati: "practicar", github: "perfil" },
-    LEGACY: ["session", "summary", "antiguo"],
+    LEGACY: ["antiguo"],
     chrome(v) {
       const tab = this.TABS[v];
       const bar = document.getElementById("tabbar");
@@ -1805,11 +1805,13 @@
     /* ---- piezas reutilizables ---- */
     speakBtn(text, label = "Escuchar", lang = "") {
       if (!Speech.supported) return "";
-      return `<button type="button" data-action="speak" data-text="${Util.esc(text)}" data-lang="${lang}" class="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition" aria-label="${label}">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>${label}</button>`;
+      return `<button type="button" data-action="speak" data-text="${Util.esc(text)}" data-lang="${lang}" class="ui-speak" aria-label="${label}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>${label}</button>`;
     },
-    badge(text, cls = "bg-zinc-800 text-zinc-300") {
-      return `<span class="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider ${cls}">${Util.esc(text)}</span>`;
+    /* Etiqueta; el segundo parámetro (clases antiguas) solo decide el tono. */
+    badge(text, cls = "") {
+      const tone = /emerald/.test(cls) ? " ui-chip-ok" : /amber/.test(cls) ? " ui-chip-accent" : /rose-500\/15/.test(cls) ? " ui-chip-ko" : /bg-zinc-100/.test(cls) ? " ui-chip-strong" : "";
+      return `<span class="ui-chip ui-badge${tone}">${Util.esc(text)}</span>`;
     },
     bar(p, colorCls) {
       const w = p === null ? 0 : p;
@@ -2725,28 +2727,27 @@ ${statsCard}
       const S = Session, s = S.s, k = S.blockKey, m = D.BLOCK_META[k], a = accentOf(k);
 
       const segments = s.blocks.map((bk, i) => {
-        const ac = accentOf(bk);
         let fill = 0;
         if (i < s.blockIdx) fill = 100;
         else if (i === s.blockIdx && s.phase !== "intro") fill = Math.round(((s.itemIdx + (s.answered || s.phase === "blockDone" ? 1 : 0)) / S.blockLength) * 100);
-        return `<div class="flex-1 h-1 rounded-full bg-zinc-800 overflow-hidden"><div class="h-full ${ac.bg} transition-all duration-500" style="width:${fill}%"></div></div>`;
+        return `<span><span style="width:${fill}%"></span></span>`;
       }).join("");
-
+      const label = k === "gym" ? `Skills Lab · ${Util.esc((zoneOf(s.zone) || {}).title || "")}` : k === "train" ? `Sin hablar · ${Math.round((s.trainSeconds || 300) / 60)} min` : `Bloque ${m.n} de ${s.blocks.length} · ${m.title}`;
       const header = `
-        <div class="sticky top-0 z-10 -mx-4 sm:mx-0 px-4 sm:px-0 pt-4 pb-3 bg-zinc-950/90 backdrop-blur">
-          <div class="flex items-center justify-between gap-3">
-            <button data-action="abort" class="text-xs text-zinc-400 hover:text-zinc-100 transition">✕ Salir <kbd class="hidden sm:inline font-mono text-[10px] text-zinc-500">Esc</kbd></button>
-            <span class="font-mono text-[11px] ${a.text}">${k === "gym" ? `SKILLS LAB · ${Util.esc(((zoneOf(s.zone) || {}).title || "").toUpperCase())}` : k === "train" ? `ENTRENAR · ${Math.round((s.trainSeconds || 300) / 60)} MIN` : `BLOQUE ${m.n} · MIN ${m.minutes}`}</span>
-            <div id="timer" class="font-mono text-sm tabular-nums text-zinc-300 w-14 text-right">${Util.mmss(S.remaining())}</div>
+        <div class="ui-sesbar">
+          <div class="ui-row ui-between">
+            <button class="ui-btn ui-btn-ghost" data-action="abort" aria-label="Salir de la sesión">✕</button>
+            <span class="ui-small" style="font-weight:600;text-align:center;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span>
+            <div id="timer" class="ui-timer">${Util.mmss(S.remaining())}</div>
           </div>
-          <div id="exit-ask" role="alertdialog" aria-label="Confirmar salida" class="hidden mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+          <div id="exit-ask" role="alertdialog" aria-label="Confirmar salida" class="ui-note ui-note-ko ui-stack" hidden>
             <p>¿Salir de la sesión? Lo que ya has respondido cuenta para tus repasos, pero la sesión no se guarda ni suma racha.</p>
-            <div class="mt-2.5 flex gap-3">
-              <button data-action="abort-no" id="exit-no" class="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-900">Seguir con la sesión</button>
-              <button data-action="abort-yes" class="rounded-lg border border-rose-400/50 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20">Sí, salir</button>
+            <div class="ui-row" style="gap:8px;flex-wrap:wrap">
+              <button data-action="abort-no" id="exit-no" class="ui-btn ui-btn-secondary ui-btn-small">Seguir con la sesión</button>
+              <button data-action="abort-yes" class="ui-btn ui-btn-small" style="background:var(--ui-ko);color:#fff">Sí, salir</button>
             </div>
           </div>
-          <div class="mt-3 flex gap-1.5">${segments}</div>
+          <div class="ui-segs">${segments}</div>
         </div>`;
 
       let body;
@@ -2754,7 +2755,7 @@ ${statsCard}
       else if (s.phase === "blockDone") body = this.blockDone(k);
       else body = this[`item_${S.kind}`]();
 
-      return `<section class="max-w-2xl mx-auto">${header}<div class="pt-4 pb-28 fade-in">${body}</div></section>`;
+      return `<section class="ui-ses">${header}<div class="ui-ses-body fade-in">${body}</div></section>`;
     },
 
     blockIntro(k) {
@@ -2770,17 +2771,17 @@ ${statsCard}
         listening: Speech.supported
           ? "Escucha y responde sin mirar la transcripción (puedes repetir y ponerlo más lento). Los audios que ya conoces vuelven como dictado. Al final, shadowing: reproduce cada frase y repítela en voz alta justo detrás, imitando el ritmo. Así tu oído y tu boca aprenden el inglés encadenado."
           : "Tu navegador no puede reproducir voz, así que verás la transcripción para leer. Para escuchar, usa Chrome, Edge o Safari.",
-        fluency: `Técnica 4/3/2: vas a contar lo mismo <strong>tres veces</strong>, en 2:00, 1:30 y 1:00, con los mismos chunks. La primera vez buscas las palabras; la segunda ya las tienes; la tercera salen solas y más rápido. Eso es exactamente la soltura. No leas lo que dijiste antes: vuelve a decirlo. Al final comparas tu última versión con la modelo.${Voice.supported ? "" : " Tu navegador no dicta: escribe cada ronda (o usa el micrófono del teclado)."}</p><p class="mt-2 text-xs text-zinc-400">${PRIVACY_NOTE}`
+        fluency: `Técnica 4/3/2: vas a contar lo mismo <strong>tres veces</strong>, en 2:00, 1:30 y 1:00, con los mismos chunks. La primera vez buscas las palabras; la segunda ya las tienes; la tercera salen solas y más rápido. Eso es exactamente la soltura. No leas lo que dijiste antes: vuelve a decirlo. Al final comparas tu última versión con la modelo.${Voice.supported ? "" : " Tu navegador no dicta: escribe cada ronda (o usa el micrófono del teclado)."}</p><p class="ui-xs">${PRIVACY_NOTE}`
       }[k];
       return `
-        <div class="rounded-2xl border ${a.border} ${a.soft} p-6 sm:p-8">
-          <div class="font-mono text-xs ${a.text}">${errMode ? "REPASO DE ERRORES" : `BLOQUE ${m.n} DE ${BLOCK_ORDER.length}`} · ${n} ${unit} · NIVEL ${Session.s.level.toUpperCase()}</div>
-          <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-50">${m.title}</h2>
-          <p class="mt-1 text-sm text-zinc-400">${m.subtitle}</p>
-          <p class="mt-5 text-sm leading-relaxed text-zinc-300">${errMode
+        <div class="ui-intro">
+          <p class="ui-eyebrow ui-accent">${errMode ? "Repaso de errores" : `Bloque ${m.n} de ${BLOCK_ORDER.length}`} · ${n} ${unit} · nivel ${Session.s.level.toUpperCase()}</p>
+          <h2 class="ui-h1">${m.title}</h2>
+          <p class="ui-muted">${m.subtitle}</p>
+          <div class="ui-card ui-gap ui-stack"><p class="ui-small">${errMode
             ? `Solo ítems de tus patrones de error activos: ${Util.esc(errLabels)}. Fíjate en por qué fallaste antes. El patrón queda superado con 3 aciertos seguidos, el último en un día posterior al último fallo (hoy entrenas, otro día lo confirmas).`
             : how}</p>
-          <p class="mt-3 text-xs text-zinc-500">Tienes ${Math.round(blockSeconds(k) / 60)} minutos de referencia. Si se acaba el tiempo no se corta el bloque, pero lo verás en el reloj.</p>
+          <p class="ui-xs">Tienes ${Math.round(blockSeconds(k) / 60)} minutos de referencia. Si se acaba el tiempo no se corta el bloque, pero lo verás en el reloj.</p></div>
         </div>
         ${this.footer(`Empezar bloque ${m.n}`, true)}`;
     },
@@ -2791,10 +2792,10 @@ ${statsCard}
       const last = Session.s.blockIdx + 1 >= Session.s.blocks.length;
       const used = blockSeconds(k) - Session.remaining();
       return `
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
-          <div class="font-mono text-xs ${a.text}">${k === "gym" ? "SKILLS LAB COMPLETADO" : `BLOQUE ${m.n} COMPLETADO`}</div>
-          <div class="mt-4 text-5xl font-semibold tabular-nums text-zinc-50">${p}%</div>
-          <div class="mt-1 text-sm text-zinc-400">${r.ok} de ${r.total} correctos · ${Util.mmss(used)} min</div>
+        <div class="ui-card ui-center">
+          <p class="ui-eyebrow ui-accent">${k === "gym" ? "Skills Lab completado" : `Bloque ${m.n} completado`}</p>
+          <div class="ui-big ${this.uiPctTone(p)}" style="margin-top:10px">${p} %</div>
+          <p class="ui-small ui-muted">${r.ok} de ${r.total} correctos · ${Util.mmss(used)} min</p>
         </div>
         ${this.footer(last ? "Ver resumen" : "Siguiente bloque", true)}`;
     },
@@ -2911,42 +2912,36 @@ ${statsCard}
 
 
     optionList(options, correct, selectedIdx, answered) {
-      return `<div class="space-y-2.5">${options.map((o, i) => {
-        let cls = "border-zinc-800 bg-zinc-900/60 hover:border-zinc-600 hover:bg-zinc-900";
-        let mark = `<span class="font-mono text-[11px] text-zinc-500 border border-zinc-700 rounded w-5 h-5 inline-flex items-center justify-center shrink-0">${i + 1}</span>`;
+      return `<div class="ui-opts">${options.map((o, i) => {
+        let st = "", mark = `<span class="ui-opt-n">${i + 1}</span>`;
         if (answered) {
-          if (o === correct) { cls = "border-emerald-500/60 bg-emerald-500/10"; mark = `<span class="text-emerald-400 w-5 shrink-0 text-center">✓</span>`; }
-          else if (i === selectedIdx) { cls = "border-rose-500/60 bg-rose-500/10"; mark = `<span class="text-rose-400 w-5 shrink-0 text-center">✕</span>`; }
-          else cls = "border-zinc-900 bg-zinc-900/30 opacity-50";
+          if (o === correct) { st = " is-right"; mark = `<span class="ui-opt-n">✓</span>`; }
+          else if (i === selectedIdx) { st = " is-wrong"; mark = `<span class="ui-opt-n">✕</span>`; }
+          else st = " is-off";
         }
-        return `<button data-action="choose" data-idx="${i}" ${answered ? "disabled" : ""} class="w-full flex items-start gap-3 text-left rounded-xl border ${cls} px-4 py-3.5 text-[15px] leading-snug text-zinc-100 transition">${mark}<span>${Util.esc(o)}</span></button>`;
+        return `<button data-action="choose" data-idx="${i}" ${answered ? "disabled" : ""} class="ui-opt${st}">${mark}<span>${Util.esc(o)}</span></button>`;
       }).join("")}</div>`;
     },
-
     feedbackBox(ok, inner) {
-      return `<div class="mt-5 rounded-xl border ${ok ? "border-emerald-500/30 bg-emerald-500/5" : "border-rose-500/30 bg-rose-500/5"} p-5 space-y-3 fade-in">
-        <div class="text-xs font-semibold uppercase tracking-wider ${ok ? "text-emerald-400" : "text-rose-400"}">${ok ? "Correcto" : "No exactamente"}</div>${inner}</div>`;
+      return `<div class="ui-fb ${ok ? "is-ok" : "is-ko"} fade-in"><div class="ui-fb-h">${ok ? "✓ Correcto" : "✕ No exactamente"}</div>${inner}</div>`;
     },
-
     itemHead(extra = []) {
       const S = Session, { pool, it } = S.entry;
       const domain = it.domain === "mine" ? "" : this.badge(D.DOMAINS[it.domain].es);
-      const tags = [this.badge(D.POOL_LABEL[pool], "bg-zinc-800/60 text-zinc-400"), domain, ...extra, this.levelBadge(it, pool)].join("");
-      return `<div class="flex items-start justify-between gap-3 mb-4">
-        <div class="flex flex-wrap gap-2">${tags}</div>
-        <span class="font-mono text-xs text-zinc-500 tabular-nums shrink-0">${S.s.itemIdx + 1}/${S.blockLength}</span></div>`;
+      const tags = [this.badge(D.POOL_LABEL[pool]), domain, ...extra, this.levelBadge(it, pool)].join("");
+      return `<div class="ui-row ui-between" style="align-items:flex-start;margin-bottom:14px">
+        <div class="ui-chips">${tags}</div>
+        <span class="ui-xs" style="font-variant-numeric:tabular-nums;white-space:nowrap">${S.s.itemIdx + 1}/${S.blockLength}</span></div>`;
     },
-
     isOk() { const c = Session.s.current; return c.options[c.selected] === Session.correctOption(); },
 
     /* Fase «dilo antes de verlo»: intento libre (hablado o escrito) antes de las opciones. */
     producePanel(prompt) {
-      return `<div class="rounded-2xl border border-amber-400/30 bg-amber-400/5 p-5 space-y-3">
-          <div class="text-[11px] uppercase tracking-wider text-amber-300">Dilo antes de verlo</div>
-          <p class="text-sm text-zinc-300">${prompt} Dilo en voz alta${Voice.supported ? " (o pulsa el micro)" : ""} o escríbelo. No hace falta que sea perfecto: el esfuerzo de recuperarlo es lo que lo fija.</p>
+      return `<div class="ui-card ui-card-accent ui-stack">
+          <p class="ui-eyebrow ui-accent">Dilo antes de verlo</p>
+          <p class="ui-small">${prompt} Dilo en voz alta${Voice.supported ? " (o pulsa el micro)" : ""} o escríbelo. No hace falta que sea perfecto: el esfuerzo de recuperarlo es lo que lo fija.</p>
           ${this.voiceControls("attempt")}
-          <textarea id="attempt-text" rows="2" lang="en" spellcheck="false" autocomplete="off" placeholder="Tu versión en inglés… (Enter para ver las opciones)"
-            class="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40">${Util.esc(Session.s.current.text || "")}</textarea>
+          <textarea id="attempt-text" class="ui-field ui-area" rows="2" lang="en" spellcheck="false" autocomplete="off" placeholder="Tu versión en inglés… (Enter para ver las opciones)">${Util.esc(Session.s.current.text || "")}</textarea>
         </div>
         ${this.footer("Ver opciones", true, "show-options", "Si no te sale, pasa: también cuenta")}`;
     },
@@ -3110,18 +3105,18 @@ ${statsCard}
         ? "reescribe la frase con la palabra clave, sin cambiarla (2–5 palabras)."
         : "dilo tú, hablando o escribiendo, con el elemento de la zona.";
       return `
-        <div class="rounded-2xl border ${a.border} ${a.soft} p-6 sm:p-8">
-          <div class="font-mono text-xs ${a.text}">SKILLS LAB · ${q.length} ítems · unos 5 min · NIVEL ${s.level.toUpperCase()}</div>
-          <h2 class="mt-2 text-2xl font-semibold tracking-tight text-zinc-50">${Util.esc(z.title)}</h2>
-          <p class="mt-1 text-sm text-zinc-400">${Util.esc(z.subtitle)}</p>
-          <ol class="mt-5 space-y-2 text-sm leading-relaxed text-zinc-300">
-            ${nR ? `<li><strong class="text-zinc-100">1 · Reconoce</strong> (${nR}): elige la opción que diría un nativo.</li>` : ""}
-            ${nP ? `<li><strong class="text-zinc-100">2 · Produce</strong> (${nP}): ${produce}</li>` : ""}
-            <li><strong class="text-zinc-100">3 · Úsalo</strong> (1): una frase tuya, de tu trabajo o de tu vida. Es el paso que convierte lo que reconoces en lo que dices.</li>
-          </ol>
-          <p class="mt-4 text-xs text-zinc-500">${AI.on
+        <div class="ui-intro">
+          <p class="ui-eyebrow ui-accent">${z.id === "personal" ? "Para ti" : "Skills Lab"} · ${q.length} ejercicios · unos 5 min · nivel ${s.level.toUpperCase()}</p>
+          <h2 class="ui-h1">${Util.esc(z.title)}</h2>
+          <p class="ui-muted">${Util.esc(z.subtitle)}</p>
+          <div class="ui-list ui-gap">
+            ${nR ? `<div class="ui-item"><span class="ui-ico">1</span><span class="ui-body"><span class="ui-item-title">Reconoce · ${nR}</span><span class="ui-xs">Elige la opción que diría un nativo.</span></span></div>` : ""}
+            ${nP ? `<div class="ui-item"><span class="ui-ico">2</span><span class="ui-body"><span class="ui-item-title">Produce · ${nP}</span><span class="ui-xs">${produce}</span></span></div>` : ""}
+            <div class="ui-item"><span class="ui-ico">3</span><span class="ui-body"><span class="ui-item-title">Úsalo · 1</span><span class="ui-xs">Una frase tuya, de tu trabajo o de tu vida: convierte lo que reconoces en lo que dices.</span></span></div>
+          </div>
+          <p class="ui-xs ui-gap" style="padding:0 4px">${AI.on
             ? "Tus frases las corrige la IA (Claude) si no coinciden con la respuesta esperada. No escribas datos reales de la empresa."
-            : "Sin corrección con IA: si tu frase no coincide con la esperada, verás la modelo y te autoevalúas. Puedes activar la IA en el panel."}</p>
+            : "Sin corrección con IA: si tu frase no coincide con la esperada, verás la modelo y te autoevalúas."}</p>
         </div>
         ${this.footer("Empezar", true)}`;
     },
@@ -3245,10 +3240,10 @@ ${statsCard}
           <div><h3 class="text-lg font-semibold text-zinc-50">${Util.esc(it.title)}</h3>
           <p class="mt-1 text-sm text-zinc-400">Ya conoces este audio. Ahora entrena el oído fino: escucha la frase de <span class="font-semibold ${sp.color}">${sp.name}</span> y escribe las palabras que faltan.</p></div>
           ${Speech.supported ? `<div class="flex flex-wrap items-center gap-3">
-            <button id="play-btn" data-action="play-line" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition"></button>
-            <div class="inline-flex rounded-lg border border-zinc-700 p-0.5 text-xs" role="group" aria-label="Velocidad">
-              <button data-action="rate" data-rate="1" id="rate-1" class="rounded-md px-2.5 py-1.5 transition">Normal</button>
-              <button data-action="rate" data-rate="0.8" id="rate-0.8" class="rounded-md px-2.5 py-1.5 transition">Lento</button>
+            <button id="play-btn" data-action="play-line" class="ui-mic ui-play"></button>
+            <div class="ui-seg" role="group" aria-label="Velocidad">
+              <button data-action="rate" data-rate="1" id="rate-1" aria-pressed="false">Normal</button>
+              <button data-action="rate" data-rate="0.8" id="rate-0.8" aria-pressed="false">Lento</button>
             </div>
             <span id="play-count" class="text-xs text-zinc-500 tabular-nums"></span>
           </div>` : `<p class="text-xs text-amber-300/80">Tu navegador no reproduce voz: rellena los huecos por contexto.</p>`}
@@ -3307,10 +3302,10 @@ ${statsCard}
           </div>
           <div class="flex flex-wrap gap-2">${speakers.map((sp) => `<span class="text-xs text-zinc-400"><span class="font-semibold ${sp.color}">${sp.name}</span> · ${sp.role}</span>`).join('<span class="text-zinc-700">|</span>')}</div>
           ${Speech.supported ? `<div class="flex flex-wrap items-center gap-3">
-            <button id="play-btn" data-action="play" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition"></button>
-            <div class="inline-flex rounded-lg border border-zinc-700 p-0.5 text-xs" role="group" aria-label="Velocidad">
-              <button data-action="rate" data-rate="1" id="rate-1" class="rounded-md px-2.5 py-1.5 transition">Normal</button>
-              <button data-action="rate" data-rate="0.8" id="rate-0.8" class="rounded-md px-2.5 py-1.5 transition">Lento</button>
+            <button id="play-btn" data-action="play" class="ui-mic ui-play"></button>
+            <div class="ui-seg" role="group" aria-label="Velocidad">
+              <button data-action="rate" data-rate="1" id="rate-1" aria-pressed="false">Normal</button>
+              <button data-action="rate" data-rate="0.8" id="rate-0.8" aria-pressed="false">Lento</button>
             </div>
             <span id="play-count" class="text-xs text-zinc-500 tabular-nums"></span>
           </div>` : ""}
@@ -3523,26 +3518,23 @@ ${statsCard}
     },
 
     footer(label, enabled, action = "next", hint = "") {
-      return `<div class="fixed bottom-0 inset-x-0 z-20 bg-gradient-to-t from-zinc-950 via-zinc-950/95 to-transparent pt-8 pb-5 px-4">
-        <div class="max-w-2xl mx-auto flex items-center justify-end gap-4">
-          <span id="footer-hint" class="text-xs text-zinc-500 shrink-0 empty:hidden">${hint}</span>
-          <button id="primary-btn" data-action="${action}" ${enabled ? "" : "disabled"} class="w-full sm:w-auto rounded-xl px-6 py-3.5 text-sm font-semibold transition
-            ${enabled ? "bg-amber-400 text-zinc-950 hover:bg-amber-300 active:scale-[.99]" : "bg-zinc-800 text-zinc-500 cursor-not-allowed"}">${label} ${enabled ? `<span class="hidden sm:inline font-mono text-[10px] text-zinc-500 ml-1">↵</span>` : ""}</button>
+      return `<div class="ui-footbar"><div>
+          <span id="footer-hint" class="ui-xs">${hint}</span>
+          <button id="primary-btn" data-action="${action}" ${enabled ? "" : "disabled"} class="ui-btn ui-btn-primary">${label}</button>
         </div></div>`;
     },
-
     exitAsk: false,
     showExitAsk() {
       const box = document.getElementById("exit-ask");
       if (!box) return;
       this.exitAsk = true;
-      box.classList.remove("hidden");
+      box.hidden = false;
       document.getElementById("exit-no").focus();
     },
     hideExitAsk() {
       const box = document.getElementById("exit-ask");
       this.exitAsk = false;
-      if (box) box.classList.add("hidden");
+      if (box) box.hidden = true;
     },
 
     afterSessionRender() {
@@ -3564,7 +3556,7 @@ ${statsCard}
       if (!el || !Session.s || Session.s.phase !== "item") return;
       const r = Session.remaining();
       el.textContent = Util.mmss(r);
-      el.className = `font-mono text-sm tabular-nums w-14 text-right ${r < 0 ? "text-amber-400" : r <= 30 ? "text-amber-300 animate-pulse" : "text-zinc-300"}`;
+      el.className = `ui-timer${r < 0 ? " is-over" : r <= 30 ? " is-low" : ""}`;
       if (Voice.active) this.updateVoiceUI();
     },
 
@@ -3574,15 +3566,15 @@ ${statsCard}
       if (!btn || !Session.s || Session.kind !== "listen") return;
       const c = Session.s.current;
       if (Speech.playing) {
-        btn.className = "inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition bg-violet-500/20 border border-violet-400/50 text-violet-100";
-        btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm bg-violet-300"></span>Detener`;
+        btn.className = "ui-mic ui-play is-on";
+        btn.innerHTML = `<span class="ui-stop"></span>Detener`;
       } else {
-        btn.className = "inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition bg-violet-400 text-zinc-950 hover:bg-violet-300";
-        btn.innerHTML = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${c.mode === "dictation" ? (c.plays ? "Otra vez la frase" : "Escuchar la frase") : c.plays ? "Escuchar otra vez" : "Escuchar"}`;
+        btn.className = "ui-mic ui-play";
+        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${c.mode === "dictation" ? (c.plays ? "Otra vez la frase" : "Escuchar la frase") : c.plays ? "Escuchar otra vez" : "Escuchar"}`;
       }
       for (const r of ["1", "0.8"]) {
         const el = document.getElementById(`rate-${r}`);
-        if (el) el.className = `rounded-md px-2.5 py-1.5 transition ${String(c.rate) === r ? "bg-zinc-100 text-zinc-900 font-semibold" : "text-zinc-400 hover:text-zinc-100"}`;
+        if (el) el.setAttribute("aria-pressed", String(String(c.rate) === r));
       }
       const pc = document.getElementById("play-count");
       if (pc) pc.textContent = c.plays ? `${Util.plural(c.plays, "escucha", "escuchas")}` : "";
@@ -3603,21 +3595,20 @@ ${statsCard}
       const minW = ROUND_MIN_WORDS[(c.round || 1) - 1] || 10;
       const ok = words >= minW;
       btn.disabled = !ok;
-      btn.className = `w-full sm:w-auto rounded-xl px-6 py-3.5 text-sm font-semibold transition ${ok ? "bg-amber-400 text-zinc-950 hover:bg-amber-300 active:scale-[.99]" : "bg-zinc-800 text-zinc-500 cursor-not-allowed"}`;
+
       hint.textContent = ok ? "" : `${words}/${minW} palabras mínimo`;
     },
 
     voiceControls(type = "challenge") {
       if (!Voice.supported) {
-        return type === "attempt" ? "" : `<p class="mb-3 text-xs text-zinc-500">Este navegador no permite dictado por voz. Para responder hablando, usa Chrome, Edge o Safari.</p>`;
+        return type === "attempt" ? "" : `<p class="ui-xs">Este navegador no permite dictado por voz. Para responder hablando, usa Chrome, Edge o Safari.</p>`;
       }
-      return `<div class="mb-3 flex flex-wrap items-center gap-3">
-        <button type="button" id="mic-btn" data-action="mic" aria-pressed="false"></button>
-        <span id="voice-status" class="text-xs text-zinc-500 tabular-nums" aria-live="polite"></span>
-        ${type === "challenge" ? `<p class="basis-full text-[11px] leading-snug text-zinc-500">🔒 ${PRIVACY_NOTE}</p>` : ""}
+      return `<div class="ui-row" style="flex-wrap:wrap;gap:10px">
+        <button type="button" id="mic-btn" data-action="mic" aria-pressed="false" class="ui-mic"></button>
+        <span id="voice-status" class="ui-xs" aria-live="polite"></span>
+        ${type === "challenge" ? `<p class="ui-xs" style="flex-basis:100%">🔒 ${PRIVACY_NOTE}</p>` : ""}
       </div>`;
     },
-
     updateVoiceUI() {
       const btn = document.getElementById("mic-btn");
       const status = document.getElementById("voice-status");
@@ -3630,24 +3621,22 @@ ${statsCard}
 
       btn.setAttribute("aria-pressed", String(Voice.active));
       if (Voice.active) {
-        btn.className = "inline-flex items-center gap-2 rounded-xl border border-rose-400/60 bg-rose-500/15 px-4 py-2.5 text-sm font-medium text-rose-100 hover:bg-rose-500/25 transition";
-        btn.innerHTML = `<span class="relative flex w-2.5 h-2.5"><span class="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping"></span><span class="relative inline-flex w-2.5 h-2.5 rounded-full bg-rose-500"></span></span>Detener`;
-        status.className = "text-xs tabular-nums text-rose-200";
+        btn.className = "ui-mic is-rec";
+        btn.innerHTML = `<span class="ui-rec-dot"></span>Detener`;
         status.textContent = isChallenge
           ? `Grabando ${Util.mmss(secs)} / ${Util.mmss(ROUNDS[(c.round || 1) - 1])} · ${accent}`
           : `Grabando ${Util.mmss(secs)} · habla en inglés (${accent})`;
-        status.className = `text-xs tabular-nums ${isChallenge && secs > ROUNDS[(c.round || 1) - 1] ? "text-amber-300" : "text-rose-200"}`;
+        status.className = `ui-xs ${isChallenge && secs > ROUNDS[(c.round || 1) - 1] ? "ui-accent" : "ui-ko"}`;
       } else {
-        btn.className = "inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-sm font-medium text-emerald-100 hover:bg-emerald-400/20 transition";
+        btn.className = "ui-mic";
         btn.innerHTML = `${mic}${c.voice && c.voice.ms > 0 ? "Seguir hablando" : isChallenge ? "Responder hablando" : "Decirlo"}`;
-        if (Voice.error) { status.className = "text-xs text-rose-300"; status.textContent = Voice.error; }
-        else if (ms > 0) { status.className = "text-xs tabular-nums text-zinc-400"; status.textContent = isChallenge ? `Has hablado ${Util.mmss(secs)}. Revisa la transcripción y corrige lo que haga falta.` : "Listo. Pulsa Enter para seguir."; }
-        else { status.className = "text-xs text-zinc-500"; status.textContent = isChallenge ? `Ronda ${c.round || 1}: habla ${Util.mmss(ROUNDS[(c.round || 1) - 1])}` : "Una frase basta"; }
+        if (Voice.error) { status.className = "ui-xs ui-ko"; status.textContent = Voice.error; }
+        else if (ms > 0) { status.className = "ui-xs"; status.textContent = isChallenge ? `Has hablado ${Util.mmss(secs)}. Revisa la transcripción y corrige lo que haga falta.` : "Listo. Pulsa Enter para seguir."; }
+        else { status.className = "ui-xs"; status.textContent = isChallenge ? `Ronda ${c.round || 1}: habla ${Util.mmss(ROUNDS[(c.round || 1) - 1])}` : "Una frase basta"; }
       }
       if (ta && !c.evaluated && !c.locked) {
         ta.readOnly = Voice.active;
-        ta.classList.toggle("ring-2", Voice.active);
-        ta.classList.toggle("ring-rose-400/40", Voice.active);
+        ta.classList.toggle("is-rec", Voice.active);
       }
     },
 
@@ -3683,7 +3672,10 @@ ${statsCard}
     },
 
     /* Tras un drill del Skills Lab: la siguiente zona sugerida, si queda alguna por hacer hoy. */
+    /* Sugería otra zona del Skills Lab; las zonas ya no se muestran (solo «Para ti»). */
     gymNext() {
+      return "";
+      // eslint-disable-next-line no-unreachable
       const zones = Stats.zones(), today = Util.today(), next = zoneOf(C.Gym.suggest(zones, today));
       if (!next || next.id === Session.s.zone || (zones.find((z) => z.id === next.id) || {}).last === today) return "";
       return `<div class="mt-5"><button data-action="gym" data-zone="${next.id}" class="rounded-full border border-zinc-700 px-4 py-1.5 text-sm text-zinc-200 hover:border-zinc-500 transition">Otra zona: ${Util.esc(next.title)} →</button></div>`;
@@ -3691,15 +3683,9 @@ ${statsCard}
 
     /* ---- Plan del día y práctica por tu cuenta ---- */
     topicList(topics) {
-      return `<ol class="space-y-3">${topics.map((t, i) => `<li class="flex gap-3">
-          <span class="mt-0.5 font-mono text-xs text-zinc-500">${i + 1}</span>
-          <div class="min-w-0">
-            <div class="text-sm text-zinc-100">${Util.esc(t.pregunta)}</div>
-            <div class="text-xs text-zinc-500">${Util.esc(t.tema)}</div>
-            ${t.chunks.length ? `<div class="mt-1.5 flex flex-wrap gap-1.5">${t.chunks.map((c) => `<span class="rounded-md border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-xs text-emerald-200" lang="en">${Util.esc(c)}</span>`).join("")}</div>` : ""}
-          </div></li>`).join("")}</ol>`;
+      return `<div class="ui-list">${topics.map((t, i) => `<div class="ui-item" style="display:block"><span class="ui-item-title">${i + 1}. ${Util.esc(t.pregunta)}</span><span class="ui-xs">${Util.esc(t.tema)}</span>
+          ${t.chunks.length ? `<span class="ui-chips" style="margin-top:8px">${t.chunks.map((c) => `<span class="ui-chip ui-chip-ok ui-badge" lang="en">${Util.esc(c)}</span>`).join("")}</span>` : ""}</div>`).join("")}</div>`;
     },
-
     tutorCard() {
       const p = Store.state.plan;
       if (!p || (!p.tips.length && !p.topics.length)) return "";
@@ -3742,11 +3728,9 @@ ${statsCard}
     practiceCard(s) {
       const topics = this.practiceTopics(s);
       if (!topics.length) return "";
-      return `<div class="rounded-2xl border border-emerald-400/25 bg-zinc-900/40 p-6">
-          <h2 class="text-sm font-semibold text-zinc-200">Para practicar por tu cuenta</h2>
-          <p class="mt-1 mb-4 text-xs text-zinc-500">De camino, en la moto o andando: habla en voz alta un minuto de cada tema. Decirlo otra vez sin mirar es lo que lo fija.</p>
-          ${this.topicList(topics)}
-        </div>`;
+      return `<h2 class="ui-h2">Para practicar por tu cuenta</h2>
+        <p class="ui-xs" style="padding:0 4px 8px">De camino o andando: habla en voz alta un minuto de cada tema. Decirlo otra vez sin mirar es lo que lo fija.</p>
+        ${this.topicList(topics)}`;
     },
 
     /* ---- SUMMARY ---- */
@@ -3761,74 +3745,63 @@ ${statsCard}
       const verdict = p >= 85 ? "Muy sólido. Mañana, a por más." : p >= 65 ? "Buen trabajo. Los fallos volverán en tu próximo repaso." : "Sesión útil: ahora sabes exactamente qué reforzar.";
 
       const rows = s.blocks.map((k) => {
-        const m = D.BLOCK_META[k], a = accentOf(k), r = s.results[k], bp = Util.pct(r.ok, r.total);
-        const title = k === "gym" ? `Skills Lab · ${Util.esc((zoneOf(s.zone) || {}).title || "")}` : m.title;
-        return `<div class="space-y-2"><div class="flex justify-between text-sm"><span><span class="font-mono text-xs ${a.text}">${k === "gym" ? "G" : k === "train" ? "E" : `B${m.n}`}</span> <span class="text-zinc-200">${title}</span></span>
-          <span class="tabular-nums text-zinc-300">${r.ok}/${r.total}</span></div>${this.bar(bp, a.bg)}</div>`;
+        const m = D.BLOCK_META[k], r = s.results[k], bp = Util.pct(r.ok, r.total);
+        const title = k === "gym" ? `${s.zone === "personal" ? "Para ti" : "Skills Lab"} · ${Util.esc((zoneOf(s.zone) || {}).title || "")}` : k === "train" ? "Sin hablar" : m.title;
+        return `<div class="ui-item" style="display:block"><span class="ui-row ui-between"><span class="ui-item-title">${title}</span><b class="ui-small">${r.ok}/${r.total}</b></span>
+          <span style="display:block;margin-top:8px">${this.uiBar(bp, this.uiPctTone(bp))}</span></div>`;
       }).join("");
 
       const missLine = ({ kind, it }) => {
         switch (kind) {
-          case "register": return `<span class="text-zinc-500">${Util.esc(it.plain)}</span> → <span class="text-zinc-100">${Util.esc(it.c1)}</span>`;
-          case "gap": return `<span class="text-zinc-100">${Util.esc(it.sentence.replace("___", it.answer))}</span> <span class="text-zinc-500">· ${Util.esc(it.meaningEs || it.rule)}</span>`;
-          case "move": return `<span class="text-zinc-500">${Util.esc(it.situation)}</span> → <span class="text-zinc-100">${Util.esc(it.answer)}</span>`;
-          case "trap": return `<span class="text-zinc-500 line-through">${Util.esc(it.wrong)}</span> → <span class="text-zinc-100">${Util.esc(it.right)}</span>`;
-          case "listen": return `<span class="text-zinc-100">Audio: ${Util.esc(it.title)}</span> <span class="text-zinc-500">· volverá para que lo escuches de nuevo</span>`;
-          case "challenge": return `<span class="text-zinc-100">Reto: ${Util.esc(D.SCENARIOS[it.scenario])}</span> <span class="text-zinc-500">· repásalo con la respuesta modelo</span>`;
-          case "card": return `<span class="text-zinc-500">${Util.esc(it.es)}</span> → <span class="text-zinc-100">${Util.esc(it.en)}</span>`;
-          case "spot": return `<span class="text-zinc-500">${Util.esc(it.wrong)}</span> → <span class="text-zinc-100">${Util.esc(C.Train.fixed(it.sentence, it.wrong, it.fix))}</span>`;
-          case "order": return `<span class="text-zinc-100">${Util.esc(it.sentence)}</span> <span class="text-zinc-500">· ${Util.esc(it.topic)}</span>`;
-          case "natural": return `<span class="text-zinc-500 line-through">${Util.esc(it.unnatural)}</span> → <span class="text-zinc-100">${Util.esc(it.natural)}</span>`;
-          case "match": return `<span class="text-zinc-100">${it.pairs.map((p) => `${Util.esc(p[0])} + ${Util.esc(p[1])}`).join(" · ")}</span>`;
-          case "fixpick": return `<span class="text-zinc-500 line-through">${Util.esc(it.said)}</span> → <span class="text-zinc-100">${Util.esc(it.better)}</span>`;
-          case "fix": return `<span class="text-zinc-500 line-through">${Util.esc(it.said)}</span> → <span class="text-zinc-100">${Util.esc(it.better)}</span>`;
-          case "transform": return `<span class="text-zinc-500">${Util.esc(it.task.prompt)}</span> → <span class="text-zinc-100">${Util.esc(it.task.model)}</span>`;
-          case "free": return `<span class="text-zinc-100">Tu frase con «${Util.esc(it.answer || it.structure)}»</span> <span class="text-zinc-500">· vuelve a intentarlo en el próximo drill</span>`;
+          case "register": return `<span class="ui-muted">${Util.esc(it.plain)}</span> → <span>${Util.esc(it.c1)}</span>`;
+          case "gap": return `<span>${Util.esc(it.sentence.replace("___", it.answer))}</span> <span class="ui-muted">· ${Util.esc(it.meaningEs || it.rule)}</span>`;
+          case "move": return `<span class="ui-muted">${Util.esc(it.situation)}</span> → <span>${Util.esc(it.answer)}</span>`;
+          case "trap": return `<s class="ui-muted">${Util.esc(it.wrong)}</s> → <span>${Util.esc(it.right)}</span>`;
+          case "listen": return `<span>Audio: ${Util.esc(it.title)}</span> <span class="ui-muted">· volverá para que lo escuches de nuevo</span>`;
+          case "challenge": return `<span>Reto: ${Util.esc(D.SCENARIOS[it.scenario])}</span> <span class="ui-muted">· repásalo con la respuesta modelo</span>`;
+          case "card": return `<span class="ui-muted">${Util.esc(it.es)}</span> → <span>${Util.esc(it.en)}</span>`;
+          case "spot": return `<span class="ui-muted">${Util.esc(it.wrong)}</span> → <span>${Util.esc(C.Train.fixed(it.sentence, it.wrong, it.fix))}</span>`;
+          case "order": return `<span>${Util.esc(it.sentence)}</span> <span class="ui-muted">· ${Util.esc(it.topic)}</span>`;
+          case "natural": return `<s class="ui-muted">${Util.esc(it.unnatural)}</s> → <span>${Util.esc(it.natural)}</span>`;
+          case "match": return `<span>${it.pairs.map((p) => `${Util.esc(p[0])} + ${Util.esc(p[1])}`).join(" · ")}</span>`;
+          case "fixpick": return `<s class="ui-muted">${Util.esc(it.said)}</s> → <span>${Util.esc(it.better)}</span>`;
+          case "fix": return `<s class="ui-muted">${Util.esc(it.said)}</s> → <span>${Util.esc(it.better)}</span>`;
+          case "transform": return `<span class="ui-muted">${Util.esc(it.task.prompt)}</span> → <span>${Util.esc(it.task.model)}</span>`;
+          case "free": return `<span>Tu frase con «${Util.esc(it.answer || it.structure)}»</span> <span class="ui-muted">· vuelve a intentarlo en el próximo drill</span>`;
           default: return "";
         }
       };
 
-      const misses = s.misses.length ? s.misses.map((e) => {
-        const a = accentOf(D.POOL_BLOCK[e.pool]);
-        return `<li class="flex gap-3 py-3 border-b border-zinc-900 last:border-0 text-sm leading-relaxed"><span class="mt-1.5 w-1.5 h-1.5 rounded-full ${a.bg} shrink-0"></span><div>${missLine(e)}</div></li>`;
-      }).join("") : `<li class="py-3 text-sm text-zinc-400">Sin fallos. Impecable.</li>`;
+      const misses = s.misses.length ? s.misses.map((e) => `<div class="ui-item ui-small" style="display:block;min-height:0">${missLine(e)}</div>`).join("")
+        : `<div class="ui-item ui-small ui-muted">Sin fallos. Impecable.</div>`;
 
       // Avances y foco (patrones de error antes y después de la sesión).
       const today = Util.today(), errs = Store.state.errors;
       const change = C.Errors.diff(s.statusBefore || {}, C.Errors.statuses(errs, today));
       const focus = C.Errors.ranked(errs, today).slice(0, 3);
       const labelOf = (k) => Util.esc((errs[k] && errs[k].label) || k);
-      const patternCard = change.resolved.length || change.worse.length || focus.length
-        ? `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-4">
-            ${change.resolved.length ? `<div><h2 class="text-sm font-semibold text-emerald-300">Avances</h2>
-              <ul class="mt-2 space-y-1.5 text-sm text-zinc-200">${change.resolved.map((k) => `<li>✓ Has superado <strong>${labelOf(k)}</strong>: lo has acertado en días distintos sin volver a fallar.</li>`).join("")}</ul></div>` : ""}
-            ${change.worse.length ? `<div><h2 class="text-sm font-semibold text-amber-300">Patrones a vigilar</h2>
-              <ul class="mt-2 space-y-1.5 text-sm text-zinc-300">${change.worse.map((k) => `<li class="flex flex-wrap items-center gap-2">${labelOf(k)} ${this.statusBadge(C.Errors.status(errs[k], today))}</li>`).join("")}</ul></div>` : ""}
-            ${focus.length ? `<div><h2 class="text-sm font-semibold text-zinc-200">Foco para tu próxima sesión</h2>
-              <p class="mt-1 text-xs text-zinc-500">La app los prioriza automáticamente en tu próxima sesión.</p>
-              <ol class="mt-2 space-y-1.5 text-sm text-zinc-300 list-decimal list-inside">${focus.map((f) => `<li>${Util.esc(f.p.label)} <span class="text-xs text-zinc-500">· ${Util.plural(f.active, "fallo", "fallos")}</span></li>`).join("")}</ol></div>` : ""}
-          </div>`
-        : "";
+      const patternCard = `
+        ${change.resolved.length ? `<h2 class="ui-h2 ui-ok">Avances</h2><div class="ui-list">${change.resolved.map((k) => `<div class="ui-item ui-small" style="display:block">✓ Has superado <b>${labelOf(k)}</b>: lo has acertado en días distintos sin volver a fallar.</div>`).join("")}</div>` : ""}
+        ${change.worse.length ? `<h2 class="ui-h2 ui-accent">Patrones a vigilar</h2><div class="ui-list">${change.worse.map((k) => `<div class="ui-item ui-small ui-between">${labelOf(k)} ${this.statusBadge(C.Errors.status(errs[k], today))}</div>`).join("")}</div>` : ""}
+        ${focus.length ? `<h2 class="ui-h2">Foco para tu próxima sesión</h2><div class="ui-list">${focus.map((f, n) => `<div class="ui-item"><span class="ui-ico">${n + 1}</span><span class="ui-body"><span class="ui-item-title">${Util.esc(f.p.label)}</span><span class="ui-xs">${Util.plural(f.active, "fallo", "fallos")} · la app lo prioriza sola</span></span></div>`).join("")}</div>` : ""}`;
       const modeLabel = { full: "Sesión completada", drill: "Refuerzo completado", errors: "Repaso de errores completado", gym: "Skills Lab completado" }[s.mode] || "Completado";
 
       return `
-      <section class="max-w-2xl mx-auto space-y-6 fade-in pt-4">
-        <div class="rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900 to-zinc-950 p-8 text-center">
-          <p class="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">${modeLabel} · ${minutes} min · ${s.level.toUpperCase()}</p>
-          <div class="mt-4 text-6xl font-semibold tabular-nums text-zinc-50">${p}%</div>
-          <p class="mt-2 text-sm text-zinc-400">${verdict}</p>
+      <section class="ui-screen fade-in">
+        <div class="ui-card ui-center" style="padding:28px 16px">
+          <p class="ui-eyebrow">${modeLabel} · ${minutes} min · ${s.level.toUpperCase()}</p>
+          <div class="ui-big ${this.uiPctTone(p)}" style="font-size:60px;margin-top:10px">${p} %</div>
+          <p class="ui-muted" style="margin-top:6px">${verdict}</p>
           ${s.mode === "gym" ? this.gymNext() : ""}
-          ${s.mode === "full" ? `<div class="mt-5 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-4 py-1.5 text-sm text-amber-200">Racha: <strong class="tabular-nums">${st.current}</strong> ${st.current === 1 ? "día" : "días"}</div>` : ""}
+          ${s.mode === "full" ? `<p style="margin-top:14px"><span class="ui-chip ui-chip-accent">🔥 Racha: ${st.current} ${st.current === 1 ? "día" : "días"}</span></p>` : ""}
         </div>
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 space-y-4">${rows}</div>
+        <h2 class="ui-h2">Por bloque</h2><div class="ui-list">${rows}</div>
         ${patternCard}
         ${this.practiceCard(s)}
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6">
-          <h2 class="text-sm font-semibold text-zinc-200 mb-1">Para repasar</h2>
-          <p class="text-xs text-zinc-500 mb-2">Volverán a aparecer en tus próximas sesiones.</p>
-          <ul>${misses}</ul>
-        </div>
-        <button data-action="home" class="w-full rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-semibold text-zinc-950 hover:bg-amber-300 transition">Volver al panel</button>
+        <h2 class="ui-h2">Para repasar</h2>
+        <div class="ui-list">${misses}</div>
+        <p class="ui-xs ui-gap" style="padding:0 4px">Volverán a aparecer en tus próximas sesiones.</p>
+        <button class="ui-btn ui-btn-primary" style="margin-top:20px" data-action="home">Volver a Hoy</button>
       </section>`;
     }
   };
