@@ -1817,11 +1817,11 @@
       const w = p === null ? 0 : p;
       return `<div class="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden"><div class="h-full rounded-full ${colorCls}" style="width:${w}%"></div></div>`;
     },
-    highlight(text, chunks, cls = "text-amber-300 decoration-amber-400/50") {
+    highlight(text, chunks, cls = "ui-hl") {
       let html = Util.esc(text);
       for (const ch of chunks) {
         const re = new RegExp(`(${Util.escRe(Util.esc(ch))})`, "i");
-        html = html.replace(re, `<mark class="bg-transparent font-semibold underline underline-offset-4 ${cls}">$1</mark>`);
+        html = html.replace(re, `<mark class="${cls}">$1</mark>`);
       }
       return html;
     },
@@ -2799,29 +2799,41 @@ ${statsCard}
         </div>
         ${this.footer(last ? "Ver resumen" : "Siguiente bloque", true)}`;
     },
+    /* ---- Piezas del interior de los ejercicios (sistema de diseño) ---- */
+    exBox(label, inner, extra = "") {
+      return `<div class="ui-card ui-ex${extra ? ` ${extra}` : ""}">${label ? `<p class="ui-eyebrow">${label}</p>` : ""}${inner}</div>`;
+    },
+    exField(id, ph, value = "", rows = 2, attrs = "") {
+      return `<textarea id="${id}" class="ui-field ui-area" rows="${rows}" lang="en" spellcheck="false" autocomplete="off" placeholder="${ph}" ${attrs}>${Util.esc(value)}</textarea>`;
+    },
+    /* Tres botones de autoevaluación (no / casi / sí). */
+    exGrade(action, key, labels, values) {
+      const tone = ["ko", "accent", "ok"];
+      return `<div class="ui-grade">${labels.map((l, i) => `<button data-action="${action}" data-${key}="${values[i]}" class="ui-grade-btn is-${tone[i]}">${l}</button>`).join("")}</div>`;
+    },
     /* ---- Entrenar: ejercicios de tocar ---- */
     item_natural() {
       const S = Session, it = S.item, c = S.s.current;
-      return `${this.itemHead([this.badge(it.topic, "bg-rose-500/10 text-rose-300")])}
-        <p class="text-[15px] text-zinc-200 mb-4">Las dos se entienden, pero solo una la diría un nativo. ¿Cuál?</p>
+      return `${this.itemHead([this.badge(it.topic)])}
+        <p class="ui-ask">Las dos se entienden, pero solo una la diría un nativo. ¿Cuál?</p>
         ${this.optionList(c.options, it.natural, c.selected, S.s.answered)}
         ${S.s.answered ? this.feedbackBox(this.isOk(), `
-          <p class="text-[17px] leading-relaxed text-zinc-50" lang="en">${Util.esc(it.natural)}</p>
-          <p class="text-sm text-zinc-500 line-through" lang="en">${Util.esc(it.unnatural)}</p>
-          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why)}</p>
+          <p class="ui-fb-main" lang="en">${Util.esc(it.natural)}</p>
+          <p class="ui-small"><s class="ui-muted" lang="en">${Util.esc(it.unnatural)}</s></p>
+          <p class="ui-small">${Util.esc(it.why)}</p>
           ${this.speakBtn(it.natural)}`) : ""}
         ${this.footer("Siguiente", S.s.answered)}`;
     },
 
     item_fixpick() {
       const S = Session, it = S.item, c = S.s.current;
-      return `${this.itemHead([this.badge("Tu error", "bg-sky-500/10 text-sky-300")])}
-        <p class="text-[15px] text-zinc-200 mb-1">Esto lo dijiste tú${it.src ? ` <span class="text-zinc-500">(${Util.esc(it.src)})</span>` : ""}. ¿Cuál es la versión correcta?</p>
-        <p class="text-xs text-zinc-500 mb-4">${it.type ? `Pista: ${Util.esc(C.Fix.TYPES[it.type] || "")}` : ""}</p>
+      return `${this.itemHead([this.badge("Tu error")])}
+        <p class="ui-ask">Esto lo dijiste tú${it.src ? ` <span class="ui-muted">(${Util.esc(it.src)})</span>` : ""}. ¿Cuál es la versión correcta?</p>
+        ${it.type ? `<p class="ui-xs" style="margin:-6px 0 12px">Pista: ${Util.esc(C.Fix.TYPES[it.type] || "")}</p>` : ""}
         ${this.optionList(c.options, it.better, c.selected, S.s.answered)}
         ${S.s.answered ? this.feedbackBox(this.isOk(), `
-          <p class="text-[17px] leading-relaxed text-zinc-50" lang="en">${Util.esc(it.better)}</p>
-          ${it.why_es ? `<p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why_es)}</p>` : ""}
+          <p class="ui-fb-main" lang="en">${Util.esc(it.better)}</p>
+          ${it.why_es ? `<p class="ui-small">${Util.esc(it.why_es)}</p>` : ""}
           ${this.speakBtn(it.better)}`) : ""}
         ${this.footer("Siguiente", S.s.answered)}`;
     },
@@ -2830,43 +2842,39 @@ ${statsCard}
       const S = Session, it = S.item, c = S.s.current, done = S.s.answered;
       const toks = C.Train.tokens(it.sentence), right = C.Train.spotIndex(it.sentence, it.wrong), ok = done && c.spot.picked === right;
       const words = toks.map((t, i) => {
-        let cls = "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-rose-400/60 hover:bg-rose-400/10";
-        if (done) cls = i === right ? "border-rose-500/70 bg-rose-500/15 text-rose-100 line-through" : i === c.spot.picked ? "border-amber-400/60 bg-amber-400/10 text-amber-100" : "border-transparent bg-transparent text-zinc-400";
-        return `<button data-action="spot" data-idx="${i}" ${done ? "disabled" : ""} class="rounded-lg border px-2.5 py-2 text-[17px] leading-none transition ${cls}" lang="en">${Util.esc(t)}</button>`;
+        const st = !done ? "" : i === right ? " is-wrong-word" : i === c.spot.picked ? " is-picked" : " is-off";
+        return `<button data-action="spot" data-idx="${i}" ${done ? "disabled" : ""} class="ui-tok${st}" lang="en">${Util.esc(t)}</button>`;
       }).join("");
       const fixed = C.Train.fixed(it.sentence, it.wrong, it.fix);
       // El tema («Concordancia»…) delataría el error: solo se ve después de responder.
-      return `${this.itemHead(done ? [this.badge(it.topic, "bg-rose-500/10 text-rose-300")] : [])}
-        <p class="text-[15px] text-zinc-200 mb-4">Hay <strong>una</strong> palabra mal. Tócala.</p>
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 flex flex-wrap gap-2">${words}</div>
+      return `${this.itemHead(done ? [this.badge(it.topic)] : [])}
+        <p class="ui-ask">Hay <b>una</b> palabra mal. Tócala.</p>
+        <div class="ui-card ui-toks">${words}</div>
         ${done ? this.feedbackBox(ok, `
-          <p class="text-sm"><span class="text-zinc-500">La que fallaba:</span> <span class="text-rose-200 font-semibold" lang="en">${Util.esc(it.wrong)}</span> → <span class="text-emerald-300 font-semibold" lang="en">${it.fix ? Util.esc(it.fix) : "(sobra)"}</span></p>
-          <p class="text-[17px] leading-relaxed text-zinc-50" lang="en">${Util.esc(fixed)}</p>
-          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why)}</p>
+          <p class="ui-small"><span class="ui-muted">La que fallaba:</span> <b class="ui-ko" lang="en">${Util.esc(it.wrong)}</b> → <b class="ui-ok" lang="en">${it.fix ? Util.esc(it.fix) : "(sobra)"}</b></p>
+          <p class="ui-fb-main" lang="en">${Util.esc(fixed)}</p>
+          <p class="ui-small">${Util.esc(it.why)}</p>
           ${this.speakBtn(fixed)}`) : ""}
         ${this.footer("Siguiente", done, "next", done ? "" : "Toca la palabra")}`;
     },
 
     item_order() {
       const S = Session, it = S.item, o = S.s.current.order, done = S.s.answered;
-      const chip = (i, from, cls) => `<button data-action="order-tap" data-from="${from}" data-idx="${i}" ${done ? "disabled" : ""} class="rounded-lg border px-3 py-2 text-[16px] leading-none transition ${cls}" lang="en">${Util.esc(o.toks[i])}</button>`;
+      const chip = (i, from, st = "") => `<button data-action="order-tap" data-from="${from}" data-idx="${i}" ${done ? "disabled" : ""} class="ui-tok${st}" lang="en">${Util.esc(o.toks[i])}</button>`;
       const end = C.Train.orderTokens(it.sentence).end;
       const mine = o.picked.length
-        ? o.picked.map((i) => chip(i, "picked", done ? (o.ok ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-100" : "border-rose-500/40 bg-rose-500/10 text-rose-100") : "border-rose-400/50 bg-rose-400/10 text-zinc-50")).join("") + (done && end ? `<span class="self-end text-lg text-zinc-400">${Util.esc(end)}</span>` : "")
-        : `<span class="text-sm text-zinc-500">Toca las palabras en orden…</span>`;
-      const pool = o.pool.map((i) => chip(i, "pool", "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-zinc-500")).join("");
-      return `${this.itemHead([this.badge(it.topic, "bg-rose-500/10 text-rose-300")])}
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 mb-4">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Ordena para decir</div>
-          <p class="mt-1.5 text-lg text-zinc-100">${Util.esc(it.es)}</p>
-        </div>
-        <div class="min-h-[3.5rem] rounded-xl border border-dashed border-zinc-700 p-3 flex flex-wrap gap-2">${mine}</div>
-        ${done ? "" : `<div class="mt-4 flex flex-wrap gap-2">${pool}</div>
-          ${o.picked.length ? `<button data-action="order-reset" class="mt-3 text-xs text-zinc-400 hover:text-zinc-100">↺ Empezar de nuevo</button>` : ""}`}
+        ? o.picked.map((i) => chip(i, "picked", done ? (o.ok ? " is-right" : " is-wrong") : " is-chosen")).join("") + (done && end ? `<span class="ui-tok-end">${Util.esc(end)}</span>` : "")
+        : `<span class="ui-small ui-muted">Toca las palabras en orden…</span>`;
+      const pool = o.pool.map((i) => chip(i, "pool")).join("");
+      return `${this.itemHead([this.badge(it.topic)])}
+        ${this.exBox("Ordena para decir", `<p class="ui-ex-text">${Util.esc(it.es)}</p>`)}
+        <div class="ui-toks ui-slot">${mine}</div>
+        ${done ? "" : `<div class="ui-toks" style="margin-top:14px">${pool}</div>
+          ${o.picked.length ? `<button data-action="order-reset" class="ui-btn ui-btn-ghost ui-btn-small" style="margin-top:6px">↺ Empezar de nuevo</button>` : ""}`}
         ${done ? this.feedbackBox(o.ok, `
-          <p class="text-[17px] leading-relaxed text-zinc-50" lang="en">${Util.esc(it.sentence)}</p>
-          ${it.alt && it.alt.length ? `<p class="text-xs text-zinc-400">También vale: <span lang="en">${it.alt.map(Util.esc).join(" · ")}</span></p>` : ""}
-          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why)}</p>
+          <p class="ui-fb-main" lang="en">${Util.esc(it.sentence)}</p>
+          ${it.alt && it.alt.length ? `<p class="ui-xs">También vale: <span lang="en">${it.alt.map(Util.esc).join(" · ")}</span></p>` : ""}
+          <p class="ui-small">${Util.esc(it.why)}</p>
           ${this.speakBtn(it.sentence)}`) : ""}
         ${done ? this.footer("Siguiente", true) : this.footer("Comprobar", !o.pool.length, "order-check", o.pool.length ? `Faltan ${o.pool.length}` : "")}`;
     },
@@ -2876,22 +2884,19 @@ ${statsCard}
       const btn = (side, idx, text) => {
         const matched = m.done.includes(idx), sel = side === "l" && m.sel === idx;
         const flash = m.flash && ((side === "l" && m.flash[0] === idx) || (side === "r" && m.flash[1] === idx));
-        const cls = matched ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-          : sel ? "border-rose-400 bg-rose-400/15 text-zinc-50"
-          : flash ? "border-rose-500/60 bg-rose-500/10 text-rose-200"
-          : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-zinc-500";
-        return `<button data-action="match" data-side="${side}" data-idx="${idx}" ${matched || done ? "disabled" : ""} class="w-full min-h-[3rem] rounded-xl border px-3 py-2 text-left text-[15px] leading-snug transition ${cls}">${Util.esc(text)}</button>`;
+        const st = matched ? " is-right" : sel ? " is-chosen" : flash ? " is-wrong" : "";
+        return `<button data-action="match" data-side="${side}" data-idx="${idx}" ${matched || done ? "disabled" : ""} class="ui-pair${st}">${Util.esc(text)}</button>`;
       };
       const left = it.pairs.map((p, i) => btn("l", i, p[0])).join("");
       const right = m.right.map((j) => btn("r", j, it.pairs[j][1])).join("");
-      return `${this.itemHead([this.badge(it.topic, "bg-rose-500/10 text-rose-300")])}
-        <p class="text-[15px] text-zinc-200 mb-4">Une cada una con su pareja: toca una de la izquierda y luego la de la derecha.</p>
-        <div class="grid grid-cols-2 gap-2.5"><div class="space-y-2.5">${left}</div><div class="space-y-2.5">${right}</div></div>
-        ${m.flash && !done ? `<p class="mt-3 text-xs text-rose-300">Esa no va con esa. Prueba otra.</p>` : ""}
+      return `${this.itemHead([this.badge(it.topic)])}
+        <p class="ui-ask">Une cada una con su pareja: toca una de la izquierda y luego la de la derecha.</p>
+        <div class="ui-pairs"><div>${left}</div><div>${right}</div></div>
+        ${m.flash && !done ? `<p class="ui-small ui-ko" style="margin-top:10px">Esa no va con esa. Prueba otra.</p>` : ""}
         ${done ? this.feedbackBox(m.mistakes <= 1, `
-          <p class="text-sm text-zinc-300">${m.mistakes ? `${Util.plural(m.mistakes, "fallo", "fallos")} por el camino.` : "Todas a la primera."}</p>
-          <ul class="text-sm space-y-1">${it.pairs.map((p) => `<li><span class="text-zinc-50 font-semibold" lang="en">${Util.esc(p[0])}</span> <span class="text-zinc-500">+</span> <span class="text-zinc-200">${Util.esc(p[1])}</span></li>`).join("")}</ul>
-          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why)}</p>`) : ""}
+          <p class="ui-small">${m.mistakes ? `${Util.plural(m.mistakes, "fallo", "fallos")} por el camino.` : "Todas a la primera."}</p>
+          <div class="ui-small">${it.pairs.map((p) => `<div><b lang="en">${Util.esc(p[0])}</b> <span class="ui-muted">+</span> ${Util.esc(p[1])}</div>`).join("")}</div>
+          <p class="ui-small">${Util.esc(it.why)}</p>`) : ""}
         ${this.footer("Siguiente", done, "next", done ? "" : `${m.done.length}/${it.pairs.length}`)}`;
     },
 
@@ -2949,34 +2954,28 @@ ${statsCard}
     attemptEcho(target) {
       const c = Session.s.current;
       if (c.phase !== "choose") return "";
-      if (!String(c.text || "").trim()) return `<p class="text-xs text-zinc-500">No intentaste decirla antes: la próxima vez, prueba primero, aunque salga a medias.</p>`;
+      if (!String(c.text || "").trim()) return `<p class="ui-xs">No intentaste decirla antes: la próxima vez, prueba primero, aunque salga a medias.</p>`;
       const sim = C.Produce.similarity(c.text, target);
-      const tone = sim >= 0.75 ? "text-emerald-300" : sim >= 0.45 ? "text-amber-300" : "text-rose-300";
+      const tone = sim >= 0.75 ? "ui-ok" : sim >= 0.45 ? "ui-accent" : "ui-ko";
       const verdict = sim >= 0.75 ? "¡Te ha salido!" : sim >= 0.45 ? "Cerca: fíjate en lo que cambia." : "Aún no te sale: repítela en voz alta 2 veces.";
-      return `<p class="text-sm"><span class="text-zinc-500">Tu versión:</span> <span class="text-zinc-200">${Util.esc(c.text)}</span> <span class="${tone} text-xs font-medium">· ${Math.round(sim * 100)} % · ${verdict}</span></p>`;
+      return `<p class="ui-small"><span class="ui-muted">Tu versión:</span> <span lang="en">${Util.esc(c.text)}</span> <b class="${tone} ui-xs" style="display:inline">· ${Math.round(sim * 100)} % · ${verdict}</b></p>`;
     },
 
     item_register() {
       const S = Session, it = S.item, c = S.s.current;
       if (c.phase === "produce") return `${this.itemHead()}
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 mb-5">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Frase plana</div>
-          <p class="mt-1.5 text-lg text-zinc-300">${Util.esc(it.plain)}</p>
-        </div>${this.producePanel("¿Cómo lo dirías de forma profesional?")}`;
+        ${this.exBox("Frase plana", `<p class="ui-ex-text">${Util.esc(it.plain)}</p>`)}${this.producePanel("¿Cómo lo dirías de forma profesional?")}`;
       return `${this.itemHead()}
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 mb-5">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Frase plana</div>
-          <p class="mt-1.5 text-lg text-zinc-400 line-through decoration-zinc-700">${Util.esc(it.plain)}</p>
-        </div>
-        <p class="text-sm text-zinc-300 mb-3">¿Cuál es la versión profesional?</p>
+        ${this.exBox("Frase plana", `<p class="ui-ex-text"><s class="ui-muted">${Util.esc(it.plain)}</s></p>`)}
+        <p class="ui-ask">¿Cuál es la versión profesional?</p>
         ${this.optionList(c.options, it.c1, c.selected, S.s.answered)}
         ${S.s.answered ? this.feedbackBox(this.isOk(), `
           ${it.tone && TONE[it.tone] ? `<div>${this.badge(TONE[it.tone].label, TONE[it.tone].cls)}</div>` : ""}
-          <p class="text-[17px] leading-relaxed text-zinc-50">${this.highlight(it.c1, it.chunks)}</p>
+          <p class="ui-fb-main">${this.highlight(it.c1, it.chunks)}</p>
           ${this.attemptEcho(it.c1)}
-          <div class="flex flex-wrap gap-1.5">${it.chunks.map((ch) => `<span class="rounded-md bg-amber-400/10 border border-amber-400/30 px-2 py-0.5 text-xs text-amber-200">${Util.esc(ch)}</span>`).join("")}</div>
-          <p class="text-sm text-zinc-400 leading-relaxed">${Util.esc(it.whyItWorks)}</p>
-          ${it.tone && TONE[it.tone] && TONE[it.tone].note ? `<p class="text-xs leading-relaxed ${it.tone === "buzzword" ? "text-amber-200/90" : "text-zinc-400"}">${TONE[it.tone].note}</p>` : ""}
+          <div class="ui-chips">${it.chunks.map((ch) => `<span class="ui-chip ui-chip-accent ui-badge">${Util.esc(ch)}</span>`).join("")}</div>
+          <p class="ui-small">${Util.esc(it.whyItWorks)}</p>
+          ${it.tone && TONE[it.tone] && TONE[it.tone].note ? `<p class="ui-xs">${TONE[it.tone].note}</p>` : ""}
           ${this.speakBtn(it.c1)}`) : ""}
         ${this.footer("Siguiente", S.s.answered)}`;
     },
@@ -2985,61 +2984,51 @@ ${statsCard}
       const S = Session, { pool, it } = S.entry, c = S.s.current, ok = S.s.answered && this.isOk();
       const [pre, post] = it.sentence.split("___");
       const filled = S.s.answered
-        ? `<span class="${ok ? "text-emerald-300" : "text-sky-300"} font-semibold underline decoration-2 underline-offset-4">${Util.esc(it.answer)}</span>`
-        : `<span class="inline-block min-w-[5rem] border-b-2 border-dashed border-sky-400/60 mx-1">&nbsp;</span>`;
-      const extra = pool === "grammar" ? [this.badge(it.topic, "bg-sky-500/10 text-sky-300")]
+        ? `<span class="ui-filled ${ok ? "ui-ok" : "ui-accent"}">${Util.esc(it.answer)}</span>`
+        : `<span class="ui-blank">&nbsp;</span>`;
+      const extra = pool === "grammar" ? [this.badge(it.topic)]
         : zoneOfPool(pool) ? [this.stepBadge(), this.gymBadge(pool, it)]
         : it.type && VOCAB_TYPE[it.type] ? [this.badge(VOCAB_TYPE[it.type] || it.type)] : [];
       const info = pool === "grammar"
-        ? `<p class="text-sm leading-relaxed text-zinc-200"><span class="font-semibold text-sky-300">Regla:</span> ${Util.esc(it.rule)}</p>`
-        : `<div class="flex items-baseline gap-2 flex-wrap"><span class="text-lg font-semibold text-sky-300">${Util.esc(it.answer)}</span><span class="text-sm text-zinc-400">— ${Util.esc(it.meaningEs)}</span></div>
-           ${it.example ? `<p class="text-sm text-zinc-300 italic">“${Util.esc(it.example)}”</p>` : ""}`;
+        ? `<p class="ui-small"><b>Regla:</b> ${Util.esc(it.rule)}</p>`
+        : `<p><b class="ui-fb-main" lang="en">${Util.esc(it.answer)}</b> <span class="ui-small ui-muted">— ${Util.esc(it.meaningEs)}</span></p>
+           ${it.example ? `<p class="ui-small" style="font-style:italic" lang="en">“${Util.esc(it.example)}”</p>` : ""}`;
       return `${this.itemHead(extra)}
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 mb-5">
-          <p class="text-xl leading-relaxed text-zinc-100">${Util.esc(pre)}${filled}${Util.esc(post)}</p>
-        </div>
+        <div class="ui-card ui-ex"><p class="ui-ex-text ui-ex-big" lang="en">${Util.esc(pre)}${filled}${Util.esc(post)}</p></div>
         ${this.optionList(c.options, it.answer, c.selected, S.s.answered)}
         ${S.s.answered ? this.feedbackBox(ok, `${info}
-          <div class="flex gap-4">${this.speakBtn(it.sentence.replace("___", it.answer), "Frase")}${it.example ? this.speakBtn(it.example, "Ejemplo") : ""}</div>`) : ""}
+          <div class="ui-row" style="gap:16px">${this.speakBtn(it.sentence.replace("___", it.answer), "Frase")}${it.example ? this.speakBtn(it.example, "Ejemplo") : ""}</div>`) : ""}
         ${this.footer("Siguiente", S.s.answered)}`;
     },
 
     item_move() {
       const S = Session, it = S.item, c = S.s.current;
       const social = S.entry.pool === "conversation";
-      const head = `${this.itemHead([this.badge(D.MOVE_FUNCTIONS[it.fn], "bg-amber-400/10 text-amber-300")])}
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 mb-5">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">${social ? "Situación" : "Situación en la reunión"}</div>
-          <p class="mt-1.5 text-lg text-zinc-200">${Util.esc(it.situation)}</p>
-        </div>`;
+      const head = `${this.itemHead([this.badge(D.MOVE_FUNCTIONS[it.fn], "amber")])}
+        ${this.exBox(social ? "Situación" : "Situación en la reunión", `<p class="ui-ex-text">${Util.esc(it.situation)}</p>`)}`;
       if (c.phase === "produce") return `${head}${this.producePanel("¿Qué dirías?")}`;
       return `${head}
-        <p class="text-sm text-zinc-300 mb-3">¿Qué dirías?</p>
+        <p class="ui-ask">¿Qué dirías?</p>
         ${this.optionList(c.options, it.answer, c.selected, S.s.answered)}
         ${S.s.answered ? this.feedbackBox(this.isOk(), `
-          <p class="text-[17px] leading-relaxed text-zinc-50">${Util.esc(it.answer)}</p>
+          <p class="ui-fb-main" lang="en">${Util.esc(it.answer)}</p>
           ${this.attemptEcho(it.answer)}
-          <p class="text-sm text-zinc-400 leading-relaxed">${Util.esc(it.note)}</p>
-          <div class="flex gap-4">${this.speakBtn(it.answer)}${this.speakBtn(it.answer, "Acento australiano", "en-AU")}</div>
-          <p class="text-xs text-zinc-500">Repítela en voz alta 2 veces: ${social ? "la próxima vez te saldrá sola." : "en la próxima reunión te saldrá sola."}</p>`) : ""}
+          <p class="ui-small">${Util.esc(it.note)}</p>
+          <div class="ui-row" style="gap:16px;flex-wrap:wrap">${this.speakBtn(it.answer)}${this.speakBtn(it.answer, "Acento australiano", "en-AU")}</div>
+          <p class="ui-xs">Repítela en voz alta 2 veces: ${social ? "la próxima vez te saldrá sola." : "en la próxima reunión te saldrá sola."}</p>`) : ""}
         ${this.footer("Siguiente", S.s.answered)}`;
     },
 
     item_trap() {
       const S = Session, it = S.item, c = S.s.current;
-      return `${this.itemHead([this.badge(D.TRAP_CATEGORIES[it.category], "bg-rose-500/10 text-rose-300")])}
-        <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 mb-5">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Lo que quieres decir</div>
-          <p class="mt-1.5 text-lg text-zinc-200"><span class="font-mono text-[11px] align-middle text-zinc-500 border border-zinc-700 rounded px-1 mr-1.5">ES</span>${Util.esc(it.spanishSource)}</p>
-        </div>
-        <p class="text-sm text-zinc-300 mb-3">Solo una versión es correcta y natural. ¿Cuál?</p>
+      return `${this.itemHead([this.badge(D.TRAP_CATEGORIES[it.category])])}
+        ${this.exBox("Lo que quieres decir", `<p class="ui-ex-text"><span class="ui-lang">ES</span>${Util.esc(it.spanishSource)}</p>`)}
+        <p class="ui-ask">Solo una versión es correcta y natural. ¿Cuál?</p>
         ${this.optionList(c.options, it.right, c.selected, S.s.answered)}
         ${S.s.answered ? this.feedbackBox(this.isOk(), `
-          <p class="text-sm leading-relaxed text-zinc-200"><span class="font-semibold text-rose-300">La trampa:</span> ${Util.esc(it.trap)}</p>
-          <div class="text-sm space-y-1">
-            <div class="text-zinc-500 line-through">${Util.esc(it.wrong)}</div>
-            <div class="text-emerald-300">${Util.esc(it.right)}</div>
-          </div>${this.speakBtn(it.right)}`) : ""}
+          <p class="ui-small"><b>La trampa:</b> ${Util.esc(it.trap)}</p>
+          <p class="ui-small"><s class="ui-muted" lang="en">${Util.esc(it.wrong)}</s><br><b class="ui-ok" lang="en">${Util.esc(it.right)}</b></p>
+          ${this.speakBtn(it.right)}`) : ""}
         ${this.footer("Siguiente", S.s.answered)}`;
     },
 
@@ -3132,87 +3121,91 @@ ${statsCard}
       const ask = t.ask || (kt ? "Completa la segunda frase para que signifique lo mismo que la primera. Usa la palabra clave sin cambiarla." : "");
       const label = free ? "Ejemplo" : kt ? "Frase original" : sp === "idioms" ? "Situación" : "Dilo de otra forma";
       const fill = (txt, cls) => Util.esc(t.frame.split("___")[0]) + `<span class="${cls}">${txt}</span>` + Util.esc(t.frame.split("___")[1]);
-      const frame = kt ? `<div class="flex items-center gap-2"><span class="text-[11px] uppercase tracking-wider text-zinc-500">Palabra clave</span>
-            <span class="rounded-md border border-violet-400/40 bg-violet-400/10 px-2 py-0.5 font-mono text-sm font-semibold text-violet-200">${Util.esc(t.key)}</span></div>
-          <p class="text-lg leading-relaxed text-zinc-200" lang="en">${S.s.answered
-            ? fill(Util.esc(t.accepted[0]), "font-semibold text-emerald-300 underline decoration-2 underline-offset-4")
-            : fill("&nbsp;", "inline-block min-w-[6rem] border-b-2 border-dashed border-violet-400/60 mx-1")}</p>` : "";
-      const card = `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 mb-5 space-y-3">
-          ${ask ? `<p class="text-sm text-zinc-300">${Util.esc(ask)}</p>` : ""}
-          <div><div class="text-[11px] uppercase tracking-wider text-zinc-500">${label}</div>
-          <p class="mt-1.5 text-lg text-zinc-100" ${sp === "idioms" && !free ? "" : `lang="en"`}>${Util.esc(t.prompt)}</p></div>
-          ${frame}
-        </div>`;
+      const frame = kt ? `<p class="ui-row" style="gap:8px;margin-top:12px"><span class="ui-eyebrow">Palabra clave</span><span class="ui-key">${Util.esc(t.key)}</span></p>
+          <p class="ui-ex-text" lang="en">${S.s.answered ? fill(Util.esc(t.accepted[0]), "ui-filled ui-ok") : fill("&nbsp;", "ui-blank")}</p>` : "";
+      const card = `${ask ? `<p class="ui-ask">${Util.esc(ask)}</p>` : ""}
+        ${this.exBox(label, `<p class="ui-ex-text" ${sp === "idioms" && !free ? "" : `lang="en"`}>${Util.esc(t.prompt)}</p>${frame}`)}`;
 
       if (!c.checked) {
         const ph = kt ? "Lo que va en el hueco (2–5 palabras, con la palabra clave)…" : "Tu frase en inglés… (Enter para comprobar)";
         return `${head}${card}
-          ${this.voiceControls("attempt")}
-          <textarea id="attempt-text" rows="2" lang="en" spellcheck="false" autocomplete="off" placeholder="${ph}"
-            class="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40">${Util.esc(c.text || "")}</textarea>
-          ${free && AI.on ? `<p class="mt-2 text-[11px] text-zinc-500">🔒 La frase se envía a la IA para corregirla: no escribas datos reales de la empresa.</p>` : ""}
+          <div class="ui-stack">${this.voiceControls("attempt")}${this.exField("attempt-text", ph, c.text || "")}</div>
+          ${free && AI.on ? `<p class="ui-xs" style="margin-top:8px">🔒 La frase se envía a la IA para corregirla: no escribas datos reales de la empresa.</p>` : ""}
           ${this.footer("Comprobar", true, "check-task", "En blanco = no lo sé")}`;
       }
 
       if (c.pending) return `${head}${card}
-        <div class="rounded-xl border border-sky-400/30 bg-sky-400/5 p-5 text-sm text-sky-100"><span class="animate-pulse">Corrigiendo con IA…</span></div>
+        <div class="ui-note ui-pulse">Corrigiendo con IA…</div>
         ${this.footer("Siguiente", false, "next", "Un momento")}`;
 
-      const yours = c.text.trim() ? `<p class="text-sm"><span class="text-zinc-500">Tu versión:</span> <span class="text-zinc-100">${Util.esc(c.text)}</span></p>` : "";
+      const yours = c.text.trim() ? `<p class="ui-small"><span class="ui-muted">Tu versión:</span> <span lang="en">${Util.esc(c.text)}</span></p>` : "";
       const expected = kt ? t.accepted.join(" / ") : t.model;
 
       if (!S.s.answered) {
         const used = c.eval && c.eval.used === false
-          ? `<p class="text-xs text-amber-300">No veo ninguna de las expresiones que se pedían (${Util.esc((t.uses || []).slice(0, 4).join(", "))}…).</p>`
-          : c.eval && c.eval.used ? `<p class="text-xs text-emerald-300">✓ Has usado una expresión de las que se pedían.</p>` : "";
+          ? `<p class="ui-small ui-accent">No veo ninguna de las expresiones que se pedían (${Util.esc((t.uses || []).slice(0, 4).join(", "))}…).</p>`
+          : c.eval && c.eval.used ? `<p class="ui-small ui-ok">✓ Has usado una expresión de las que se pedían.</p>` : "";
         return `${head}${card}
-          <div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3 fade-in">
-            ${c.aiError ? `<p class="text-xs text-amber-300">${Util.esc(c.aiError)} Compárala tú con la modelo.</p>` : ""}
+          <div class="ui-card ui-stack fade-in">
+            ${c.aiError ? `<p class="ui-small ui-accent">${Util.esc(c.aiError)} Compárala tú con la modelo.</p>` : ""}
             ${yours}${used}
-            <p class="text-sm"><span class="text-zinc-500">${kt ? "Respuesta esperada" : "Una versión modelo"}:</span> <span class="text-emerald-200" lang="en">${Util.esc(expected)}</span></p>
-            <p class="text-xs text-zinc-500">¿La tuya dice lo mismo y es correcta?</p>
-            <div class="grid grid-cols-3 gap-2 sm:gap-3">
-              <button data-action="grade-task" data-v="wrong" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-sm font-medium text-rose-200 hover:bg-rose-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-rose-300/60 mr-1">1</kbd>No era así</button>
-              <button data-action="grade-task" data-v="almost" class="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-3 text-sm font-medium text-amber-200 hover:bg-amber-400/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-amber-300/60 mr-1">2</kbd>Casi</button>
-              <button data-action="grade-task" data-v="ok" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-3 text-sm font-medium text-emerald-200 hover:bg-emerald-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-emerald-300/60 mr-1">3</kbd>Igual de bien</button>
-            </div>
+            <p class="ui-small"><span class="ui-muted">${kt ? "Respuesta esperada" : "Una versión modelo"}:</span> <b class="ui-ok" lang="en">${Util.esc(expected)}</b></p>
+            <p class="ui-xs">¿La tuya dice lo mismo y es correcta?</p>
+            ${this.exGrade("grade-task", "v", ["No era así", "Casi", "Igual de bien"], ["wrong", "almost", "ok"])}
           </div>
           ${this.footer("Siguiente", false, "next", "¿Cómo te ha salido?")}`;
       }
 
-      const v = c.verdict, tone = v === "ok" ? "emerald" : v === "almost" ? "amber" : "rose";
-      const title = c.source === "skip" ? "Sin respuesta" : v === "ok" ? "Correcto" : v === "almost" ? "Casi" : "No exactamente";
+      const v = c.verdict;
+      const title = c.source === "skip" ? "Sin respuesta" : v === "ok" ? "✓ Correcto" : v === "almost" ? "Casi" : "✕ No exactamente";
       const source = { ai: "Corregido con IA", offline: "Coincide con la respuesta esperada", self: "Autoevaluado" }[c.source] || "";
       const f = c.ai;
       const aiHtml = f ? `
-          ${f.corrected && C.Answer.norm(f.corrected) !== C.Answer.norm(c.text) ? `<p class="text-sm"><span class="text-zinc-500">Corrección:</span> <span class="text-zinc-50" lang="en">${Util.esc(f.corrected)}</span></p>` : ""}
-          ${f.why_es ? `<p class="text-sm leading-relaxed text-zinc-300">${Util.esc(f.why_es)}</p>` : ""}
-          ${f.more_natural ? `<p class="text-sm"><span class="text-zinc-500">Más natural:</span> <span class="text-sky-200" lang="en">${Util.esc(f.more_natural)}</span></p>` : ""}
-          ${f.register_note ? `<p class="text-xs text-zinc-400">${Util.esc(f.register_note)}</p>` : ""}` : "";
-      const colors = { emerald: "border-emerald-500/30 bg-emerald-500/5 text-emerald-400", amber: "border-amber-400/30 bg-amber-400/5 text-amber-300", rose: "border-rose-500/30 bg-rose-500/5 text-rose-400" }[tone].split(" ");
+          ${f.corrected && C.Answer.norm(f.corrected) !== C.Answer.norm(c.text) ? `<p class="ui-small"><span class="ui-muted">Corrección:</span> <b lang="en">${Util.esc(f.corrected)}</b></p>` : ""}
+          ${f.why_es ? `<p class="ui-small">${Util.esc(f.why_es)}</p>` : ""}
+          ${f.more_natural ? `<p class="ui-small"><span class="ui-muted">Más natural:</span> <span lang="en">${Util.esc(f.more_natural)}</span></p>` : ""}
+          ${f.register_note ? `<p class="ui-xs">${Util.esc(f.register_note)}</p>` : ""}` : "";
       return `${head}${card}
-        <div class="rounded-xl border ${colors[0]} ${colors[1]} p-5 space-y-3 fade-in">
-          <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-semibold uppercase tracking-wider ${colors[2]}">${title}</span>${source ? `<span class="text-[11px] text-zinc-500">${source}</span>` : ""}</div>
+        <div class="ui-fb ${v === "ok" ? "is-ok" : v === "almost" ? "is-almost" : "is-ko"} fade-in">
+          <div class="ui-row ui-between" style="flex-wrap:wrap;gap:6px"><span class="ui-fb-h">${title}</span>${source ? `<span class="ui-xs">${source}</span>` : ""}</div>
           ${yours}${aiHtml}
-          <p class="text-sm"><span class="text-zinc-500">${kt ? "Frase completa" : "Modelo"}:</span> <span class="text-zinc-100" lang="en">${Util.esc(t.model)}</span></p>
-          ${!free && it.meaningEs ? `<p class="text-sm leading-relaxed text-zinc-400">${Util.esc(it.meaningEs)}</p>` : ""}
-          ${it.why ? `<p class="text-xs text-rose-200/80">Por qué te toca: ${Util.esc(it.why)}</p>` : ""}
-          <div class="flex gap-4">${this.speakBtn(f && f.corrected && v !== "ok" ? f.corrected : t.model)}</div>
-          ${v !== "ok" ? `<p class="text-xs text-zinc-500">Repite la versión buena en voz alta 2 veces: volverá en tus próximos repasos.</p>` : ""}
+          <p class="ui-small"><span class="ui-muted">${kt ? "Frase completa" : "Modelo"}:</span> <b lang="en">${Util.esc(t.model)}</b></p>
+          ${!free && it.meaningEs ? `<p class="ui-small">${Util.esc(it.meaningEs)}</p>` : ""}
+          ${it.why ? `<p class="ui-xs">Por qué te toca: ${Util.esc(it.why)}</p>` : ""}
+          ${this.speakBtn(f && f.corrected && v !== "ok" ? f.corrected : t.model)}
+          ${v !== "ok" ? `<p class="ui-xs">Repite la versión buena en voz alta 2 veces: volverá en tus próximos repasos.</p>` : ""}
         </div>
         ${this.footer("Siguiente", true)}`;
+    },
+
+    /* Quién habla: nombre con su color y su papel. */
+    who(code) {
+      const sp = D.SPEAKERS[code] || {};
+      return `<b class="ui-who ui-who-${Util.esc(code)}">${sp.name || ""}</b>`;
+    },
+    playControls(action) {
+      if (!Speech.supported) return "";
+      return `<div class="ui-row" style="gap:10px;flex-wrap:wrap;margin-top:14px">
+          <button id="play-btn" data-action="${action}" class="ui-mic ui-play"></button>
+          <div class="ui-seg" role="group" aria-label="Velocidad">
+            <button data-action="rate" data-rate="1" id="rate-1" aria-pressed="false">Normal</button>
+            <button data-action="rate" data-rate="0.8" id="rate-0.8" aria-pressed="false">Lento</button>
+          </div>
+          <span id="play-count" class="ui-xs"></span>
+        </div>`;
+    },
+    transcript(it, current = -1, label = "Transcripción") {
+      return this.exBox(label, it.lines.map((l, i) => `<p class="ui-line${current >= 0 && i !== current ? " ui-muted" : ""}" lang="en">${this.who(l.who)}: ${Util.esc(l.text)}</p>`).join(""), "fade-in");
     },
 
     /* Shadowing: cada frase con su voz; se repite en voz alta justo detrás. */
     shadowPanel(it) {
       if (!Speech.supported) return "";
-      return `<div class="rounded-xl border border-violet-400/20 bg-violet-400/5 p-5 space-y-3 fade-in">
-          <div class="text-[11px] uppercase tracking-wider text-violet-300">Shadowing · 1 minuto</div>
-          <p class="text-xs text-zinc-400">Pulsa ▶, escucha la frase y repítela en voz alta justo detrás, imitando ritmo, pausas y entonación (no la pronunciación de cada palabra). Dos veces cada una. Luego prueba en «Lento» si alguna se te atraganta.</p>
-          <ol class="space-y-2">${it.lines.map((l) => { const sp = D.SPEAKERS[l.who] || {}; return `<li class="flex items-start gap-3 text-sm">
-            <button type="button" data-action="speak" data-shadow="1" data-text="${Util.esc(l.text)}" data-lang="${sp.lang || ""}" class="shrink-0 rounded-md border border-violet-400/40 px-2 py-1 text-xs text-violet-200 hover:bg-violet-400/10" aria-label="Escuchar la frase">▶</button>
-            <span class="text-zinc-200"><span class="font-semibold ${sp.color || ""}">${sp.name || ""}:</span> ${Util.esc(l.text)}</span></li>`; }).join("")}</ol>
-        </div>`;
+      return this.exBox("Shadowing · 1 minuto", `
+          <p class="ui-small ui-muted">Pulsa ▶, escucha la frase y repítela en voz alta justo detrás, imitando ritmo, pausas y entonación (no la pronunciación de cada palabra). Dos veces cada una. Si alguna se te atraganta, prueba en «Lento».</p>
+          <div class="ui-shadow">${it.lines.map((l) => { const sp = D.SPEAKERS[l.who] || {}; return `<div class="ui-row" style="align-items:flex-start;gap:10px">
+            <button type="button" data-action="speak" data-shadow="1" data-text="${Util.esc(l.text)}" data-lang="${sp.lang || ""}" class="ui-playmini" aria-label="Escuchar la frase">▶</button>
+            <span class="ui-small" lang="en">${this.who(l.who)}: ${Util.esc(l.text)}</span></div>`; }).join("")}</div>`, "fade-in");
     },
 
     /* Repaso de un audio: dictado con huecos sobre una frase. */
@@ -3226,94 +3219,57 @@ ${statsCard}
         const lead = w.slice(0, w.indexOf(g.word)), trail = w.slice(w.indexOf(g.word) + g.word.length);
         if (done) {
           const ok = C.Dictation.check(c.gapAnswers[k], g.word);
-          return `${Util.esc(lead)}<span class="font-semibold ${ok ? "text-emerald-300" : "text-rose-300"}">${Util.esc(g.word)}</span>${!ok && c.gapAnswers[k] ? ` <span class="text-xs text-zinc-500 line-through">${Util.esc(c.gapAnswers[k])}</span>` : ""}${Util.esc(trail)}`;
+          return `${Util.esc(lead)}<b class="${ok ? "ui-ok" : "ui-ko"}">${Util.esc(g.word)}</b>${!ok && c.gapAnswers[k] ? ` <s class="ui-xs">${Util.esc(c.gapAnswers[k])}</s>` : ""}${Util.esc(trail)}`;
         }
-        return `${Util.esc(lead)}<input data-gap="${k}" lang="en" autocomplete="off" spellcheck="false" aria-label="Hueco ${k + 1}" style="width:${Math.max(4, g.word.length + 1)}ch" class="mx-0.5 rounded border-b-2 border-violet-400/60 bg-zinc-950 px-1 py-0.5 text-center text-violet-100 focus:outline-none focus:ring-2 focus:ring-violet-400/40">${Util.esc(trail)}`;
+        return `${Util.esc(lead)}<input data-gap="${k}" lang="en" autocomplete="off" spellcheck="false" aria-label="Hueco ${k + 1}" style="width:${Math.max(4, g.word.length + 2)}ch" class="ui-gapin">${Util.esc(trail)}`;
       }).join(" ");
       const okCount = done ? c.dict.gaps.filter((g, k) => C.Dictation.check(c.gapAnswers[k], g.word)).length : 0;
-      const transcript = done ? `<div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3 fade-in">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Transcripción completa</div>
-          ${it.lines.map((l, i) => { const s2 = D.SPEAKERS[l.who]; return `<p class="text-[15px] leading-relaxed ${i === c.dict.line ? "text-zinc-50" : "text-zinc-400"}"><span class="font-semibold ${s2.color}">${s2.name}:</span> ${Util.esc(l.text)}</p>`; }).join("")}
-        </div>` : "";
-      return `${this.itemHead([this.badge("Dictado", "bg-violet-500/10 text-violet-300")])}
-        <div class="rounded-2xl border border-violet-400/20 bg-zinc-900/40 p-6 mb-5 space-y-4">
-          <div><h3 class="text-lg font-semibold text-zinc-50">${Util.esc(it.title)}</h3>
-          <p class="mt-1 text-sm text-zinc-400">Ya conoces este audio. Ahora entrena el oído fino: escucha la frase de <span class="font-semibold ${sp.color}">${sp.name}</span> y escribe las palabras que faltan.</p></div>
-          ${Speech.supported ? `<div class="flex flex-wrap items-center gap-3">
-            <button id="play-btn" data-action="play-line" class="ui-mic ui-play"></button>
-            <div class="ui-seg" role="group" aria-label="Velocidad">
-              <button data-action="rate" data-rate="1" id="rate-1" aria-pressed="false">Normal</button>
-              <button data-action="rate" data-rate="0.8" id="rate-0.8" aria-pressed="false">Lento</button>
-            </div>
-            <span id="play-count" class="text-xs text-zinc-500 tabular-nums"></span>
-          </div>` : `<p class="text-xs text-amber-300/80">Tu navegador no reproduce voz: rellena los huecos por contexto.</p>`}
-          <p class="text-lg leading-loose text-zinc-100"><span class="font-semibold ${sp.color}">${sp.name}:</span> ${words}</p>
+      return `${this.itemHead([this.badge("Dictado")])}
+        <div class="ui-card ui-ex">
+          <p class="ui-item-title" style="font-size:18px">${Util.esc(it.title)}</p>
+          <p class="ui-small ui-muted" style="margin-top:4px">Ya conoces este audio. Ahora entrena el oído fino: escucha la frase de ${this.who(line.who)} y escribe las palabras que faltan.</p>
+          ${Speech.supported ? this.playControls("play-line") : `<p class="ui-small ui-accent" style="margin-top:10px">Tu navegador no reproduce voz: rellena los huecos por contexto.</p>`}
+          <p class="ui-ex-text ui-dict" lang="en">${this.who(line.who)}: ${words}</p>
         </div>
-        ${done ? `<div class="mb-5 text-sm ${okCount === c.dict.gaps.length ? "text-emerald-300" : "text-zinc-300"}">${okCount}/${c.dict.gaps.length} huecos. ${okCount === c.dict.gaps.length ? "Oído fino." : "Vuelve a escuchar la frase leyéndola: fíjate en cómo se unen las palabras."}</div>` : ""}
-        ${transcript}
-        ${done ? `<div class="mt-5">${this.shadowPanel(it)}</div>` : ""}
+        ${done ? `<div class="ui-note ${okCount === c.dict.gaps.length ? "ui-note-ok" : ""}" style="margin-top:14px">${okCount}/${c.dict.gaps.length} huecos. ${okCount === c.dict.gaps.length ? "Oído fino." : "Vuelve a escuchar la frase leyéndola: fíjate en cómo se unen las palabras."}</div>
+          <div class="ui-stack" style="margin-top:14px">${this.transcript(it, c.dict.line, "Transcripción completa")}${this.shadowPanel(it)}</div>` : ""}
         ${done ? this.footer("Siguiente", true) : this.footer("Comprobar", true, "check-dictation")}`;
     },
 
     item_listen() {
       const S = Session, it = S.item, c = S.s.current, done = S.s.answered;
       if (c.mode === "dictation") return this.item_dictation();
-      const speakers = [...new Set(it.lines.map((l) => l.who))].map((w) => D.SPEAKERS[w]);
-      const auMissing = Speech.supported && speakers.some((sp) => sp.lang === "en-AU") && Speech.voices.length && !Speech.hasVoice("en-AU");
+      const codes = [...new Set(it.lines.map((l) => l.who))];
+      const auMissing = Speech.supported && codes.some((w) => D.SPEAKERS[w].lang === "en-AU") && Speech.voices.length && !Speech.hasVoice("en-AU");
 
       const questions = it.questions.map((q, qi) => {
         const ans = c.answers[qi];
         const opts = q.options.map((o, oi) => {
-          let cls = "border-zinc-800 bg-zinc-900/60 hover:border-zinc-600";
-          if (ans !== null) {
-            if (oi === q.answer) cls = "border-emerald-500/60 bg-emerald-500/10 text-emerald-100";
-            else if (oi === ans) cls = "border-rose-500/60 bg-rose-500/10";
-            else cls = "border-zinc-900 bg-zinc-900/30 opacity-50";
-          }
-          return `<button data-action="lchoose" data-q="${qi}" data-idx="${oi}" ${ans !== null ? "disabled" : ""} class="w-full text-left rounded-lg border ${cls} px-3.5 py-2.5 text-sm text-zinc-100 transition">${Util.esc(o)}</button>`;
+          const st = ans === null ? "" : oi === q.answer ? " is-right" : oi === ans ? " is-wrong" : " is-off";
+          return `<button data-action="lchoose" data-q="${qi}" data-idx="${oi}" ${ans !== null ? "disabled" : ""} class="ui-opt ui-opt-sm${st}"><span lang="en">${Util.esc(o)}</span></button>`;
         }).join("");
-        return `<div class="space-y-2"><p class="text-sm font-medium text-zinc-200"><span class="font-mono text-xs text-violet-400 mr-1.5">${qi + 1}</span>${Util.esc(q.q)}</p><div class="grid gap-2">${opts}</div></div>`;
+        return `<div><p class="ui-ask" style="margin-bottom:8px"><span class="ui-qn">${qi + 1}</span><span lang="en">${Util.esc(q.q)}</span></p><div class="ui-opts">${opts}</div></div>`;
       }).join("");
 
-      const showTranscript = done || !Speech.supported;
-      const transcript = showTranscript ? `
-        <div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3 fade-in">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Transcripción</div>
-          ${it.lines.map((l) => { const sp = D.SPEAKERS[l.who]; return `<p class="text-[15px] leading-relaxed text-zinc-100"><span class="font-semibold ${sp.color}">${sp.name}:</span> ${Util.esc(l.text)}</p>`; }).join("")}
-        </div>` : "";
-
-      const glossary = done ? `
-        <div class="rounded-xl border border-violet-400/20 bg-violet-400/5 p-5 fade-in">
-          <div class="text-[11px] uppercase tracking-wider text-violet-300 mb-3">Expresiones clave</div>
-          <ul class="space-y-2">${it.glossary.map((g) => {
+      const glossary = done ? this.exBox("Expresiones clave", `<div class="ui-list" style="margin-top:8px">${it.glossary.map((g) => {
             const saved = Store.state.custom.some((w) => w.en.toLowerCase() === g.t.toLowerCase());
-            return `<li class="flex items-start justify-between gap-3 text-sm"><span><span class="font-semibold text-zinc-100">${Util.esc(g.t)}</span> <span class="text-zinc-400">— ${Util.esc(g.es)}</span></span>
-              <button data-action="add-gloss" data-en="${Util.esc(g.t)}" data-es="${Util.esc(g.es)}" ${saved ? "disabled" : ""} class="shrink-0 text-xs ${saved ? "text-emerald-400" : "text-violet-300 hover:text-violet-100"}">${saved ? "✓ En tu banco" : "+ Mi banco"}</button></li>`;
-          }).join("")}</ul>
-        </div>` : "";
+            return `<div class="ui-item" style="min-height:0"><span class="ui-body"><b lang="en">${Util.esc(g.t)}</b> <span class="ui-small ui-muted">— ${Util.esc(g.es)}</span></span>
+              <button data-action="add-gloss" data-en="${Util.esc(g.t)}" data-es="${Util.esc(g.es)}" ${saved ? "disabled" : ""} class="ui-btn ui-btn-ghost ui-btn-small ${saved ? "ui-ok" : ""}">${saved ? "✓ En tu banco" : "+ Mi banco"}</button></div>`;
+          }).join("")}</div>`, "fade-in") : "";
 
       const okCount = done ? c.answers.filter((a, i) => a === it.questions[i].answer).length : 0;
 
       return `${this.itemHead()}
-        <div class="rounded-2xl border border-violet-400/20 bg-zinc-900/40 p-6 mb-5 space-y-4">
-          <div>
-            <h3 class="text-lg font-semibold text-zinc-50">${Util.esc(it.title)}</h3>
-            <p class="mt-1 text-sm text-zinc-400">${Util.esc(it.context)}</p>
-          </div>
-          <div class="flex flex-wrap gap-2">${speakers.map((sp) => `<span class="text-xs text-zinc-400"><span class="font-semibold ${sp.color}">${sp.name}</span> · ${sp.role}</span>`).join('<span class="text-zinc-700">|</span>')}</div>
-          ${Speech.supported ? `<div class="flex flex-wrap items-center gap-3">
-            <button id="play-btn" data-action="play" class="ui-mic ui-play"></button>
-            <div class="ui-seg" role="group" aria-label="Velocidad">
-              <button data-action="rate" data-rate="1" id="rate-1" aria-pressed="false">Normal</button>
-              <button data-action="rate" data-rate="0.8" id="rate-0.8" aria-pressed="false">Lento</button>
-            </div>
-            <span id="play-count" class="text-xs text-zinc-500 tabular-nums"></span>
-          </div>` : ""}
-          ${auMissing ? `<p class="text-xs text-amber-300/80">Tu navegador no tiene voz australiana instalada, así que Mark sonará con otra voz inglesa. En Microsoft Edge suele estar disponible.</p>` : ""}
+        <div class="ui-card ui-ex">
+          <p class="ui-item-title" style="font-size:18px">${Util.esc(it.title)}</p>
+          <p class="ui-small ui-muted" style="margin-top:4px">${Util.esc(it.context)}</p>
+          <p class="ui-xs" style="margin-top:8px">${codes.map((w) => `${this.who(w)} · ${D.SPEAKERS[w].role}`).join(" &nbsp;·&nbsp; ")}</p>
+          ${this.playControls("play")}
+          ${auMissing ? `<p class="ui-xs ui-accent" style="margin-top:8px">Tu navegador no tiene voz australiana instalada, así que Mark sonará con otra voz inglesa. En Microsoft Edge suele estar disponible.</p>` : ""}
         </div>
-        <div class="space-y-5">${questions}</div>
-        ${done ? `<div class="mt-5 text-sm ${okCount === it.questions.length ? "text-emerald-300" : "text-zinc-300"}">${okCount}/${it.questions.length} correctas. ${okCount === it.questions.length ? "Perfecto." : "Escúchalo otra vez leyendo la transcripción: así es como se entrena el oído."}</div>` : ""}
-        <div class="mt-5 space-y-5">${transcript}${done ? this.shadowPanel(it) : ""}${glossary}</div>
+        <div class="ui-stack" style="margin-top:18px">${questions}</div>
+        ${done ? `<div class="ui-note ${okCount === it.questions.length ? "ui-note-ok" : ""}" style="margin-top:14px">${okCount}/${it.questions.length} correctas. ${okCount === it.questions.length ? "Perfecto." : "Escúchalo otra vez leyendo la transcripción: así es como se entrena el oído."}</div>` : ""}
+        ${done || !Speech.supported ? `<div class="ui-stack" style="margin-top:14px">${this.transcript(it)}${done ? this.shadowPanel(it) : ""}${glossary}</div>` : ""}
         ${this.footer("Siguiente", done, "next", done ? "" : "Responde las 3 preguntas")}`;
     },
 
@@ -3327,22 +3283,15 @@ ${statsCard}
       const sim = c.revealed && c.text.trim() ? C.Produce.similarity(c.text, it.en) : 0;
       const attemptOk = sim >= 0.75;
       return `${this.itemHead()}
-        <div class="rounded-2xl border border-amber-400/20 bg-zinc-900/40 p-6 mb-5">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">¿Cómo se dice en inglés?</div>
-          <p class="mt-2 text-xl text-zinc-100">${Util.esc(it.es)}</p>
-        </div>
-        ${!c.revealed ? `${this.voiceControls("attempt")}<textarea id="attempt-text" rows="2" lang="en" spellcheck="false" autocomplete="off" placeholder="Dilo en voz alta (micro) o escríbelo y pulsa «Ver respuesta»" class="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-amber-400/40">${Util.esc(c.text)}</textarea>` : `
-        <div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3 fade-in">
-          ${c.text.trim() ? `<p class="text-sm ${attemptOk ? "text-emerald-300" : "text-zinc-400"}">Tu respuesta: ${Util.esc(c.text)} <span class="text-xs">· ${Math.round(sim * 100)} %</span></p>` : ""}
-          <p class="text-2xl font-semibold text-amber-200">${Util.esc(it.en)}</p>
-          ${it.example ? `<p class="text-sm text-zinc-300 italic">“${Util.esc(it.example)}”</p>` : ""}
-          <div class="flex gap-4">${this.speakBtn(it.en)}${it.example ? this.speakBtn(it.example, "Ejemplo") : ""}</div>
-          ${S.s.answered ? "" : `<div class="grid grid-cols-3 gap-2 sm:gap-3 pt-2">
-            <button data-action="grade" data-q="1" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-sm font-medium text-rose-200 hover:bg-rose-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-rose-300/60 mr-1">1</kbd>No lo sabía</button>
-            <button data-action="grade" data-q="3" class="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-3 text-sm font-medium text-amber-200 hover:bg-amber-400/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-amber-300/60 mr-1">2</kbd>Con dudas</button>
-            <button data-action="grade" data-q="5" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-3 text-sm font-medium text-emerald-200 hover:bg-emerald-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-emerald-300/60 mr-1">3</kbd>Lo sabía</button>
-          </div>
-          <p class="text-xs text-zinc-500">«Con dudas» cuenta como acierto, pero el repaso vuelve antes.</p>`}
+        ${this.exBox("¿Cómo se dice en inglés?", `<p class="ui-ex-text ui-ex-big">${Util.esc(it.es)}</p>`)}
+        ${!c.revealed ? `<div class="ui-stack">${this.voiceControls("attempt")}${this.exField("attempt-text", "Dilo en voz alta (micro) o escríbelo y pulsa «Ver respuesta»", c.text)}</div>` : `
+        <div class="ui-card ui-stack fade-in">
+          ${c.text.trim() ? `<p class="ui-small ${attemptOk ? "ui-ok" : "ui-muted"}">Tu respuesta: <span lang="en">${Util.esc(c.text)}</span> · ${Math.round(sim * 100)} %</p>` : ""}
+          <p class="ui-answer" lang="en">${Util.esc(it.en)}</p>
+          ${it.example ? `<p class="ui-small" style="font-style:italic" lang="en">“${Util.esc(it.example)}”</p>` : ""}
+          <div class="ui-row" style="gap:16px">${this.speakBtn(it.en)}${it.example ? this.speakBtn(it.example, "Ejemplo") : ""}</div>
+          ${S.s.answered ? "" : `${this.exGrade("grade", "q", ["No lo sabía", "Con dudas", "Lo sabía"], [1, 3, 5])}
+          <p class="ui-xs">«Con dudas» cuenta como acierto, pero el repaso vuelve antes.</p>`}
         </div>`}
         ${footer}`;
     },
@@ -3352,152 +3301,130 @@ ${statsCard}
       const hits = S.challengeHits(c.text);
       const words = Util.words(c.text);
 
-      const chips = it.mustUse.map((u, i) => `<span data-chip="${i}" class="rounded-md border px-2 py-1 text-xs transition ${hits[i] ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-200" : "border-zinc-700 bg-zinc-900 text-zinc-400"}">${hits[i] ? "✓ " : ""}${Util.esc(u.t)}</span>`).join("");
+      const chips = it.mustUse.map((u, i) => `<span data-chip="${i}" class="ui-chip ui-badge${hits[i] ? " ui-chip-ok" : " ui-chip-empty"}" lang="en">${hits[i] ? "✓ " : ""}${Util.esc(u.t)}</span>`).join("");
 
       const evalPanel = c.evaluated ? `
-        <div class="mt-6 space-y-5 fade-in">
-          <div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-            <div class="text-[11px] uppercase tracking-wider text-zinc-500 mb-3">Autoevaluación honesta</div>
-            <div class="space-y-2.5">${it.selfCheck.map((q, i) => `
-              <label class="flex items-start gap-3 cursor-pointer text-sm text-zinc-200 ${S.s.answered ? "pointer-events-none opacity-70" : ""}">
-                <input type="checkbox" data-action="check" data-idx="${i}" ${c.checks[i] ? "checked" : ""} class="mt-0.5 accent-emerald-400 w-4 h-4"> ${Util.esc(q)}</label>`).join("")}
-            </div>
-          </div>
-          <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5 space-y-3">
-            <div class="flex items-center justify-between gap-3"><div class="text-[11px] uppercase tracking-wider text-emerald-400">Respuesta modelo</div>${this.speakBtn(it.modelAnswer)}</div>
-            <p class="text-[15px] leading-relaxed text-zinc-100">${this.highlight(it.modelAnswer, it.mustUse.map((u) => u.t))}</p>
+        <div class="ui-stack fade-in" style="margin-top:18px">
+          ${this.exBox("Autoevaluación honesta", `<div class="ui-checks">${it.selfCheck.map((q, i) => `
+              <label class="ui-check${S.s.answered ? " is-locked" : ""}"><input type="checkbox" data-action="check" data-idx="${i}" ${c.checks[i] ? "checked" : ""}><span>${Util.esc(q)}</span></label>`).join("")}</div>`)}
+          <div class="ui-card ui-ex ui-card-ok">
+            <div class="ui-row ui-between"><p class="ui-eyebrow ui-ok">Respuesta modelo</p>${this.speakBtn(it.modelAnswer)}</div>
+            <p class="ui-ex-text" lang="en">${this.highlight(it.modelAnswer, it.mustUse.map((u) => u.t))}</p>
           </div>
           ${this.speechReview(c)}
           ${this.roundsVerdict(c)}
           ${this.deliveryPanel(c)}
-          ${S.s.answered ? `<div class="text-center text-sm text-zinc-300">Puntuación del reto: <span class="font-semibold tabular-nums ${c.finalScore >= 60 ? "text-emerald-400" : "text-amber-400"}">${c.finalScore}%</span> <span class="text-zinc-500">(50% chunks · 50% rúbrica)</span></div>` : ""}
+          ${S.s.answered ? `<p class="ui-center ui-small">Puntuación del reto: <b class="${c.finalScore >= 60 ? "ui-ok" : "ui-accent"}">${c.finalScore} %</b> <span class="ui-xs">(50 % chunks · 50 % rúbrica)</span></p>` : ""}
         </div>` : "";
 
       const round = c.round || 1, minW = ROUND_MIN_WORDS[round - 1] || 10;
       const ROUND_TIP = ["Cuéntalo con calma: busca las palabras y usa los chunks.", "Lo mismo, más directo: mismas ideas y mismos chunks, menos pausas.", "Versión final: solo lo esencial, al ritmo de una reunión."];
-      const roundBar = `<div class="mb-4 rounded-xl border border-emerald-400/25 bg-emerald-400/5 px-4 py-3">
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <span class="text-sm font-semibold text-emerald-200">${c.evaluated ? "Revisión" : `Ronda ${round} de ${ROUNDS.length} · objetivo ${Util.mmss(ROUNDS[round - 1])}`}</span>
-            <span class="flex gap-1.5">${ROUNDS.map((sec, i) => `<span class="rounded px-1.5 py-0.5 font-mono text-[10px] ${i + 1 < round || c.evaluated ? "bg-emerald-400/20 text-emerald-200" : i + 1 === round ? "bg-zinc-100 text-zinc-900" : "bg-zinc-800 text-zinc-500"}">${Util.mmss(sec)}</span>`).join("")}</span>
+      const roundBar = `<div class="ui-card ui-ex ui-card-ok">
+          <div class="ui-row ui-between" style="flex-wrap:wrap;gap:8px">
+            <b class="ui-small">${c.evaluated ? "Revisión" : `Ronda ${round} de ${ROUNDS.length} · objetivo ${Util.mmss(ROUNDS[round - 1])}`}</b>
+            <span class="ui-row" style="gap:4px">${ROUNDS.map((sec, i) => `<span class="ui-round${i + 1 < round || c.evaluated ? " is-done" : i + 1 === round ? " is-now" : ""}">${Util.mmss(sec)}</span>`).join("")}</span>
           </div>
-          ${c.evaluated ? "" : `<p class="mt-1 text-xs text-zinc-400">${ROUND_TIP[round - 1]}</p>`}
-          ${(c.rounds || []).length ? `<div class="mt-2 flex flex-wrap gap-2 text-[11px] text-zinc-400">${c.rounds.map((r, i) => `<span class="rounded-md bg-zinc-950/60 px-2 py-1 tabular-nums">R${i + 1} · ${r.secs ? Util.mmss(r.secs) : "escrita"} · ${r.words} palabras${r.wpm ? ` · <span class="text-zinc-200">${r.wpm} wpm</span>` : ""}</span>`).join("")}</div>` : ""}
+          ${c.evaluated ? "" : `<p class="ui-xs" style="margin-top:6px">${ROUND_TIP[round - 1]}</p>`}
+          ${(c.rounds || []).length ? `<div class="ui-chips" style="margin-top:8px">${c.rounds.map((r, i) => `<span class="ui-chip ui-badge">R${i + 1} · ${r.secs ? Util.mmss(r.secs) : "escrita"} · ${r.words} palabras${r.wpm ? ` · ${r.wpm} wpm` : ""}</span>`).join("")}</div>` : ""}
         </div>`;
       let footerBtn;
       if (!c.evaluated) footerBtn = this.footer(round < ROUNDS.length ? `Terminar ronda ${round}` : "Terminar y revisar", words >= minW, "evaluate", words >= minW ? "" : `${words}/${minW} palabras mínimo`);
       else if (!S.s.answered) footerBtn = this.footer("Registrar y continuar", true, "finish-challenge");
       else footerBtn = this.footer("Siguiente", true);
 
-      return `${this.itemHead([this.badge(D.SCENARIOS[it.scenario], "bg-emerald-500/10 text-emerald-300")])}
-        <div class="rounded-2xl border border-emerald-500/20 bg-zinc-900/40 p-6 mb-5 space-y-4">
-          <p class="text-[17px] leading-relaxed text-zinc-100">${Util.esc(it.brief)}</p>
-          <div>
-            <div class="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">Estructura</div>
-            <ol class="grid sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-zinc-300">${it.framework.map((f, i) => `<li class="flex gap-2"><span class="font-mono text-emerald-400 text-xs mt-0.5">${i + 1}</span>${Util.esc(f)}</li>`).join("")}</ol>
-          </div>
-          <div>
-            <div class="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">Chunks obligatorios</div>
-            <div id="chips" class="flex flex-wrap gap-1.5">${chips}</div>
-          </div>
+      return `${this.itemHead([this.badge(D.SCENARIOS[it.scenario], "emerald")])}
+        <div class="ui-card ui-ex">
+          <p class="ui-ex-text">${Util.esc(it.brief)}</p>
+          <p class="ui-eyebrow" style="margin-top:14px">Estructura</p>
+          <ol class="ui-steps-list ui-small">${it.framework.map((f) => `<li>${Util.esc(f)}</li>`).join("")}</ol>
+          <p class="ui-eyebrow" style="margin-top:14px">Chunks obligatorios</p>
+          <div id="chips" class="ui-chips" style="margin-top:6px">${chips}</div>
         </div>
-        ${roundBar}
-        ${c.evaluated ? "" : this.voiceControls()}
-        <textarea id="challenge-text" ${c.evaluated ? "readonly" : ""} rows="7" spellcheck="true" lang="en" placeholder="${Voice.supported ? "Pulsa «Responder hablando» o escribe tu respuesta en inglés…" : "Write your answer in English…"}"
-          class="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 ${c.evaluated ? "opacity-80" : ""}">${Util.esc(c.text)}</textarea>
-        <div class="mt-1.5 flex justify-between text-xs text-zinc-500"><span id="word-count" class="tabular-nums">${words} palabras</span><span>${c.evaluated ? "Tu versión final (ronda 3)" : `Objetivo: ${Util.mmss(ROUNDS[round - 1])} hablando`}</span></div>
+        <div style="margin-top:12px">${roundBar}</div>
+        <div class="ui-stack" style="margin-top:12px">
+          ${c.evaluated ? "" : this.voiceControls()}
+          <textarea id="challenge-text" ${c.evaluated ? "readonly" : ""} rows="7" spellcheck="true" lang="en" class="ui-field ui-area${c.evaluated ? " is-locked" : ""}" placeholder="${Voice.supported ? "Pulsa «Responder hablando» o escribe tu respuesta en inglés…" : "Write your answer in English…"}">${Util.esc(c.text)}</textarea>
+        </div>
+        <div class="ui-row ui-between ui-xs" style="margin-top:6px"><span id="word-count">${words} palabras</span><span>${c.evaluated ? "Tu versión final (ronda 3)" : `Objetivo: ${Util.mmss(ROUNDS[round - 1])} hablando`}</span></div>
         ${evalPanel}
         ${footerBtn}`;
     },
 
     /* Corrección con IA del reto: lo que más se nota, segundo intento y versión B2+. */
     speechReview(c) {
-      const box = (inner, cls = "border-sky-400/30 bg-sky-400/5") => `<div class="rounded-xl border ${cls} p-5 space-y-4 fade-in">${inner}</div>`;
-      const title = `<div class="text-[11px] uppercase tracking-wider text-sky-300">Corrección del profesor · IA</div>`;
+      const box = (inner) => `<div class="ui-card ui-ex ui-stack fade-in">${inner}</div>`;
+      const title = `<p class="ui-eyebrow">Corrección del profesor · IA</p>`;
       const rv = c.review;
       if (!AI.on) return this.selfFix(c);
-      if (!rv) return AI.ready() ? "" : box(`${title}<p class="text-sm text-zinc-400">Sin conexión: la corrección se puede pedir cuando vuelvas a tener internet.</p><button data-action="review-speech" class="rounded-lg border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/10">Corregir ahora</button>`);
-      if (rv.status === "pending") return box(`${title}<p class="text-sm text-sky-100 animate-pulse">Leyendo lo que has dicho… (unos segundos)</p>`);
-      if (rv.status === "error") return box(`${title}<p class="text-sm text-amber-300">${Util.esc(rv.msg || "No se pudo corregir.")}</p><button data-action="review-speech" class="rounded-lg border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/10">Reintentar</button>`);
+      if (!rv) return AI.ready() ? "" : box(`${title}<p class="ui-small ui-muted">Sin conexión: la corrección se puede pedir cuando vuelvas a tener internet.</p><button data-action="review-speech" class="ui-btn ui-btn-secondary ui-btn-small">Corregir ahora</button>`);
+      if (rv.status === "pending") return box(`${title}<p class="ui-small ui-pulse">Leyendo lo que has dicho… (unos segundos)</p>`);
+      if (rv.status === "error") return box(`${title}<p class="ui-small ui-accent">${Util.esc(rv.msg || "No se pudo corregir.")}</p><button data-action="review-speech" class="ui-btn ui-btn-secondary ui-btn-small">Reintentar</button>`);
       const d = rv.data;
       const SEV = { high: ["🔴", "Se nota mucho"], medium: ["🟡", "Se nota"], low: ["🟢", "Pulir"] };
       const errs = d.errors.map((e, i) => {
         const r = rv.retries[i] || {}, res = r.res, [dot, sev] = SEV[e.severity] || SEV.medium;
-        const head = `<div class="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400"><span>${dot} ${sev}</span><span class="text-zinc-600">·</span><span>${Util.esc(C.Fix.TYPES[e.type] || "")}</span></div>
-          <p class="text-sm"><span class="text-zinc-500">Dijiste:</span> <span class="text-rose-200 line-through decoration-rose-400/50" lang="en">${Util.esc(e.said)}</span></p>
-          <p class="text-sm leading-relaxed text-zinc-300">${Util.esc(e.why_es)}</p>`;
-        const solved = res && res.ok;
-        const tried = !!res;
-        const form = solved ? "" : `<div class="flex flex-col sm:flex-row gap-2">
-            <input id="retry-${i}" data-retry="${i}" lang="en" autocomplete="off" spellcheck="false" value="${Util.esc(r.text || "")}" placeholder="Dilo bien tú (escríbelo o díctalo)…"
-              class="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40">
-            <button data-action="retry-error" data-idx="${i}" class="shrink-0 rounded-lg bg-sky-400/15 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-400/25">${tried ? "Otra vez" : "Comprobar"}</button>
+        const solved = res && res.ok, tried = !!res;
+        const form = solved ? "" : `<div class="ui-row" style="gap:8px">
+            <input id="retry-${i}" data-retry="${i}" lang="en" autocomplete="off" spellcheck="false" value="${Util.esc(r.text || "")}" placeholder="Dilo bien tú (escríbelo o díctalo)…" class="ui-field" style="min-height:44px;font-size:16px">
+            <button data-action="retry-error" data-idx="${i}" class="ui-btn ui-btn-secondary ui-btn-small">${tried ? "Otra vez" : "Comprobar"}</button>
           </div>`;
         const verdict = !tried ? "" : solved
-          ? `<p class="text-sm text-emerald-300">✓ Bien dicho: <span class="text-zinc-50" lang="en">${Util.esc(e.better)}</span></p>`
-          : `<p class="text-sm text-amber-300">Todavía no. La buena: <span class="text-zinc-50" lang="en">${Util.esc(e.better)}</span> · Repítela en voz alta y escríbela sin mirar.</p>`;
-        return `<li class="rounded-lg border border-zinc-800 bg-zinc-950/40 p-4 space-y-2.5">${head}${form}${verdict}${tried ? `<div>${this.speakBtn(e.better)}</div>` : ""}</li>`;
+          ? `<p class="ui-small ui-ok">✓ Bien dicho: <b lang="en">${Util.esc(e.better)}</b></p>`
+          : `<p class="ui-small ui-accent">Todavía no. La buena: <b lang="en">${Util.esc(e.better)}</b> · Repítela en voz alta y escríbela sin mirar.</p>`;
+        return `<div class="ui-item ui-stack" style="display:block"><p class="ui-xs">${dot} ${sev} · ${Util.esc(C.Fix.TYPES[e.type] || "")}</p>
+          <p class="ui-small"><span class="ui-muted">Dijiste:</span> <s class="ui-ko" lang="en">${Util.esc(e.said)}</s></p>
+          <p class="ui-small">${Util.esc(e.why_es)}</p>${form}${verdict}${tried ? this.speakBtn(e.better) : ""}</div>`;
       }).join("");
       const chunks = d.chunks.map((g) => {
         const saved = Store.state.custom.some((w) => w.en.toLowerCase() === g.en.toLowerCase());
-        return `<li class="flex items-start justify-between gap-3 text-sm"><span><span class="font-semibold text-zinc-100" lang="en">${Util.esc(g.en)}</span> <span class="text-zinc-400">— ${Util.esc(g.es)}</span></span>
-          <button data-action="add-gloss" data-en="${Util.esc(g.en)}" data-es="${Util.esc(g.es)}" ${saved ? "disabled" : ""} class="shrink-0 text-xs ${saved ? "text-emerald-400" : "text-sky-300 hover:text-sky-100"}">${saved ? "✓ En tu banco" : "+ Mi banco"}</button></li>`;
+        return `<div class="ui-item" style="min-height:0"><span class="ui-body"><b lang="en">${Util.esc(g.en)}</b> <span class="ui-small ui-muted">— ${Util.esc(g.es)}</span></span>
+          <button data-action="add-gloss" data-en="${Util.esc(g.en)}" data-es="${Util.esc(g.es)}" ${saved ? "disabled" : ""} class="ui-btn ui-btn-ghost ui-btn-small ${saved ? "ui-ok" : ""}">${saved ? "✓ En tu banco" : "+ Mi banco"}</button></div>`;
       }).join("");
       return box(`${title}
-        ${d.summary_es ? `<p class="text-[15px] leading-relaxed text-zinc-100">${Util.esc(d.summary_es)}</p>` : ""}
-        ${d.strength_es ? `<p class="text-sm text-emerald-300">👍 ${Util.esc(d.strength_es)}</p>` : ""}
-        ${d.errors.length ? `<div><div class="text-xs font-semibold text-zinc-300 mb-2">Lo que más se nota · dilo bien antes de ver la solución</div><ol class="space-y-3">${errs}</ol>
-          ${rv.saved ? `<p class="mt-2 text-[11px] text-zinc-500">${rv.saved === 1 ? "Este error vuelve" : "Estos errores vuelven"} en tus próximos repasos («Tu corrección»).</p>` : ""}</div>` : `<p class="text-sm text-emerald-300">Sin errores que se noten. ¡Muy bien!</p>`}
-        ${d.upgrade ? `<div class="space-y-2"><div class="flex items-center justify-between gap-3"><div class="text-xs font-semibold text-zinc-300">Tu respuesta en versión B2+</div>${this.speakBtn(d.upgrade)}</div>
-          <p class="text-[15px] leading-relaxed text-sky-100" lang="en">${Util.esc(d.upgrade)}</p>
-          <p class="text-[11px] text-zinc-500">Léela en voz alta una vez: son tus ideas, dichas como lo harías dentro de unos meses.</p></div>` : ""}
-        ${chunks ? `<div><div class="text-xs font-semibold text-zinc-300 mb-2">Expresiones para robar</div><ul class="space-y-2">${chunks}</ul></div>` : ""}`);
+        ${d.summary_es ? `<p>${Util.esc(d.summary_es)}</p>` : ""}
+        ${d.strength_es ? `<p class="ui-small ui-ok">👍 ${Util.esc(d.strength_es)}</p>` : ""}
+        ${d.errors.length ? `<p class="ui-item-title ui-small">Lo que más se nota · dilo bien antes de ver la solución</p><div class="ui-list">${errs}</div>
+          ${rv.saved ? `<p class="ui-xs">${rv.saved === 1 ? "Este error vuelve" : "Estos errores vuelven"} en tus próximos repasos («Tu corrección»).</p>` : ""}` : `<p class="ui-small ui-ok">Sin errores que se noten. ¡Muy bien!</p>`}
+        ${d.upgrade ? `<div class="ui-row ui-between"><p class="ui-item-title ui-small">Tu respuesta en versión B2+</p>${this.speakBtn(d.upgrade)}</div>
+          <p lang="en">${Util.esc(d.upgrade)}</p>
+          <p class="ui-xs">Léela en voz alta una vez: son tus ideas, dichas como lo harías dentro de unos meses.</p>` : ""}
+        ${chunks ? `<p class="ui-item-title ui-small">Expresiones para robar</p><div class="ui-list">${chunks}</div>` : ""}`);
     },
 
     /* Autocorrección (gratis, sin IA): comparas tu respuesta con la modelo y reescribes
      * 1–2 frases tuyas mejor dichas. Se guardan como tarjetas «Tu corrección». */
     selfFix(c) {
       const sf = c.selfFix || { rows: [{ said: "", better: "" }, { said: "", better: "" }], saved: 0 };
-      const field = "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40";
-      if (sf.saved) return `<div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-5 text-sm text-emerald-200 fade-in">✓ ${sf.saved === 1 ? "Tu corrección vuelve en los próximos repasos: tendrás que decirla" : `Tus ${sf.saved} correcciones vuelven en los próximos repasos: tendrás que decirlas`} bien sin mirar.</div>`;
-      const rows = sf.rows.map((r, i) => `<div class="space-y-1.5">
-          <input data-selffix="${i}" data-f="said" lang="en" autocomplete="off" spellcheck="false" value="${Util.esc(r.said)}" placeholder="${i + 1}. Lo que dije (cópialo de tu respuesta)" class="${field}">
-          <input data-selffix="${i}" data-f="better" lang="en" autocomplete="off" spellcheck="false" value="${Util.esc(r.better)}" placeholder="Cómo lo diría ahora" class="${field}">
+      if (sf.saved) return `<div class="ui-note ui-note-ok fade-in">✓ ${sf.saved === 1 ? "Tu corrección vuelve en los próximos repasos: tendrás que decirla" : `Tus ${sf.saved} correcciones vuelven en los próximos repasos: tendrás que decirlas`} bien sin mirar.</div>`;
+      const rows = sf.rows.map((r, i) => `<div class="ui-stack" style="margin-top:12px">
+          <input data-selffix="${i}" data-f="said" lang="en" autocomplete="off" spellcheck="false" value="${Util.esc(r.said)}" placeholder="${i + 1}. Lo que dije (cópialo de tu respuesta)" class="ui-field" style="min-height:46px;font-size:16px">
+          <input data-selffix="${i}" data-f="better" lang="en" autocomplete="off" spellcheck="false" value="${Util.esc(r.better)}" placeholder="Cómo lo diría ahora" class="ui-field" style="min-height:46px;font-size:16px;margin-top:6px">
         </div>`).join("");
-      return `<div class="rounded-xl border border-sky-400/30 bg-sky-400/5 p-5 space-y-3 fade-in">
-          <div class="text-[11px] uppercase tracking-wider text-sky-300">Autocorrección · 1 minuto</div>
-          <p class="text-sm text-zinc-300">Compara con la respuesta modelo (arriba) y busca 1–2 frases tuyas que ahora dirías mejor (una palabra, una preposición, un conector…). Escribe lo que dijiste y cómo lo dirías: volverán en tus repasos hasta que te salgan solas.</p>
+      return this.exBox("Autocorrección · 1 minuto", `
+          <p class="ui-small ui-muted">Compara con la respuesta modelo (arriba) y busca 1–2 frases tuyas que ahora dirías mejor (una palabra, una preposición, un conector…). Escribe lo que dijiste y cómo lo dirías: volverán en tus repasos hasta que te salgan solas.</p>
           ${rows}
-          <p id="selffix-msg" class="text-xs text-amber-300 empty:hidden">${Util.esc(sf.msg || "")}</p>
-          <button data-action="save-selffix" class="rounded-lg bg-sky-400/15 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-400/25">Guardar para repasar</button>
-        </div>`;
+          <p id="selffix-msg" class="ui-small ui-accent" style="margin-top:8px">${Util.esc(sf.msg || "")}</p>
+          <button data-action="save-selffix" class="ui-btn ui-btn-secondary" style="margin-top:8px">Guardar para repasar</button>`, "fade-in");
     },
 
     /* «Tu corrección»: un error tuyo (de un reto o del Skills Lab) que vuelve para decirlo bien. */
     item_fix() {
       const S = Session, it = S.item, c = S.s.current;
-      const card = `<div class="rounded-2xl border border-sky-400/20 bg-zinc-900/40 p-6 mb-5 space-y-2">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Un día dijiste${it.src ? ` · ${Util.esc(it.src)}` : ""}</div>
-          <p class="text-xl text-rose-200" lang="en">${Util.esc(it.said)}</p>
-          <p class="text-sm text-zinc-400">Dilo bien. ${it.type ? `Pista: ${Util.esc(C.Fix.TYPES[it.type] || "")}.` : ""}</p>
-        </div>`;
+      const card = this.exBox(`Un día dijiste${it.src ? ` · ${Util.esc(it.src)}` : ""}`, `
+          <p class="ui-ex-text ui-ex-big"><s class="ui-ko" lang="en">${Util.esc(it.said)}</s></p>
+          <p class="ui-small ui-muted" style="margin-top:6px">Dilo bien. ${it.type ? `Pista: ${Util.esc(C.Fix.TYPES[it.type] || "")}.` : ""}</p>`);
       if (!c.revealed) return `${this.itemHead()}${card}
-        ${this.voiceControls("attempt")}
-        <textarea id="attempt-text" rows="2" lang="en" spellcheck="false" autocomplete="off" placeholder="La frase bien dicha (Enter para comprobar)"
-          class="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-[15px] text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-sky-400/40">${Util.esc(c.text)}</textarea>
+        <div class="ui-stack">${this.voiceControls("attempt")}${this.exField("attempt-text", "La frase bien dicha (Enter para comprobar)", c.text)}</div>
         ${this.footer("Comprobar", true, "check-fix", "En blanco = no me acuerdo")}`;
       const ok = c.res && c.res.ok;
       return `${this.itemHead()}${card}
-        <div class="rounded-xl border ${ok ? "border-emerald-500/30 bg-emerald-500/5" : "border-zinc-800 bg-zinc-900/60"} p-5 space-y-3 fade-in">
-          ${c.text.trim() ? `<p class="text-sm ${ok ? "text-emerald-300" : "text-zinc-400"}">${ok ? "✓ " : ""}Tu versión: <span lang="en">${Util.esc(c.text)}</span></p>` : ""}
-          <p class="text-xl font-semibold text-sky-100" lang="en">${Util.esc(it.better)}</p>
-          ${it.why_es ? `<p class="text-sm leading-relaxed text-zinc-300">${Util.esc(it.why_es)}</p>` : ""}
-          <div>${this.speakBtn(it.better)}</div>
-          ${S.s.answered ? "" : `<p class="text-xs text-zinc-500">No coincide del todo. ¿La tuya era correcta?</p>
-          <div class="grid grid-cols-3 gap-2 sm:gap-3">
-            <button data-action="grade" data-q="1" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-sm font-medium text-rose-200 hover:bg-rose-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-rose-300/60 mr-1">1</kbd>No</button>
-            <button data-action="grade" data-q="3" class="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-3 text-sm font-medium text-amber-200 hover:bg-amber-400/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-amber-300/60 mr-1">2</kbd>Casi</button>
-            <button data-action="grade" data-q="5" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-3 text-sm font-medium text-emerald-200 hover:bg-emerald-500/20 transition"><kbd class="hidden sm:inline font-mono text-[10px] text-emerald-300/60 mr-1">3</kbd>Sí, también vale</button>
-          </div>`}
+        <div class="${ok ? "ui-fb is-ok" : "ui-card"} ui-stack fade-in">
+          ${c.text.trim() ? `<p class="ui-small ${ok ? "ui-ok" : "ui-muted"}">${ok ? "✓ " : ""}Tu versión: <span lang="en">${Util.esc(c.text)}</span></p>` : ""}
+          <p class="ui-answer" lang="en">${Util.esc(it.better)}</p>
+          ${it.why_es ? `<p class="ui-small">${Util.esc(it.why_es)}</p>` : ""}
+          ${this.speakBtn(it.better)}
+          ${S.s.answered ? "" : `<p class="ui-xs">No coincide del todo. ¿La tuya era correcta?</p>
+          ${this.exGrade("grade", "q", ["No", "Casi", "Sí, también vale"], [1, 3, 5])}`}
         </div>
         ${S.s.answered ? this.footer("Siguiente", true) : this.footer("Siguiente", false, "next", "¿Era correcta?")}`;
     },
@@ -3514,7 +3441,7 @@ ${statsCard}
           : d >= 0 ? `Ritmo estable (${first.wpm} → ${last.wpm} wpm). Mañana intenta que la ronda 3 suene más seguida: menos pausas, mismos chunks.`
           : `La ronda 3 fue más lenta (${first.wpm} → ${last.wpm} wpm). Normal si buscabas palabras: repite el reto otro día y apunta a encadenar.`;
       } else msg = `Has pasado de ${first.words} a ${last.words} palabras. Respondiendo en voz alta verás también tu ritmo.`;
-      return `<div class="rounded-xl border border-emerald-400/25 bg-emerald-400/5 p-4 text-sm text-emerald-100">${msg}</div>`;
+      return `<div class="ui-note ui-note-ok">${msg}</div>`;
     },
 
     footer(label, enabled, action = "next", hint = "") {
@@ -3588,7 +3515,7 @@ ${statsCard}
       it.mustUse.forEach((u, i) => {
         const chip = document.querySelector(`[data-chip="${i}"]`);
         if (!chip) return;
-        chip.className = `rounded-md border px-2 py-1 text-xs transition ${hits[i] ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-200" : "border-zinc-700 bg-zinc-900 text-zinc-400"}`;
+        chip.className = `ui-chip ui-badge${hits[i] ? " ui-chip-ok" : " ui-chip-empty"}`;
         chip.textContent = `${hits[i] ? "✓ " : ""}${u.t}`;
       });
       const btn = document.getElementById("primary-btn"), hint = document.getElementById("footer-hint");
@@ -3649,26 +3576,24 @@ ${statsCard}
       if (spoke) {
         const secs = Math.round(c.voice.ms / 1000);
         const wpm = Math.round(c.voice.words / (c.voice.ms / 60000));
-        const [tone, verdict] = wpm < 100 ? ["text-amber-300", "Lento: gana fluidez encadenando chunks completos."]
-          : wpm > 170 ? ["text-amber-300", "Rápido: en una reunión, las pausas transmiten control."]
-          : ["text-emerald-300", "Buen ritmo profesional (110–160 wpm)."];
+        const [tone, verdict] = wpm < 100 ? ["ui-accent", "Lento: gana fluidez encadenando chunks completos."]
+          : wpm > 170 ? ["ui-accent", "Rápido: en una reunión, las pausas transmiten control."]
+          : ["ui-ok", "Buen ritmo profesional (110–160 wpm)."];
         const len = secs < 40 ? "Algo corto para la ronda final: apunta a cerca de 1 minuto."
           : secs > 75 ? (social ? "Te has pasado del minuto: en una charla, deja hueco al otro." : "Te has pasado del minuto: en dirección se premia la síntesis.")
           : "Duración adecuada para la ronda final.";
-        pace = `<div class="grid grid-cols-2 gap-3">
-            <div class="rounded-lg bg-zinc-950/60 px-3 py-2.5"><div class="text-[11px] uppercase tracking-wider text-zinc-500">Tiempo hablado</div><div class="mt-0.5 text-lg font-semibold tabular-nums text-zinc-100">${Util.mmss(secs)}</div></div>
-            <div class="rounded-lg bg-zinc-950/60 px-3 py-2.5"><div class="text-[11px] uppercase tracking-wider text-zinc-500">Ritmo</div><div class="mt-0.5 text-lg font-semibold tabular-nums ${tone}">${wpm} <span class="text-xs font-normal text-zinc-500">wpm</span></div></div>
+        pace = `<div class="ui-tiles" style="margin-top:8px">
+            <div class="ui-tile"><span class="ui-xs">Tiempo hablado</span><b>${Util.mmss(secs)}</b></div>
+            <div class="ui-tile"><span class="ui-xs">Ritmo</span><b class="${tone}">${wpm} <span class="ui-xs">wpm</span></b></div>
           </div>
-          <p class="text-sm text-zinc-300">${verdict} ${len}</p>`;
+          <p class="ui-small" style="margin-top:10px">${verdict} ${len}</p>`;
       }
       if (!spoke && !hedges.length) return "";
       const hedgeHtml = (hedges.length
-        ? `<p class="text-sm text-zinc-300"><span class="text-amber-300 font-medium">${social ? "Muletillas de relleno:" : "Restan autoridad:"}</span> ${hedges.map((h) => `<span class="ml-1 rounded bg-amber-400/10 border border-amber-400/30 px-1.5 py-0.5 text-xs text-amber-200">${Util.esc(h.t)}${h.n > 1 ? ` ×${h.n}` : ""}</span>`).join("")}</p>`
-        : `<p class="text-sm text-emerald-300">${social ? "Sin muletillas de relleno: suena fluido." : "Sin muletillas ni atenuadores: suena seguro."}</p>`)
-        + (social ? `<p class="text-xs text-zinc-500">En una conversación informal, «I think» o «maybe» son naturales: aquí solo marcamos el relleno.</p>` : "");
-
-      return `<div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
-          <div class="text-[11px] uppercase tracking-wider text-zinc-500">Delivery</div>${pace}${hedgeHtml}</div>`;
+        ? `<p class="ui-small" style="margin-top:10px"><b class="ui-accent">${social ? "Muletillas de relleno:" : "Restan autoridad:"}</b> ${hedges.map((h) => `<span class="ui-chip ui-chip-accent ui-badge" lang="en">${Util.esc(h.t)}${h.n > 1 ? ` ×${h.n}` : ""}</span>`).join(" ")}</p>`
+        : `<p class="ui-small ui-ok" style="margin-top:10px">${social ? "Sin muletillas de relleno: suena fluido." : "Sin muletillas ni atenuadores: suena seguro."}</p>`)
+        + (social ? `<p class="ui-xs" style="margin-top:6px">En una conversación informal, «I think» o «maybe» son naturales: aquí solo marcamos el relleno.</p>` : "");
+      return this.exBox("Delivery", `${pace}${hedgeHtml}`);
     },
 
     /* Tras un drill del Skills Lab: la siguiente zona sugerida, si queda alguna por hacer hoy. */
