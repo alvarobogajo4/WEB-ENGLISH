@@ -1776,7 +1776,6 @@
       document.body.classList.toggle("ui-has-tabs", !!tab);
       const legacy = this.LEGACY.includes(v);
       document.body.classList.toggle("ui-wide", legacy);
-      if (legacy) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
     },
 
     render() {
@@ -2085,7 +2084,7 @@
           ${Nube.on ? "" : `<p class="mt-1.5 text-xs text-zinc-300 leading-relaxed"><strong>Sin guardado automático, para usar el tutor del ordenador:</strong> pulsa «Exportar copia» → <em>Guardar en Archivos</em> → OneDrive → carpeta <strong>English20</strong>. Lo que el tutor prepare para ti aparecerá en esa misma carpeta: impórtalo con «Importar copia».</p>`}
           <p class="mt-1.5 text-xs text-zinc-400 leading-relaxed">Tu progreso y tu banco de palabras solo se guardan en este navegador. Exporta un archivo de vez en cuando (Safari puede borrar los datos de webs que no abres en 7 días) o para pasarlos a otro dispositivo.${Sync.on ? "" : " Con <code class=\"font-mono\">npm start</code> la app se sincroniza sola con Claude Code."}</p>
           <div class="mt-4 flex flex-wrap gap-3">
-            <button data-action="export" class="rounded-lg bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-900 hover:bg-white transition">Exportar copia (.json)</button>
+            <button data-action="export" class="rounded-lg bg-amber-400 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-amber-300 transition">Exportar copia (.json)</button>
             <button data-action="import" class="rounded-lg border border-zinc-700 px-4 py-2 text-xs font-semibold text-zinc-200 hover:border-zinc-500 transition">Importar copia</button>
             <input type="file" id="import-file" data-action="import-file" accept="application/json,.json" class="hidden">
           </div>
@@ -2175,7 +2174,7 @@
             </div>
           </div>
           <div class="mt-6 flex flex-wrap items-center gap-4">
-            <button data-action="start" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-50 px-6 py-3.5 text-sm font-semibold text-zinc-950 hover:bg-white active:scale-[.99] transition shadow-lg shadow-black/30">
+            <button data-action="start" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-semibold text-zinc-950 hover:bg-amber-300 active:scale-[.99] transition shadow-lg shadow-black/30">
               Empezar sesión de 20 min
             </button>
             <div class="flex items-center gap-2 text-xs text-zinc-500">Nivel ${levelSwitch}</div>
@@ -3363,7 +3362,7 @@ ${statsCard}
         <div class="max-w-2xl mx-auto flex items-center justify-end gap-4">
           <span id="footer-hint" class="text-xs text-zinc-500 shrink-0 empty:hidden">${hint}</span>
           <button id="primary-btn" data-action="${action}" ${enabled ? "" : "disabled"} class="w-full sm:w-auto rounded-xl px-6 py-3.5 text-sm font-semibold transition
-            ${enabled ? "bg-zinc-50 text-zinc-950 hover:bg-white active:scale-[.99]" : "bg-zinc-800 text-zinc-500 cursor-not-allowed"}">${label} ${enabled ? `<span class="hidden sm:inline font-mono text-[10px] text-zinc-500 ml-1">↵</span>` : ""}</button>
+            ${enabled ? "bg-amber-400 text-zinc-950 hover:bg-amber-300 active:scale-[.99]" : "bg-zinc-800 text-zinc-500 cursor-not-allowed"}">${label} ${enabled ? `<span class="hidden sm:inline font-mono text-[10px] text-zinc-500 ml-1">↵</span>` : ""}</button>
         </div></div>`;
     },
 
@@ -3439,7 +3438,7 @@ ${statsCard}
       const minW = ROUND_MIN_WORDS[(c.round || 1) - 1] || 10;
       const ok = words >= minW;
       btn.disabled = !ok;
-      btn.className = `w-full sm:w-auto rounded-xl px-6 py-3.5 text-sm font-semibold transition ${ok ? "bg-zinc-50 text-zinc-950 hover:bg-white active:scale-[.99]" : "bg-zinc-800 text-zinc-500 cursor-not-allowed"}`;
+      btn.className = `w-full sm:w-auto rounded-xl px-6 py-3.5 text-sm font-semibold transition ${ok ? "bg-amber-400 text-zinc-950 hover:bg-amber-300 active:scale-[.99]" : "bg-zinc-800 text-zinc-500 cursor-not-allowed"}`;
       hint.textContent = ok ? "" : `${words}/${minW} palabras mínimo`;
     },
 
@@ -3664,7 +3663,7 @@ ${statsCard}
           <p class="text-xs text-zinc-500 mb-2">Volverán a aparecer en tus próximas sesiones.</p>
           <ul>${misses}</ul>
         </div>
-        <button data-action="home" class="w-full rounded-xl bg-zinc-50 px-6 py-3.5 text-sm font-semibold text-zinc-950 hover:bg-white transition">Volver al panel</button>
+        <button data-action="home" class="w-full rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-semibold text-zinc-950 hover:bg-amber-300 transition">Volver al panel</button>
       </section>`;
     }
   };
