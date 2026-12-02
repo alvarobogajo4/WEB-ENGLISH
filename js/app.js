@@ -298,7 +298,7 @@
       if (useCloud && remote) this.adopt(remote); else this.push();
       this.refresh();
     },
-    refresh() { if (App.view === "home") Views.render(); }
+    refresh() { if (["home", "github"].includes(App.view)) Views.render(); }
   };
 
   /* ---------------------------------------------------------------- Cuenta */
@@ -1765,7 +1765,7 @@
     /* Vistas con barra de pestañas y vistas antiguas (Tailwind, en oscuro hasta rediseñarlas). */
     TABS: { home: "home", practicar: "practicar", progreso: "progreso", perfil: "perfil",
       nivel: "progreso", errores: "progreso", banco: "progreso", estadisticas: "progreso", parati: "practicar", github: "perfil" },
-    LEGACY: ["session", "summary", "antiguo", "nivel", "errores", "banco", "estadisticas", "parati", "github"],
+    LEGACY: ["session", "summary", "antiguo"],
     chrome(v) {
       const tab = this.TABS[v];
       const bar = document.getElementById("tabbar");
@@ -2465,20 +2465,185 @@ ${statsCard}
       parati: ["practicar", "Practicar"], github: ["perfil", "Perfil"]
     },
     subpage(v) {
-      const [backView, backLabel] = this.SUBPAGES[v], P = this.legacyParts();
-      const body = {
-        nivel: P.levelCard,
-        errores: P.errorsCard,
-        banco: P.bankCard,
-        estadisticas: `${P.statsCard}<div class="mt-6">${P.domainCard}</div>`,
-        parati: (this.tutorCard() || `<p class="text-sm text-zinc-400">Aún no hay plan del día. En el ordenador, escribe /plan-del-dia en Claude Code: preparará consejos y ejercicios sobre tus fallos, y aparecerán aquí.</p>`)
-          + (Store.state.personal.length ? `<button data-action="gym" data-zone="personal" class="mt-4 w-full rounded-xl bg-amber-400 px-4 py-3 text-sm font-semibold text-zinc-950 hover:bg-amber-300">Practicar «Para ti» · ${Util.plural(Store.state.personal.length, "ejercicio", "ejercicios")}</button>` : ""),
-        github: P.cloudCard
-      }[v];
-      return `<section class="space-y-5 fade-in max-w-2xl mx-auto">
-        <button data-action="tab-go" data-view="${backView}" class="text-sm text-zinc-400 hover:text-zinc-100">← ${backLabel}</button>
-        ${body}
+      const [backView, backLabel] = this.SUBPAGES[v];
+      const r = { nivel: () => this.uiNivel(), errores: () => this.uiErrores(), banco: () => this.uiBanco(),
+        estadisticas: () => this.uiEstadisticas(), parati: () => this.uiParati(), github: () => this.uiGithub() }[v]();
+      return `<section class="ui-screen fade-in">
+        <button class="ui-btn ui-btn-ghost ui-back" data-action="tab-go" data-view="${backView}">‹ ${backLabel}</button>
+        <h1 class="ui-h1">${r.title}</h1>${r.sub ? `<p class="ui-muted ui-small">${r.sub}</p>` : ""}
+        ${r.body}
       </section>`;
+    },
+
+    /* ---- Subpáginas en el estilo nuevo (los datos salen de las mismas funciones que antes) ---- */
+    uiTone(level) {
+      const p = C.Nivel.toScore(level) || 0;
+      return p >= 175 ? "ui-ok" : p >= 165 ? "" : p >= 155 ? "ui-accent" : "ui-ko";
+    },
+    uiTrend(now, before, higherBetter = true, unit = "") {
+      if (now === null || before === null || before === undefined) return "";
+      const d = now - before, rel = before ? Math.abs(d) / Math.abs(before) : Math.abs(d);
+      if (rel < 0.05) return `<span class="ui-xs">= vs antes</span>`;
+      return `<span class="ui-xs ${(d > 0) === higherBetter ? "ui-ok" : "ui-ko"}">${d > 0 ? "↑" : "↓"} ${Math.abs(Math.round(d))}${unit} vs antes</span>`;
+    },
+    uiBar(p, tone = "") {
+      return `<span class="ui-bar"><span class="${tone}" style="width:${p === null ? 0 : p}%"></span></span>`;
+    },
+    uiPctTone(p) { return p === null ? "" : p >= 80 ? "ui-ok" : p >= 60 ? "ui-accent" : "ui-ko"; },
+    uiStars(n) {
+      if (n === null || n === undefined) return `<span class="ui-xs">sin datos</span>`;
+      return `<span class="ui-stars" role="img" aria-label="${n} de 5 estrellas">${"★".repeat(n)}<i>${"★".repeat(5 - n)}</i></span>`;
+    },
+
+    uiNivel() {
+      const N = C.Nivel, h = Store.state.nivel, today = Util.today(), last = h[h.length - 1];
+      const ind = Stats.levelIndicators(), f = ind.fluidez;
+      const fmt = (v, d = 0) => (v === null || v === undefined ? "—" : (Math.round(v * 10 ** d) / 10 ** d).toString());
+      const row = (label, value, extra = "") => `<div class="ui-item ui-kv"><span class="ui-body">${label}${extra ? `<span class="ui-xs">${extra}</span>` : ""}</span><b>${value}</b></div>`;
+      const indicators = `<h2 class="ui-h2">Indicadores continuos${last ? " desde el chequeo" : ""}</h2>
+        <div class="ui-list">
+          ${row("Rango · chunks activos", f ? `${f.activos} <span class="ui-xs">+ ${f.enUso} en uso</span>` : "—", f ? "" : "con /fluidez-activa")}
+          ${row("Rango · usos espontáneos", f ? `${f.espontaneoPct} %` : "—")}
+          ${row("Fluidez · ritmo al hablar", ind.wpm.now === null ? "—" : `${fmt(ind.wpm.now)} wpm`, ind.wpm.now === null ? "responde hablando en los retos" : this.uiTrend(ind.wpm.now, ind.wpm.before, true))}
+          ${row("Fluidez · muletillas por minuto", fmt(ind.fillers.now, 1), this.uiTrend(ind.fillers.now, ind.fillers.before, false))}
+          ${row("Corrección · patrones de error activos", `${ind.errors.active}`, ind.errors.critical ? `<span class="ui-ko">${Util.plural(ind.errors.critical, "crítico", "críticos")}</span>` : "")}
+          ${row("Interacción (valoración del tutor)", f && f.criterios.interaccion ? `${fmt(f.criterios.interaccion, 1)}/5` : "—")}
+          ${row("Adaptación (valoración del tutor)", f && f.criterios.adaptacion ? `${fmt(f.criterios.adaptacion, 1)}/5` : "—")}
+          ${row("Comprensión · listening", ind.listening.now === null ? "—" : `${fmt(ind.listening.now)} %`, this.uiTrend(ind.listening.now, ind.listening.before, true, " pts"))}
+        </div>
+        <p class="ui-xs ui-gap" style="padding:0 4px">Son tendencias, no un nivel: el nivel solo lo da el chequeo mensual.</p>`;
+      if (!last) return { title: "Tu nivel de expresión", sub: "Escala MCER · Cambridge", body: `
+        <div class="ui-card ui-gap ui-stack"><p class="ui-item-title">Aún no tienes tu punto de partida</p>
+          <p class="ui-small ui-muted">En el ordenador, abre Claude Code en la carpeta del proyecto y escribe <code>/chequeo-nivel</code> (unos 25 minutos, mejor respondiendo en voz alta con Win + H). Si tienes la cuenta, el resultado llega solo; si no, importa el archivo <code>nivel-para-app-….json</code> desde Perfil → Copia de seguridad.</p></div>
+        ${indicators}` };
+
+      const age = Util.daysBetween(last.fecha, today), tr = N.trend(h);
+      const lo = 140, hi = 200, pos = (p) => `${Math.min(100, Math.max(0, ((p - lo) / (hi - lo)) * 100))}%`;
+      const ticks = ["B1", "B1+", "B2", "B2+", "C1", "C1+"].map((l) => `<span style="left:${pos(N.toScore(l))}">${l}</span>`).join("");
+      const dots = h.slice(0, -1).map((e) => `<i class="ui-scale-old" style="left:${pos(e.global.puntos)}" title="${e.fecha}: ${e.global.nivel}"></i>`).join("");
+      const crit = Object.entries(N.CRITERIA).map(([k, label]) => {
+        const lv = last.criterios[k].nivel, d = tr ? tr.criterios[k] : null, focus = last.foco.criterio === k;
+        return `<div class="ui-tile${focus ? " is-focus" : ""}" title="${Util.esc(last.criterios[k].evidencia)}"><span class="ui-xs">${label}${focus ? " · foco" : ""}</span>
+          <b class="${this.uiTone(lv)}">${lv}${d ? ` <span class="ui-small ${d > 0 ? "ui-ok" : "ui-ko"}">${d > 0 ? "↑" : "↓"}</span>` : ""}</b></div>`;
+      }).join("");
+      const map = N.situationMap(h);
+      const sits = Object.entries(N.SITUATIONS).map(([k, label]) => {
+        const x = map[k];
+        return `<span class="ui-chip${x ? "" : " ui-chip-empty"}" ${x ? `title="Evaluado el ${x.fecha}"` : ""}>${label} <b class="${x ? this.uiTone(x.nivel) : ""}">${x ? x.nivel : "—"}</b></span>`;
+      }).join("");
+      const point = (p) => `<div class="ui-item" style="display:block"><span class="ui-item-title" style="font-weight:500">${Util.esc(p.texto)}</span>
+          ${p.evidencia ? `<span class="ui-xs" style="font-style:italic">“${Util.esc(p.evidencia)}”</span>` : ""}
+          ${p.accion ? `<span class="ui-small ui-muted" style="display:block;margin-top:4px">→ ${Util.esc(p.accion)}</span>` : ""}</div>`;
+      return { title: "Tu nivel de expresión", sub: `Chequeo del ${last.fecha} · ${age === 0 ? "hoy" : `hace ${Util.plural(age, "día", "días")}`}`, body: `
+        ${age >= 30 ? `<div class="ui-note ui-gap">Ha pasado un mes: toca chequeo con <code>/chequeo-nivel</code> en el ordenador.</div>` : ""}
+        <div class="ui-card ui-gap">
+          <div class="ui-row" style="align-items:baseline"><span class="ui-big ${this.uiTone(last.global.nivel)}">${last.global.nivel}</span><span class="ui-small ui-muted">${last.global.puntos} · escala Cambridge</span></div>
+          <p class="ui-xs">${tr ? `<span class="${tr.global > 0 ? "ui-ok" : tr.global < 0 ? "ui-ko" : ""}">${tr.global > 0 ? "↑ +" : tr.global < 0 ? "↓ " : "= "}${tr.global || ""}</span> desde el chequeo anterior · ` : "Punto de partida · "}margen ± medio nivel · objetivo <b class="ui-ok">${N.GOAL}</b></p>
+          <div class="ui-scale"><div class="ui-scale-track"><i class="ui-scale-goal" style="left:${pos(N.toScore(N.GOAL))}" title="Objetivo ${N.GOAL}"></i>${dots}<i class="ui-scale-now" style="left:${pos(last.global.puntos)}" title="Ahora: ${last.global.nivel}"></i></div><div class="ui-scale-ticks">${ticks}</div></div>
+          <div class="ui-note">Foco hasta el próximo chequeo: <b>${N.CRITERIA[last.foco.criterio]}</b>${last.foco.situacion ? ` en <b>${N.SITUATIONS[last.foco.situacion]}</b>` : ""}. /fluidez-activa lo trabaja automáticamente.</div>
+        </div>
+        <h2 class="ui-h2">Por criterio</h2><div class="ui-tiles">${crit}</div>
+        <h2 class="ui-h2">Mapa de situaciones</h2><div class="ui-chips">${sits}</div>
+        ${last.fuertes.length ? `<h2 class="ui-h2 ui-ok">Puntos fuertes</h2><div class="ui-list">${last.fuertes.map(point).join("")}</div>` : ""}
+        ${last.debiles.length ? `<h2 class="ui-h2 ui-accent">A mejorar</h2><div class="ui-list">${last.debiles.map(point).join("")}</div>` : ""}
+        ${indicators}` };
+    },
+
+    uiErrores() {
+      const recurring = Stats.recurringErrors(), n = recurring.length ? Session.errorQueueSize() : 0;
+      const chip = { critical: "ui-chip-ko", emerging: "ui-chip-accent", resolved: "ui-chip-ok" };
+      const rows = recurring.map(({ p, status, active }) => {
+        const ex = p.examples[0], st = ERROR_STATUS[status];
+        return `<div class="ui-item" style="display:block"><span class="ui-row ui-between" style="align-items:flex-start"><span class="ui-item-title">${Util.esc(p.label)}</span>${st ? `<span class="ui-chip ui-badge ${chip[status]}">${st.label}</span>` : ""}</span>
+          <span class="ui-xs">${Util.plural(active, "fallo", "fallos")} en ${C.Errors.WINDOW} días</span>
+          ${ex && ex.expected ? `<span class="ui-small" style="display:block;margin-top:6px"><s class="ui-ko">${Util.esc(ex.given)}</s> → <b>${Util.esc(ex.expected)}</b></span>` : ""}</div>`;
+      }).join("");
+      return { title: "Errores recurrentes", sub: "2–3 fallos = emergente · 4 o más = crítico", body: recurring.length ? `
+        ${n ? `<button class="ui-btn ui-btn-primary ui-gap" data-action="drill-errors">Repasar mis errores · ${Util.plural(n, "ejercicio", "ejercicios")}</button>` : ""}
+        <div class="ui-list ui-gap">${rows}</div>
+        <p class="ui-xs ui-gap" style="padding:0 4px">La sesión de cada día ya da prioridad a estos patrones. Uno queda superado con 3 aciertos seguidos, el último en un día posterior al último fallo.</p>`
+        : `<div class="ui-card ui-gap"><p class="ui-small ui-muted">Ahora no hay ninguno. Cuando falles dos veces el mismo tipo de error (un falso amigo, una regla, una función de conversación), aparecerá aquí con tu respuesta y la correcta.</p></div>` };
+    },
+
+    uiBanco() {
+      const words = Store.state.custom.slice().reverse(), due = SRS.dueCustomCount();
+      const list = words.map((w) => `<div class="ui-item"><span class="ui-body"><span class="ui-item-title" lang="en">${Util.esc(w.en)}</span><span class="ui-xs">${Util.esc(w.es)}${C.SRS.isMastered(Store.state.items[w.id]) ? ` · <span class="ui-ok">dominada</span>` : ""}</span>
+          ${w.example ? `<span class="ui-xs" style="font-style:italic" lang="en">${Util.esc(w.example)}</span>` : ""}</span>
+          <button class="ui-btn ui-btn-ghost" style="color:var(--ui-text-3)" data-action="del-word" data-id="${w.id}" aria-label="Eliminar ${Util.esc(w.en)}">✕</button></div>`).join("");
+      return { title: "Banco de palabras", sub: `${Util.plural(words.length, "palabra", "palabras")}${due ? ` · ${due} para repasar hoy` : ""}. Entran en tus repasos cuando toca.`, body: `
+        <form id="word-form" class="ui-card ui-gap ui-stack" autocomplete="off">
+          <div><label class="ui-label" for="w-en">En inglés</label><input id="w-en" class="ui-field" required maxlength="80" lang="en" placeholder="pick your brain"></div>
+          <div><label class="ui-label" for="w-es">Significado</label><input id="w-es" class="ui-field" required maxlength="80" placeholder="consultar ideas"></div>
+          <div><label class="ui-label" for="w-ex">Ejemplo (opcional)</label><input id="w-ex" class="ui-field" maxlength="160" lang="en" placeholder="Can I pick your brain about…?"></div>
+          <button type="submit" class="ui-btn ui-btn-primary">Añadir</button>
+          <p id="word-msg" class="ui-small ui-ok" aria-live="polite"></p>
+        </form>
+        ${words.length ? `<div class="ui-list ui-gap">${list}</div>` : `<p class="ui-small ui-muted ui-gap" style="padding:0 4px">Cuando oigas en una clase o reunión algo que no conoces, apúntalo aquí y entrará en tus repasos.</p>`}` };
+    },
+
+    uiEstadisticas() {
+      const ag = Stats.aggregate(), weak = Stats.weakestDomain(ag.byDomain), recent = Store.state.sessions.slice(-14);
+      const blocks = BLOCK_ORDER.map((k) => {
+        const m = D.BLOCK_META[k], b = ag.byBlock[k], p = Util.pct(b.ok, b.total);
+        return `<div class="ui-item" style="display:block"><span class="ui-row ui-between"><span class="ui-item-title">${m.title}</span><b class="ui-small">${p === null ? "—" : p + " %"}</b></span>
+          <span class="ui-row ui-between ui-xs" style="margin:2px 0 6px">${this.uiStars(b.stars)}<span>${b.mastered}/${b.size} dominados</span></span>${this.uiBar(p, this.uiPctTone(p))}</div>`;
+      }).join("");
+      const cells = Object.entries(D.DOMAINS).map(([k, d]) => {
+        const v = ag.byDomain[k], p = Util.pct(v.ok, v.total);
+        return `<div class="ui-tile"><span class="ui-xs">${d.es}</span><b class="${this.uiPctTone(p)}">${p === null ? "—" : p + " %"}</b></div>`;
+      }).join("");
+      const spark = recent.map((x) => { const p = Stats.sessionPct(x) || 0; return `<i title="${x.date}: ${p} %" style="height:${Math.max(6, p)}%"></i>`; }).join("");
+      return { title: "Sesión hablada", sub: `Estadísticas de la sesión de 20 min · ${Util.plural(Store.state.sessions.length, "sesión", "sesiones")}`, body: `
+        <h2 class="ui-h2">Precisión por bloque</h2><div class="ui-list">${blocks}</div>
+        <h2 class="ui-h2">Contenido dominado</h2>
+        <div class="ui-card"><div class="ui-row" style="align-items:baseline;gap:8px"><span class="ui-big">${ag.mastered}</span><span class="ui-small ui-muted">de ${ag.totalItems} ejercicios</span></div>
+          <div style="margin:8px 0 10px">${this.uiBar(Util.pct(ag.mastered, ag.totalItems), "ui-ok")}</div>
+          <p class="ui-xs">Un ejercicio está dominado cuando lo aciertas en 3 repasos espaciados seguidos. Cada acierto aleja el siguiente repaso (1, 6, 15, 38 días…); un fallo lo devuelve al principio.</p>
+          ${recent.length ? `<p class="ui-xs" style="margin-top:12px">Últimas sesiones · % de acierto</p><div class="ui-spark">${spark}</div>` : ""}</div>
+        <h2 class="ui-h2">Precisión por ámbito</h2>
+        ${weak ? `<div class="ui-note ui-note-ko" style="margin-bottom:8px">Punto débil: <b>${D.DOMAINS[weak.key].es}</b></div>` : ""}
+        <div class="ui-tiles">${cells}</div>` };
+    },
+
+    uiParati() {
+      const p = Store.state.plan, n = Store.state.personal.length;
+      const old = p ? Util.daysBetween(p.fecha, Util.today()) : 0;
+      const tips = p ? p.tips.map((t) => `<div class="ui-item" style="display:block"><span class="ui-item-title">${Util.esc(t.titulo)}</span>
+          <span class="ui-small ui-muted" style="display:block;margin-top:2px">${Util.esc(t.texto)}</span>
+          ${t.ejemplo ? `<span class="ui-small ui-accent" style="display:block;margin-top:4px;font-style:italic" lang="en">“${Util.esc(t.ejemplo)}”</span>` : ""}</div>`).join("") : "";
+      const topics = p ? p.topics.slice(0, 3).map((t) => `<div class="ui-item" style="display:block"><span class="ui-item-title">${Util.esc(t.pregunta)}</span><span class="ui-xs">${Util.esc(t.tema)}</span>
+          ${t.chunks.length ? `<span class="ui-chips" style="margin-top:8px">${t.chunks.map((c) => `<span class="ui-chip ui-chip-ok ui-badge" lang="en">${Util.esc(c)}</span>`).join("")}</span>` : ""}</div>`).join("") : "";
+      return { title: "Para ti", sub: p ? `${old === 0 ? "Plan de hoy" : `Plan de hace ${Util.plural(old, "día", "días")}`} · de /plan-del-dia` : "De tu tutor del ordenador", body: `
+        ${p && old > 3 ? `<div class="ui-note ui-gap">Este plan tiene unos días: prepara uno nuevo con /plan-del-dia.</div>` : ""}
+        ${n ? `<button class="ui-btn ui-btn-primary ui-gap" data-action="gym" data-zone="personal">Practicar · ${Util.plural(n, "ejercicio", "ejercicios")}</button>` : ""}
+        ${tips ? `<h2 class="ui-h2">Consejos</h2><div class="ui-list">${tips}</div>` : ""}
+        ${topics ? `<h2 class="ui-h2">Para hablar por tu cuenta</h2><div class="ui-list">${topics}</div>` : ""}
+        ${!tips && !topics && !n ? `<div class="ui-card ui-gap"><p class="ui-small ui-muted">Aún no hay plan. En el ordenador, escribe /plan-del-dia en Claude Code: preparará consejos y ejercicios sobre tus fallos y aparecerán aquí.</p></div>` : ""}` };
+    },
+
+    uiGithub() {
+      const ago = (t) => { if (!t) return "nunca"; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "ahora mismo" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
+      if (Nube.on) return { title: "Copia en GitHub", sub: "Opcional · la usaba el tutor del ordenador antes de la cuenta", body: `
+        <div class="ui-card ui-gap ui-stack">
+          <p class="ui-small ${Nube.error ? "ui-ko" : "ui-ok"}">● ${Nube.error ? Util.esc(Nube.error) : `Guardado ${ago(Nube.cfg.lastSyncAt)}`}</p>
+          ${Nube.conflict ? `<div class="ui-note ui-stack" role="alert"><p>Has practicado en <b>dos dispositivos</b> sin que se sincronizaran. ¿Con qué progreso te quedas?</p>
+            <p class="ui-xs">Nube: ${Util.plural((Nube.conflict.state.sessions || []).length, "sesión", "sesiones")} · Este dispositivo: ${Util.plural(Store.state.sessions.length, "sesión", "sesiones")}</p>
+            <div class="ui-row" style="flex-wrap:wrap;gap:8px"><button class="ui-btn ui-btn-primary ui-btn-small" data-action="cloud-use-remote">Usar el de la nube</button><button class="ui-btn ui-btn-secondary ui-btn-small" data-action="cloud-use-local">Usar el de este dispositivo</button></div></div>` : ""}
+          <p class="ui-small ui-muted">Tu progreso se guarda también en un gist privado de tu GitHub. Con la cuenta de la app ya no hace falta, pero puedes mantenerlo.</p>
+          <div class="ui-row" style="flex-wrap:wrap;gap:8px"><button class="ui-btn ui-btn-secondary ui-btn-small" data-action="cloud-sync">⟳ Sincronizar ahora</button><button class="ui-btn ui-btn-ghost ui-btn-small ui-ko" style="color:var(--ui-ko)" data-action="cloud-off">Desconectar este dispositivo</button></div>
+        </div>` };
+      return { title: "Copia en GitHub", sub: "Opcional · tu cuenta de la app ya guarda tu progreso y el tutor lo lee", body: `
+        <div class="ui-card ui-gap ui-stack">
+          <p class="ui-small ui-muted">Guarda además una copia en un gist privado de tu GitHub. Solo hace falta una vez:</p>
+          <ol class="ui-steps-list">
+            <li><a class="ui-accent" href="${Nube.TOKEN_URL}" target="_blank" rel="noopener">Abre esta página de GitHub</a> (inicia sesión si te lo pide).</li>
+            <li>En «Expiration» elige <b>No expiration</b>, baja hasta abajo y pulsa <b>Generate token</b>.</li>
+            <li>Copia la llave (empieza por <code>ghp_</code>), pégala aquí y pulsa Conectar.</li>
+          </ol>
+          <input id="cloud-token" class="ui-field" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…">
+          <button class="ui-btn ui-btn-primary" data-action="cloud-connect">Conectar</button>
+          <p id="cloud-msg" class="ui-xs">La llave solo permite guardar notas privadas en tu GitHub y se queda en este dispositivo.</p>
+        </div>` };
     },
 
     /* Tarjeta principal: la sesión de 30 minutos, la racha y lo de esta semana. */
@@ -3886,10 +4051,10 @@ ${statsCard}
           case "export": this.exportProgress(); break;
           case "cloud-connect": {
             const inp = document.getElementById("cloud-token"), msg = document.getElementById("cloud-msg");
-            if (msg) { msg.className = "text-xs text-zinc-400"; msg.textContent = "Conectando…"; }
+            if (msg) { msg.className = "ui-xs"; msg.textContent = "Conectando…"; }
             Nube.connect(inp ? inp.value : "").then(() => this.go(this.back())).catch((err) => {
               const m = document.getElementById("cloud-msg");
-              if (m) { m.className = "text-xs text-rose-300"; m.textContent = err.message || "No se pudo conectar."; }
+              if (m) { m.className = "ui-small ui-ko"; m.textContent = err.message || "No se pudo conectar."; }
             });
             break;
           }

@@ -127,3 +127,32 @@ button.ui-item:active, a.ui-item:active { background: var(--ui-surface-2); }
 
 /* Descripciones bajo el título de una fila: en su propia línea, con interlineado compacto. */
 .ui-body .ui-xs { display: block; line-height: 1.35; margin-top: 2px; }
+
+/* Subpáginas de Progreso, Practicar y Perfil */
+.ui-back { margin: -6px 0 2px -4px; font-size: 16px; }
+.ui-big { font-size: 44px; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; }
+.ui-kv b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.ui-bar { display: block; height: 6px; border-radius: 6px; background: var(--ui-surface-2); overflow: hidden; }
+.ui-bar > span { display: block; height: 100%; border-radius: 6px; background: var(--ui-text-3); }
+.ui-bar > .ui-ok { background: var(--ui-ok); } .ui-bar > .ui-accent { background: var(--ui-accent); } .ui-bar > .ui-ko { background: var(--ui-ko); }
+.ui-stars { color: var(--ui-accent); letter-spacing: 1px; } .ui-stars i { font-style: normal; color: var(--ui-line); }
+.ui-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.ui-tile { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.ui-tile .ui-xs { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-tile b { display: block; font-size: 22px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.ui-tile.is-focus { border-color: var(--ui-accent); background: var(--ui-accent-bg); }
+.ui-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ui-chip-empty { background: none; border: 1px dashed var(--ui-line); color: var(--ui-text-3); }
+.ui-chip-ok { background: var(--ui-ok-bg); color: var(--ui-ok); } .ui-chip-ko { background: var(--ui-ko-bg); color: var(--ui-ko); }
+.ui-scale { margin: 18px 0 16px; }
+.ui-scale-track { position: relative; height: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--ui-ko-bg), var(--ui-accent-bg) 50%, var(--ui-ok-bg)); border: 1px solid var(--ui-line); }
+.ui-scale-track i { position: absolute; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; }
+.ui-scale-old { width: 8px; height: 8px; background: var(--ui-text-3); }
+.ui-scale-now { width: 18px; height: 18px; background: var(--ui-accent); border: 3px solid var(--ui-surface); box-shadow: 0 0 0 1px var(--ui-accent); }
+.ui-scale-track .ui-scale-goal { width: 0; height: 20px; border-radius: 0; border-left: 2px dashed var(--ui-ok); }
+.ui-scale-ticks { position: relative; height: 16px; margin-top: 6px; }
+.ui-scale-ticks span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--ui-text-3); }
+.ui-spark { display: flex; align-items: flex-end; gap: 4px; height: 64px; margin-top: 6px; }
+.ui-spark i { flex: 1; max-width: 22px; border-radius: 4px; background: var(--ui-accent); opacity: .8; }
+.ui-steps-list { margin: 0; padding-left: 20px; font-size: 15px; } .ui-steps-list li + li { margin-top: 6px; }
+.ui-screen code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--ui-surface-2); border-radius: 6px; padding: 1px 5px; }
