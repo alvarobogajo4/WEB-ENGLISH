@@ -555,19 +555,19 @@ window.E20_DATA = {
         meaningEs: "Abordar (un problema)",
         example: "The new policy addresses the main concerns raised by staff." },
 
-      { id: "B2-023", domain: "strategy", type: "collocation", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/hard-look"}],
+      { id: "B2-023", domain: "strategy", type: "collocation", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/take-a-long-hard-look-at"}],
         sentence: "We need to ___ a hard look at our pricing model.",
         answer: "take", options: ["take", "make", "do", "give"],
         meaningEs: "Analizar algo a fondo y con honestidad",
         example: "It's time to take a hard look at our cost base." },
 
-      { id: "B2-024", domain: "stakeholders", type: "idiom", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/set-the-record-straight", "level": "C1"}],
+      { id: "B2-024", domain: "stakeholders", type: "idiom", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/set-put-the-record-straight", "level": "C1"}],
         sentence: "Let me ___ the record straight on the budget figures.",
         answer: "set", options: ["set", "get", "make", "leave"],
         meaningEs: "Aclarar las cosas, deshacer un malentendido",
         example: "I want to set the record straight: no jobs are at risk." },
 
-      { id: "B2-025", domain: "leadership", type: "idiom", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/get-the-ball-rolling"}],
+      { id: "B2-025", domain: "leadership", type: "idiom", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/get-start-the-ball-rolling"}],
         sentence: "Let's ___ the ball rolling on the hiring plan this week.",
         answer: "get", options: ["get", "put", "make", "take"],
         meaningEs: "Poner algo en marcha",

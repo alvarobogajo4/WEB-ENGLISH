@@ -12,7 +12,7 @@
 ## Fuentes y método
 
 - **[Cambridge Dictionary](https://dictionary.cambridge.org/)**: la entrada de la expresión clave de cada respuesta (*take the plunge*, *park a topic*, *where someone is coming from*…), con el nivel MCER de la acepción cuando Cambridge lo da, y sus marcas de registro y región.
-- **[English Grammar Today](https://dictionary.cambridge.org/grammar/british-grammar/)** para las reglas de las notas (*At the end or in the end?*, *Travel, trip or journey?*, *Worth*, posición del adverbio…).
+- **[English Grammar Today](https://dictionary.cambridge.org/grammar/british-grammar/)** para las reglas de las notas (*Finally, at last, lastly or in the end?*, *Travel, trip or journey?*, *Worth*, posición del adverbio…).
 - **[Oxford Learner's Dictionaries](https://www.oxfordlearnersdictionaries.com/)** para las marcas de región que Cambridge no da: *reckon* (British English, informal), *barbie* (Australian English) y *be down to* (= *to be caused by*).
 - Las fuentes están en `js/content/fuentes-04.js`. La app las muestra al corregir.
 

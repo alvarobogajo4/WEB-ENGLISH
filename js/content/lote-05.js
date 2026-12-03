@@ -185,7 +185,7 @@ window.E20_DATA.addBatch("lote-05", {
       example: "Our summer plans are still up in the air.",
       task: { ask: "Explica que algo no está decidido.", prompt: "No sabes todavía si vas a viajar en agosto.", uses: ["up in the air"], model: "My plans for August are still up in the air." } },
 
-    { id: "ID-008", domain: "strategy", register: "work", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/back-burner"}],
+    { id: "ID-008", domain: "strategy", register: "work", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/on-the-back-burner"}],
       sentence: "With the budget cuts, the new portal has been put ___.",
       answer: "on the back burner", options: ["on the back burner", "on the back fire", "in the back oven", "on the cold burner"],
       meaningEs: "Aparcado, con baja prioridad.",
@@ -199,7 +199,7 @@ window.E20_DATA.addBatch("lote-05", {
       example: "She hit the ground running in her new role.",
       task: { ask: "Describe a una nueva compañera que rindió desde el primer día.", prompt: "La nueva analista fue productiva desde la primera semana.", uses: ["hit the ground running"], model: "Our new analyst really hit the ground running." } },
 
-    { id: "ID-010", domain: "meetings", register: "work", level: "b2", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/get-the-ball-rolling"}],
+    { id: "ID-010", domain: "meetings", register: "work", level: "b2", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/get-start-the-ball-rolling"}],
       sentence: "Shall I ___ with a quick update from my side?",
       answer: "get the ball rolling", options: ["get the ball rolling", "get the ball running", "start the ball", "roll the ball on"],
       meaningEs: "Empezar algo, dar el primer paso.",
@@ -220,7 +220,7 @@ window.E20_DATA.addBatch("lote-05", {
       example: "Thanks for going the extra mile on this.",
       task: { ask: "Agradece a alguien que se ha esforzado más de lo necesario.", prompt: "Un compañero se quedó hasta tarde para ayudarte.", uses: ["go the extra mile", "going the extra mile", "went the extra mile"], model: "Thanks so much for going the extra mile last night." } },
 
-    { id: "ID-013", domain: "everyday", register: "any", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/bite-off-more-than-you-can-chew"}],
+    { id: "ID-013", domain: "everyday", register: "any", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/bite-off-more-than-can-chew"}],
       sentence: "I agreed to three projects at once — I think I've ___.",
       answer: "bitten off more than I can chew", options: ["bitten off more than I can chew", "eaten more than I can bite", "chewed more than I can bite", "taken more than I can eat"],
       meaningEs: "Comprometerse a más de lo que puedes hacer.",
@@ -262,7 +262,7 @@ window.E20_DATA.addBatch("lote-05", {
       example: "I'd like to sleep on it before I sign.",
       task: { ask: "Pide tiempo para pensarlo hasta mañana.", prompt: "Te ofrecen un cambio de puesto y quieres pensarlo.", uses: ["sleep on it"], model: "It sounds great, but I'd like to sleep on it." } },
 
-    { id: "ID-019", domain: "leadership", register: "work", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/the-elephant-in-the-room"}],
+    { id: "ID-019", domain: "leadership", register: "work", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/elephant-in-the-room"}],
       sentence: "Nobody wants to mention the budget, but it's ___.",
       answer: "the elephant in the room", options: ["the elephant in the room", "the lion in the room", "the elephant on the table", "the big animal in the room"],
       meaningEs: "El problema evidente del que nadie quiere hablar.",
@@ -283,7 +283,7 @@ window.E20_DATA.addBatch("lote-05", {
       example: "The survey results are real food for thought.",
       task: { ask: "Di que algo te ha hecho pensar.", prompt: "Comenta una charla que te ha hecho reflexionar.", uses: ["food for thought"], model: "That talk gave me a lot of food for thought." } },
 
-    { id: "ID-022", domain: "data", register: "presentation", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/the-tip-of-the-iceberg", "level": "C2"}],
+    { id: "ID-022", domain: "data", register: "presentation", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/tip-of-the-iceberg", "level": "C2"}],
       sentence: "These three complaints are just ___ — the real problem is much bigger.",
       answer: "the tip of the iceberg", options: ["the tip of the iceberg", "the top of the iceberg", "the point of the iceberg", "the end of the iceberg"],
       meaningEs: "La punta del iceberg.",
@@ -318,7 +318,7 @@ window.E20_DATA.addBatch("lote-05", {
       example: "As a rule of thumb, I reply to emails within a day.",
       task: { ask: "Da una regla general práctica.", prompt: "Explica tu regla para no tener reuniones de más de 30 minutos.", uses: ["rule of thumb"], model: "As a rule of thumb, I keep meetings under 30 minutes." } },
 
-    { id: "ID-027", domain: "people", register: "work", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/pull-your-weight", "level": "C2"}],
+    { id: "ID-027", domain: "people", register: "work", level: "c1", ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/pull-weight", "level": "C2"}],
       sentence: "Everyone in a small team needs to ___.",
       answer: "pull their weight", options: ["pull their weight", "lift their weight", "pull their load", "push their weight"],
       meaningEs: "Hacer la parte de trabajo que te corresponde.",

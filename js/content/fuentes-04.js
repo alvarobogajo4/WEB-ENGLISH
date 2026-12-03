@@ -16,7 +16,7 @@
     "CV-013": [CD("check-out", "C1"), CD("into", "B1")], "CV-014": [CD("barbie"), OX("barbie")], "CV-015": [CD("so-far", "B1")],
     "CV-016": [CD("frustrating", "C1")], "CV-017": [CD("used-to", "B1")], "CV-018": [CD("stuffed"), CD("mean")],
     "CV-019": [CD("fair-enough", "B2")], "CV-020": [CD("meet"), CD("chat", "A2")], "CV-021": [CD("shame", "A2"), CD("look-forward-to", "B1")],
-    "CV-022": [CG("adverbs-and-adverb-phrases-position", "Adverbs: position")], "CV-023": [CD("work-out"), CG("at-the-end-or-in-the-end", "At the end or in the end?")], "CV-024": [CG("present-perfect-simple-i-have-worked", "Present perfect simple")],
+    "CV-022": [CG("adverbs-and-adverb-phrases-position", "Adverbs: position")], "CV-023": [CD("work-out"), CD("in-the-end", "B1"), CD("end", "A1"), CG("at-the-end-or-in-the-end", "Finally, at last, lastly or in the end?")], "CV-024": [CG("present-perfect-simple-i-have-worked", "Present perfect simple")],
     "CV-025": [OX("down_1"), CD("tend")], "CV-026": [CD("recommend"), CD("highly", "B2")], "CV-027": [CD("tell-me-about-it"), CD("right", "A1")],
     "CV-028": [CD("flat-out"), CD("occupied")], "CV-029": [CD("nothing-like")], "CV-030": [CD("dine-out-on"), CD("story")],
     "CV-031": [CD("take-the-plunge", "C2")], "CV-032": [CD("get-into", "C1"), CD("give-a-go")], "CV-033": [CD("happen"), CG("travel-trip-or-journey", "Travel, trip or journey?")],

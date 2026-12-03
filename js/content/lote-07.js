@@ -47,7 +47,7 @@
         why: "Pasiva de futuro: will be + participio.", ref: [CG("passive-forms", "Passive forms")] },
       { id: "OC-012", domain: "people", focus: "auxiliary", level: "b2",
         sentence: "Not only ___ she finish early, but she also helped everyone else.", answer: "did", accepted: ["did"],
-        why: "Not only al principio de la frase lleva inversión con el auxiliar: Not only did she…", ref: [CD("not-only", "B2")] },
+        why: "Not only al principio de la frase lleva inversión con el auxiliar: Not only did she…", ref: [CD("not-only-but-also", "B2")] },
       { id: "OC-013", domain: "everyday", focus: "linker", level: "b2",
         sentence: "Take an umbrella ___ case it rains later.", answer: "in", accepted: ["in"],
         why: "In case = por si (precaución).", ref: [CG("in-case", "In case")] },

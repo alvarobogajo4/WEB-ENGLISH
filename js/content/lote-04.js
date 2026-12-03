@@ -46,7 +46,7 @@
         task: { ask: "Usa despite o in spite of (+ nombre o -ing).", prompt: "It rained all weekend. We had a great time.", uses: ["despite", "in spite of"], model: "Despite the rain, we had a great time at the weekend." } },
 
       { id: "CN-005", domain: "meetings", fn: "contrast", level: "c1",
-        ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/that-said"}, {"src": "Oxford Learner's", "url": "https://www.oxfordlearnersdictionaries.com/definition/english/say_1"}],
+        ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/having-said-that"}, {"src": "Oxford Learner's", "url": "https://www.oxfordlearnersdictionaries.com/definition/english/say_1"}],
         sentence: "I think the plan is solid. ___, I'd like to see the numbers before we commit.",
         answer: "That said", options: ["That said", "Instead", "Even though", "Whereas"],
         meaningEs: "That said / Having said that: «dicho esto». Matiza lo anterior sin contradecirlo. Muy natural hablando en reuniones.",
@@ -62,7 +62,7 @@
         task: { ask: "Explica la causa con because, since, as o due to.", prompt: "The meeting was moved. Half the team was travelling.", uses: CAUSE, model: "The meeting was moved because half the team was travelling." } },
 
       { id: "CN-007", domain: "data", fn: "result", level: "b2",
-        ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/as-a-result", "level": "B2"}],
+        ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/as-a-result-of", "level": "B2"}],
         sentence: "The source data changed format. ___, the dashboard showed wrong numbers for a week.",
         answer: "As a result", options: ["As a result", "Because of", "Due to", "Although"],
         meaningEs: "As a result / Consequently: consecuencia al inicio de frase, tras punto. Hablando es más natural «so».",
@@ -142,7 +142,7 @@
         task: { ask: "Une las dos ideas con «, which…» (lo cual).", prompt: "Two key people left in March. That delayed the whole project.", uses: ["which"], model: "Two key people left in March, which delayed the whole project." } },
 
       { id: "CN-017", domain: "strategy", fn: "addition", level: "b2",
-        ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/not-only", "level": "B2"}, {"src": "Oxford Learner's", "url": "https://www.oxfordlearnersdictionaries.com/definition/english/not"}],
+        ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/not-only-but-also", "level": "B2"}, {"src": "Oxford Learner's", "url": "https://www.oxfordlearnersdictionaries.com/definition/english/not"}],
         sentence: "___ does the tool save time, but it also reduces errors.",
         answer: "Not only", options: ["Not only", "Not just only", "Only not", "Not also"],
         meaningEs: "Not only + verbo auxiliar + sujeto (inversión) … but also. Enfático y elegante, ideal para presentaciones.",
@@ -328,7 +328,7 @@
         task: { ask: "Dilo con carry out.", prompt: "We did an engagement survey in October.", uses: ["carry out", "carried out"], model: "We carried out an engagement survey in October." } },
 
       { id: "PV-008", domain: "stakeholders", base: "reach", particle: "out to", level: "b2",
-        ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/reach-out"}, {"src": "Oxford Learner's", "url": "https://www.oxfordlearnersdictionaries.com/definition/english/reach-out"}],
+        ref: [{"src": "Cambridge Dictionary", "url": "https://dictionary.cambridge.org/dictionary/english/reach-out-to"}, {"src": "Oxford Learner's", "url": "https://www.oxfordlearnersdictionaries.com/definition/english/reach-out"}],
         sentence: "I'll ___ the US team and ask for their data.",
         answer: "reach out to", options: ["reach out to", "reach up to", "reach in to", "reach over"],
         meaningEs: "Contactar con alguien. Muy frecuente en correos de trabajo.",
