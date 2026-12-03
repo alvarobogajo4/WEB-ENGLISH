@@ -89,7 +89,7 @@ test("Use of English: la ortografía cuenta (responsability no vale); mayúscula
 });
 
 test("Texto completo (partes 2 y 3): 8 huecos en orden, con fuente; la tanda es un solo texto", () => {
-  assert.ok(D.BLOCKS.uoeTexts.length >= 2);
+  assert.ok(D.BLOCKS.uoeTexts.length >= 8);
   for (const t of D.BLOCKS.uoeTexts) {
     assert.equal(t.gaps.length, 8, t.id);
     assert.deepEqual([...t.text.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1])), [1, 2, 3, 4, 5, 6, 7, 8], t.id);

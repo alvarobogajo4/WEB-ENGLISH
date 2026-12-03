@@ -119,7 +119,7 @@
       h("p.eyebrow", `Bloque ${b.n} de ${(run.session.blocks || S.BLOCKS).length} · ${b.minutes} min`),
       h("h2", b.title),
       h("p.muted", b.subtitle),
-      cur.block !== "close" ? h("p.small.muted", `${n} pasos. Si se acaba el tiempo, el reloj se pone ámbar y sigue: no se corta nada.`) : null,
+      cur.block !== "close" ? h("p.small.muted", `${n === 1 ? "1 paso" : `${n} pasos`}. Si se acaba el tiempo, el reloj se pone ámbar y sigue: no se corta nada.`) : null,
       h("button.primary", { onclick: () => { run.blockStart = Date.now(); run.stepStart = Date.now(); frame(cur, RENDER[cur.type](cur)); } }, "Empezar el bloque")
     ]);
   }
