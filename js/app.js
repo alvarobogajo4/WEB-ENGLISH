@@ -3324,6 +3324,7 @@ ${statsCard}
           <div class="ui-card ui-ex ui-card-ok">
             <div class="ui-row ui-between"><p class="ui-eyebrow ui-ok">Respuesta modelo</p>${this.speakBtn(it.modelAnswer)}</div>
             <p class="ui-ex-text" lang="en">${this.highlight(it.modelAnswer, it.mustUse.map((u) => u.t))}</p>
+            ${this.refLine(it.ref)}
           </div>
           ${this.speechReview(c)}
           ${this.roundsVerdict(c)}

@@ -969,7 +969,7 @@ window.E20_DATA = {
         brief: "Propón a Mark automatizar el informe mensual de plantilla, que ahora os lleva dos días de trabajo manual.",
         mustUse: [ { t: "what if", m: "what if" }, { t: "save", m: "sav(e|es|ing)" }, { t: "I'd be happy to", m: "happy to" } ],
         framework: ["La idea", "El problema actual", "El beneficio", "Ofrécete a liderarlo"],
-        modelAnswer: "I've been thinking about the monthly headcount report. What if we automated it in Power BI? At the moment it takes us about two days of manual work every month, and there's always a risk of copy-paste errors. Automating it would save us roughly twenty days a year and give managers the data on day one. I'd be happy to build a first version if you think it's worth exploring.",
+        modelAnswer: "I've been thinking about the monthly headcount report. What if we automated it in Power BI? At the moment it takes us about two days of manual work every month, and there's always a risk of copy-paste errors. Automating it would save us more than twenty days a year and give managers the data on day one. I'd be happy to build a first version if you think it's worth exploring.",
         selfCheck: ["¿Planteaste la idea de forma clara al principio?", "¿Cuantificaste el beneficio?", "¿Te ofreciste a hacerlo?"] },
 
       { id: "B4-016", domain: "people", scenario: "presentation", level: "c1",

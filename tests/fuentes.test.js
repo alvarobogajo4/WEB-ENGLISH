@@ -256,3 +256,15 @@ test("Glosarios de los audios: ninguna marca de región sin respaldo", () => {
   // Las marcas que quedan llevan su fuente
   for (const it of D.BLOCKS.listening) if (it.glossary.some((g) => /\(AU|australian|\(UK|británico/i.test(g.es))) assert.ok(it.ref && it.ref.length, `${it.id}: marca de región sin fuente`);
 });
+
+/* ---------------------------------------------------------------- Retos de expresión (revisión de diciembre de 2026) */
+test("Retos: las expresiones que piden usar llevan su entrada de Cambridge", () => {
+  const sinFuente = ["B4-026", "B4-036"]; // solo piden frases libres (I'm part of, for example…)
+  for (const it of D.BLOCKS.challenges) {
+    if (sinFuente.includes(it.id)) continue;
+    assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
+    for (const r of it.ref) assert.match(r.url, /^https:\/\/dictionary\.cambridge\.org\/dictionary\/english\/[a-z-]+$/, it.id);
+  }
+  // Las cuentas de la respuesta modelo cuadran: 2 días al mes son ~24 al año
+  assert.doesNotMatch(D.BLOCKS.challenges.find((x) => x.id === "B4-015").modelAnswer, /roughly twenty days a year/);
+});
