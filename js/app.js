@@ -3186,6 +3186,7 @@ ${statsCard}
           ${!free && it.meaningEs ? `<p class="ui-small">${Util.esc(it.meaningEs)}</p>` : ""}
           ${it.why ? `<p class="ui-xs">Por qué te toca: ${Util.esc(it.why)}</p>` : ""}
           ${this.speakBtn(f && f.corrected && v !== "ok" ? f.corrected : t.model)}
+          ${this.refLine(it.ref)}
           ${v !== "ok" ? `<p class="ui-xs">Repite la versión buena en voz alta 2 veces: volverá en tus próximos repasos.</p>` : ""}
         </div>
         ${this.footer("Siguiente", true)}`;

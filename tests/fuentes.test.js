@@ -228,3 +228,22 @@ test("«Súbelo de registro»: fuentes y ninguna «versión casi buena» que en 
   assert.doesNotMatch(d("B1-011"), /\brevise\b/i, "revise = «consider again… to improve» (Cambridge, B2): es correcto");
   assert.doesNotMatch(d("B1-024"), /\bdue to\b/i, "due to introduce la causa correctamente");
 });
+
+/* ---------------------------------------------------------------- Transformaciones (revisión de diciembre de 2026) */
+test("Las 32 transformaciones llevan la regla de gramática de su fuente", () => {
+  for (const it of D.BLOCKS.transformations) {
+    assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
+    for (const r of it.ref) assert.match(r.url, /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com)\//, it.id);
+  }
+});
+
+test("Transformaciones: la clave aparece en todas las respuestas aceptadas y estas caben en 2–6 palabras", () => {
+  for (const it of D.BLOCKS.transformations) {
+    const key = it.task.key.toLowerCase();
+    for (const a of it.task.accepted) {
+      const words = a.toLowerCase().replace(/n't/g, " not").replace(/'(d|ve|s|re|ll|m)\b/g, " $1").split(/\s+/);
+      assert.ok(words.includes(key), `${it.id}: «${a}» no usa ${it.task.key}`);
+      assert.ok(words.length >= 2 && words.length <= 6, `${it.id}: «${a}» tiene ${words.length} palabras`);
+    }
+  }
+});
