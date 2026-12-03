@@ -106,6 +106,6 @@ window.E20_DATA.addBatch("lote-03", {
       situation: "Te preguntan si crees que la inteligencia artificial va a quitar trabajos. Quieres dar una opinión matizada.",
       answer: "It depends on the job, really. I reckon it'll change most jobs more than it'll replace them.",
       distractors: ["Yes, totally.", "It depends of the job. I think that it will change the jobs more than replace them."],
-      note: "'It depends on…, really' matiza sin evasivas. 'I reckon' = creo (muy australiano y británico). Recuerda: depend ON, no 'of'." }
+      note: "'It depends on…, really' matiza sin evasivas. 'I reckon' = creo (informal; Oxford lo marca como inglés británico). Recuerda: depend ON, no 'of'." }
   ]
 });

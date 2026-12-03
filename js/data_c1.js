@@ -1215,7 +1215,7 @@ window.E20_DATA = {
         distractors: ["We must automate the monthly headcount report.", "I've been thinking — what if we automatised the monthly headcount report?"],
         note: "'What if we…?' propone sin imponer. 'I've been thinking' muestra iniciativa." },
 
-      { id: "MM-021", domain: "meetings", fn: "check", level: "b2",
+      { id: "MM-021", domain: "meetings", fn: "check", level: "c1",
         situation: "No sabes si una tarea que han mencionado te toca a ti.",
         answer: "Just to clarify — is that something you'd like me to take on?",
         distractors: ["So this is my job now?", "Just to clarify — do you want that I take this on?"],
@@ -1225,7 +1225,7 @@ window.E20_DATA = {
         situation: "Quieres darle la razón a alguien, pero con un matiz.",
         answer: "That's a fair point, although the sample size is quite small.",
         distractors: ["True, but the sample is tiny, so it's meaningless.", "That's a fair point, although the sample is quite little."],
-        note: "'Tener razón' es 'be right', nunca 'have reason'. 'A fair point' reconoce el argumento antes del matiz." },
+        note: "'A fair point' reconoce el argumento antes del matiz. Una muestra pequeña es 'small' (a small sample, the sample size is small), no 'little'." },
 
       { id: "MM-023", domain: "people", fn: "present", level: "c1",
         situation: "Vas a abrir una presentación delante de 40 personas.",
@@ -1245,7 +1245,7 @@ window.E20_DATA = {
      * Small talk, mantener y reconducir la conversación, reaccionar, contar historias.
      * --------------------------------------------------------------------- */
     conversation: [
-      { id: "CV-001", domain: "social", fn: "smalltalk", level: "b2",
+      { id: "CV-001", domain: "social", fn: "smalltalk", level: "c1",
         situation: "Lunes por la mañana. Mark te pregunta qué tal el finde y quieres devolverle la pregunta con naturalidad.",
         answer: "Pretty good, thanks — quite relaxed, actually. How about yours? Did you get up to anything?",
         distractors: ["Good.", "Very well, thank you. And you, what did you do in the weekend?"],
@@ -1303,13 +1303,13 @@ window.E20_DATA = {
         situation: "En una cena, alguien te pregunta qué opinas del teletrabajo.",
         answer: "Honestly, I'm a big fan — as long as there's still some time in the office to connect with people.",
         distractors: ["It's good and bad. It depends.", "Sincerely, I'm very fan of it, if there is still some time in the office."],
-        note: "'I'm a big fan (of)' + matiz con 'as long as' (siempre que). 'Sincerely' solo cierra cartas; para 'sinceramente' di 'honestly' o 'to be honest'. Y 'a big fan', nunca 'very fan'." },
+        note: "'I'm a big fan (of)' + matiz con 'as long as' (siempre que). 'Sincerely' significa 'de verdad, sin fingir' (I sincerely hope…) y cierra cartas formales, pero no abre una opinión: para 'sinceramente, …' di 'honestly' o 'to be honest'. Y 'a big fan', nunca 'very fan'." },
 
       { id: "CV-011", domain: "ideas", fn: "disagree", level: "c1",
         situation: "Un amigo dice que la IA va a eliminar la mayoría de los empleos. No estás de acuerdo, pero sin crear tensión.",
         answer: "I'm not so sure, to be honest. I reckon it'll change most jobs rather than replace them.",
         distractors: ["That's ridiculous.", "I'm not so sure, to be honest. I believe it will change most of jobs more than replace them."],
-        note: "'I'm not so sure' discrepa con suavidad. 'I reckon' = creo (muy común en Australia y Reino Unido). 'Most jobs' sin 'of'; solo 'most of the jobs' con determinante." },
+        note: "'I'm not so sure' discrepa con suavidad. 'I reckon' = creo (informal; Oxford lo marca como inglés británico). 'Most jobs' sin 'of'; solo 'most of the jobs' con determinante." },
 
       { id: "CV-012", domain: "social", fn: "react", level: "c1",
         situation: "Jake te cuenta algo sorprendente: su equipo ya trabaja cuatro días a la semana.",
@@ -1317,7 +1317,7 @@ window.E20_DATA = {
         distractors: ["Ah, OK. Lucky you.", "No way! And how is it going this?"],
         note: "'No way!' expresa sorpresa. 'How's that working out?' = ¿qué tal os está funcionando? Es una pregunta de seguimiento muy natural." },
 
-      { id: "CV-013", domain: "everyday", fn: "recommend", level: "b2",
+      { id: "CV-013", domain: "everyday", fn: "recommend", level: "c1",
         situation: "Sarah viene a Madrid el mes que viene y te pide recomendaciones.",
         answer: "You should definitely check out the Retiro park — and if you're into food, try the Mercado de San Miguel.",
         distractors: ["Madrid has lots of things. Just google it.", "You must visit the Retiro park, and if you like eat, try the Mercado de San Miguel."],
@@ -1351,7 +1351,7 @@ window.E20_DATA = {
         situation: "Tomando algo, Mark dice 'I'm stuffed' y no lo entiendes.",
         answer: "Sorry, what do you mean by 'stuffed'?",
         distractors: ["Yes, yes, totally.", "Sorry, what means 'stuffed'?"],
-        note: "Preguntar es mejor que fingir que entiendes. ('Stuffed' = lleno de comer; en Australia también 'hecho polvo' o 'roto'.) Estructura: 'What do you mean by…?' / 'What does X mean?'." },
+        note: "Preguntar es mejor que fingir que entiendes. ('Stuffed' = lleno de comer, informal.) Estructura: 'What do you mean by…?' / 'What does X mean?'." },
 
       { id: "CV-019", domain: "ideas", fn: "topic", level: "c1",
         situation: "Alguien saca un tema de política que se está calentando y quieres reconducir la charla.",
@@ -1393,7 +1393,7 @@ window.E20_DATA = {
         situation: "Mark te pregunta por qué en España se cena tan tarde.",
         answer: "Ha, good question! It's partly down to our working hours — lunch is the big meal, so dinner tends to be around nine or ten.",
         distractors: ["Because we're Spanish!", "Good question! It's due to our horary — lunch is the big meal, so dinner tends to be around nine or ten."],
-        note: "'It's down to…' = se debe a… (muy británico y australiano). 'Tend to' generaliza sin sonar categórico. Horario laboral = working hours o schedule." },
+        note: "'It's down to…' = se debe a… (informal). 'Tend to' generaliza sin sonar categórico. Horario laboral = working hours o schedule." },
 
       { id: "CV-026", domain: "ideas", fn: "recommend", level: "b2",
         situation: "Te preguntan si has leído o visto algo interesante últimamente.",
@@ -1411,7 +1411,7 @@ window.E20_DATA = {
         situation: "Coincides en el ascensor con alguien de otro departamento a quien apenas conoces.",
         answer: "Busy day? It feels like everyone's flat out this week.",
         distractors: ["Do you like your job?", "Much work today? It seems that everyone is very occupied this week."],
-        note: "'Flat out' = a tope, sin parar (muy australiano y británico). Un comentario ligero sobre la semana o el tiempo es el small talk más seguro con desconocidos. 'Occupied' se usa para lugares (el baño está ocupado), no para personas." },
+        note: "'Flat out' = a tope, sin parar (informal). Un comentario ligero sobre la semana o el tiempo es el small talk más seguro con desconocidos. Para decir que alguien tiene mucho lío, lo natural es 'busy'. 'Occupied' se usa sobre todo para lugares (el baño está ocupado); en personas va en frases como 'keep someone occupied' (tenerle entretenido)." },
 
       { id: "CV-029", domain: "everyday", fn: "recommend", level: "c1",
         situation: "Un compañero de EE. UU. te pregunta qué plato español no se puede perder.",

@@ -217,20 +217,20 @@ window.E20_DATA.addBatch("lote-02", {
       situation: "Te toca cerrar la reunión que has organizado y dejar claro quién hace qué.",
       answer: "Great, let's wrap up there. To recap: Jake sends the raw data by Wednesday, I'll update the model, and we'll regroup on Friday.",
       distractors: ["OK, finish. Bye everyone.", "Great, let's wrap up there. To resume: Jake sends the data on Wednesday and I update the model."],
-      note: "'Wrap up' = cerrar. 'To recap' = para resumir ('resume' en inglés significa reanudar: falso amigo). 'Regroup' = volver a reunirse." }
+      note: "'Wrap up' = cerrar. 'To recap' = para resumir ('resume' en inglés significa reanudar: falso amigo). 'Regroup' = reorganizarse para retomarlo (aquí: volver a juntarse el viernes para seguir)." }
   ],
 
   conversation: [
-    { id: "CV-031", domain: "social", fn: "react", level: "b2",
+    { id: "CV-031", domain: "social", fn: "react", level: "c1",
       situation: "Un compañero te cuenta que se va a vivir a Australia el año que viene.",
       answer: "No way! That's huge news — what made you decide to take the plunge?",
       distractors: ["Ah, OK.", "Really? Why you go to Australia?"],
       note: "'No way!' expresa sorpresa positiva. 'Take the plunge' = lanzarse, dar el paso. Reaccionar + pregunta abierta mantiene la conversación viva." },
-    { id: "CV-032", domain: "social", fn: "follow", level: "b2",
+    { id: "CV-032", domain: "social", fn: "follow", level: "c1",
       situation: "En una comida, alguien menciona que ha empezado a hacer escalada y quieres que siga contando.",
       answer: "Oh, how did you get into that? I've always wanted to give it a go.",
       distractors: ["Climbing is dangerous.", "Oh, how did you start with that? I always wanted to try it."],
-      note: "'Get into something' = empezar a aficionarse. 'Give it a go' = probarlo (muy australiano y británico). Fíjate: 'I've always wanted' (present perfect), no 'I always wanted'." },
+      note: "'Get into something' = empezar a aficionarse. 'Give it a go' = probarlo (informal). Fíjate: 'I've always wanted' (present perfect), no 'I always wanted'." },
     { id: "CV-033", domain: "everyday", fn: "story", level: "b2",
       situation: "Quieres empezar a contar una anécdota graciosa de tu viaje con naturalidad.",
       answer: "So, something ridiculous happened to me on the way back from Valencia…",

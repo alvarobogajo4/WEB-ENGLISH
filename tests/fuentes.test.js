@@ -198,3 +198,19 @@ test("Parejas: ninguna palabra encaja con otra pareja del mismo ejercicio (segú
   assert.ok(!pairs("MT-003").includes("reach an agreement"), "reach a conclusion también es correcto");
   assert.ok(!pairs("MT-012").includes("take notes"), "make notes también es correcto");
 });
+
+/* ---------------------------------------------------------------- Conversación y reuniones (revisión de diciembre de 2026) */
+test("Las 74 frases de conversación y reuniones llevan fuente (Cambridge u Oxford)", () => {
+  for (const it of [...D.BLOCKS.conversation, ...D.BLOCKS.meetingMoves]) {
+    assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
+    for (const r of it.ref) assert.match(r.url, /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com)\//, it.id);
+  }
+});
+
+test("Conversación: las notas no afirman lo que los diccionarios desmienten", () => {
+  const notes = [...D.BLOCKS.conversation, ...D.BLOCKS.meetingMoves].map((it) => `${it.id}: ${it.note}`).join("\n");
+  assert.doesNotMatch(notes, /Sincerely' solo cierra cartas/, "sincerely también es «de verdad» (I sincerely hope)");
+  assert.doesNotMatch(notes, /no para personas/, "occupied = «busy or interested» (Cambridge)");
+  assert.doesNotMatch(notes, /Australia también 'hecho polvo'/, "Cambridge solo recoge stuffed = lleno de comer");
+  assert.doesNotMatch(notes, /muy australiano y británico|muy británico y australiano|muy común en Australia y Reino Unido/, "marca de región sin respaldo");
+});
