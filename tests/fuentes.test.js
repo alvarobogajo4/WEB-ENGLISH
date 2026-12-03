@@ -214,3 +214,17 @@ test("Conversación: las notas no afirman lo que los diccionarios desmienten", (
   assert.doesNotMatch(notes, /Australia también 'hecho polvo'/, "Cambridge solo recoge stuffed = lleno de comer");
   assert.doesNotMatch(notes, /muy australiano y británico|muy británico y australiano|muy común en Australia y Reino Unido/, "marca de región sin respaldo");
 });
+
+/* ---------------------------------------------------------------- «Súbelo de registro» (revisión de diciembre de 2026) */
+test("«Súbelo de registro»: fuentes y ninguna «versión casi buena» que en realidad sea correcta", () => {
+  const items = D.BLOCKS.registerUpgrade;
+  const sinFuente = ["B1-014", "B1-020"]; // move the needle y «path to the next level»: sin entrada en Cambridge ni Oxford
+  for (const it of items) {
+    if (sinFuente.includes(it.id)) continue;
+    assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
+    for (const r of it.ref) assert.match(r.url, /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com)\//, it.id);
+  }
+  const d = (id) => items.find((x) => x.id === id).distractors.join(" | ");
+  assert.doesNotMatch(d("B1-011"), /\brevise\b/i, "revise = «consider again… to improve» (Cambridge, B2): es correcto");
+  assert.doesNotMatch(d("B1-024"), /\bdue to\b/i, "due to introduce la causa correctamente");
+});

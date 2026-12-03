@@ -282,8 +282,8 @@ window.E20_DATA = {
         plain: "Let's talk about this later.",
         c1: "Let's park this for now and revisit it once we have more data.",
         chunks: ["park something", "revisit"],
-        distractors: ["Let's leave this for another day.", "Let's park this for now and revise it once we have more data."],
-        whyItWorks: "'Park' aplaza el tema sin descartarlo. Además pones una condición para volver a él." },
+        distractors: ["Let's leave this for another day.", "Let's park this for now and retake it once we have more data."],
+        whyItWorks: "'Park' aplaza el tema sin descartarlo. Además pones una condición para volver a él. Ojo: 'retomar' no es 'retake' (volver a hacer un examen, recuperar un sitio): es revisit o come back to." },
 
       { id: "B1-012", tone: "formal", domain: "stakeholders",
         plain: "I'm sorry for the mistake.",
@@ -373,8 +373,8 @@ window.E20_DATA = {
         plain: "Sales are going down.",
         c1: "Sales have softened, largely on the back of weaker demand in Southern Europe.",
         chunks: ["soften", "on the back of"],
-        distractors: ["Sales are down, and it's Southern Europe's fault.", "Sales have softened, largely due to a weaker demand in Southern Europe."],
-        whyItWorks: "'Soften' es un verbo neutro y profesional. 'On the back of' introduce la causa." },
+        distractors: ["Sales are down, and it's Southern Europe's fault.", "Sales have softened, largely for a weaker demand in Southern Europe."],
+        whyItWorks: "'Soften' es un verbo neutro y profesional. 'On the back of' introduce la causa. Ojo: la causa no va con 'for' (calco de 'por'): due to, because of, on the back of." },
 
       { id: "B1-025", tone: "natural", domain: "data",
         plain: "This graph shows that customers leave.",
