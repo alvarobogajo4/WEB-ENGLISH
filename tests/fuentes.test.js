@@ -237,13 +237,13 @@ test("Las 32 transformaciones llevan la regla de gramática de su fuente", () =>
   }
 });
 
-test("Transformaciones: la clave aparece en todas las respuestas aceptadas y estas caben en 2–6 palabras", () => {
+test("Transformaciones: la clave aparece en todas las respuestas aceptadas y estas tienen de 2 a 5 palabras (como en el examen)", () => {
   for (const it of D.BLOCKS.transformations) {
     const key = it.task.key.toLowerCase();
     for (const a of it.task.accepted) {
       const words = a.toLowerCase().replace(/n't/g, " not").replace(/'(d|ve|s|re|ll|m)\b/g, " $1").split(/\s+/);
       assert.ok(words.includes(key), `${it.id}: «${a}» no usa ${it.task.key}`);
-      assert.ok(words.length >= 2 && words.length <= 6, `${it.id}: «${a}» tiene ${words.length} palabras`);
+      assert.ok(words.length >= 2 && words.length <= 5, `${it.id}: «${a}» tiene ${words.length} palabras`);
     }
   }
 });

@@ -30,4 +30,4 @@ La corrección de «Reformular» en la sesión hablada no enseñaba la fuente. A
 
 Se añaden dos tests en `tests/fuentes.test.js`:
 - todas las transformaciones tienen fuente;
-- la palabra clave está en cada respuesta aceptada, y cada respuesta tiene una longitud razonable.
+- la palabra clave está en cada respuesta aceptada, y cada respuesta tiene de 2 a 5 palabras.
