@@ -268,3 +268,10 @@ test("Retos: las expresiones que piden usar llevan su entrada de Cambridge", () 
   // Las cuentas de la respuesta modelo cuadran: 2 días al mes son ~24 al año
   assert.doesNotMatch(D.BLOCKS.challenges.find((x) => x.id === "B4-015").modelAnswer, /roughly twenty days a year/);
 });
+
+test("Los 24 audios llevan fuente para su glosario", () => {
+  for (const it of D.BLOCKS.listening) {
+    assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
+    for (const r of it.ref) assert.match(r.url, /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com)\//, it.id);
+  }
+});
