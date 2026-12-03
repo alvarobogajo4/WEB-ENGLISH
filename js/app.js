@@ -2928,7 +2928,20 @@ ${statsCard}
       }).join("")}</div>`;
     },
     feedbackBox(ok, inner) {
-      return `<div class="ui-fb ${ok ? "is-ok" : "is-ko"} fade-in"><div class="ui-fb-h">${ok ? "✓ Correcto" : "✕ No exactamente"}</div>${inner}</div>`;
+      const ref = Session.entry ? this.refLine(Session.item.ref) : "";
+      return `<div class="ui-fb ${ok ? "is-ok" : "is-ko"} fade-in"><div class="ui-fb-h">${ok ? "✓ Correcto" : "✕ No exactamente"}</div>${inner}${ref}</div>`;
+    },
+    /* Fuente con la que se comprobó el ítem (como en la sesión de 30 minutos): el nombre de
+     * cada fuente una vez y un enlace por entrada, con su nivel MCER si la fuente lo da. */
+    refLine(ref) {
+      const list = (Array.isArray(ref) ? ref : ref ? [ref] : []).filter((r) => r && r.src && /^https:\/\//.test(r.url || ""));
+      if (!list.length) return "";
+      const groups = new Map();
+      for (const r of list) groups.set(r.src, [...(groups.get(r.src) || []), r]);
+      const word = (r) => decodeURIComponent(String(r.url).split("/").pop() || "").replace(/-/g, " ");
+      const a = (r, label) => `<a href="${Util.esc(r.url)}" target="_blank" rel="noopener">${Util.esc(label)}</a>${r.level ? ` (${Util.esc(r.level)})` : ""}`;
+      const parts = [...groups.entries()].map(([src, rs]) => rs.length === 1 ? a(rs[0], src) : `${Util.esc(src)}: ${rs.map((r) => a(r, word(r))).join(", ")}`);
+      return `<p class="ui-ref">✓ Comprobado: ${parts.join(" · ")}</p>`;
     },
     itemHead(extra = []) {
       const S = Session, { pool, it } = S.entry;

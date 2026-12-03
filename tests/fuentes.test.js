@@ -183,3 +183,18 @@ test("Trampas: «advise» no se da por malo (en inglés formal es «informar», 
   const it = D.BLOCKS.traps.find((x) => x.id === "B3-014");
   assert.ok(![it.wrong, it.alt].some((s) => /\badvise\b/i.test(s)), "«I'll advise you when…» es correcto en registro formal");
 });
+
+/* ---------------------------------------------------------------- «Natural» y parejas (revisión de diciembre de 2026) */
+test("«¿Cuál suena natural?» y «Une las parejas» llevan fuente (Cambridge u Oxford)", () => {
+  for (const it of [...D.BLOCKS.natural, ...D.BLOCKS.match]) {
+    assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
+    for (const r of it.ref) assert.match(r.url, /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com)\//, it.id);
+  }
+});
+
+test("Parejas: ninguna palabra encaja con otra pareja del mismo ejercicio (según Cambridge / Oxford)", () => {
+  const pairs = (id) => D.BLOCKS.match.find((x) => x.id === id).pairs.map((p) => p.join(" "));
+  assert.ok(!pairs("MT-002").includes("miss the bus"), "catch the bus también es correcto");
+  assert.ok(!pairs("MT-003").includes("reach an agreement"), "reach a conclusion también es correcto");
+  assert.ok(!pairs("MT-012").includes("take notes"), "make notes también es correcto");
+});

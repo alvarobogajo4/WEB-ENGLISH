@@ -272,3 +272,7 @@ button.ui-item:active, a.ui-item:active { background: var(--ui-surface-2); }
 
 /* Enlaces dentro de texto: subrayados para distinguirlos sin depender del color. */
 a.ui-accent { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Fuente comprobada del ítem, al pie de la corrección. */
+.ui-ref { margin: 10px 0 0; font-size: 12px; color: var(--ui-text-3); }
+.ui-ref a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
