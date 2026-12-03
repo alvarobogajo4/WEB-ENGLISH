@@ -262,7 +262,7 @@ window.E20_DATA.addBatch("lote-02", {
       spanishSource: "Fue una reunión muy sensible: hablamos de despidos.",
       right: "It was a very sensitive meeting: we talked about layoffs.", wrong: "It was a very sensible meeting: we talked about layoffs.", alt: "It was a very sensitive meeting: we talked about dismissions.",
       trap: "Sensible = sensato. Sensible (español) = sensitive. Y despidos colectivos = layoffs (no existe «dismissions»)." },
-    { id: "B3-043", domain: "data", category: "calque", level: "b2",
+    { id: "B3-043", domain: "data", category: "calque", level: "c1",
       spanishSource: "Depende de cómo midamos la rotación.",
       right: "It depends on how we measure turnover.", wrong: "It depends of how we measure the rotation.", alt: "It depends on how we measure rotation.",
       trap: "Depend ON. Y rotación de personal = turnover (o attrition); «rotation» es girar o rotar turnos." },

@@ -703,9 +703,9 @@ window.E20_DATA = {
       { id: "B3-014", domain: "stakeholders", category: "false_friend",
         spanishSource: "Te aviso cuando esté listo el informe.",
         right: "I'll let you know when the report is ready.",
-        wrong: "I'll advise you when the report is ready.",
-        alt: "I'll notice you when the report is ready.",
-        trap: "'Advise' significa aconsejar y 'notice', darse cuenta. 'Avisar' es let someone know." },
+        wrong: "I'll notice you when the report is ready.",
+        alt: "I'll prevent you when the report is ready.",
+        trap: "'Notice' significa darse cuenta y 'prevent', impedir (prevenir). 'Avisar' es let someone know. En un correo formal también vale 'I'll advise you' o 'I'll inform you'." },
 
       { id: "B3-015", domain: "leadership", category: "calque",
         spanishSource: "Trabajo aquí desde hace dos años.",

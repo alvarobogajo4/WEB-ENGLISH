@@ -170,3 +170,16 @@ test("Vocabulario: sin segundas respuestas válidas ni nivel por debajo del ofic
     if ((it.ref || []).some((r) => /^C[12]$/.test(r.level || ""))) assert.equal(it.level, "c1", `${it.id}: Cambridge lo da como C1/C2`);
   }
 });
+
+/* ---------------------------------------------------------------- Trampas del español (revisión de diciembre de 2026) */
+test("Las 46 trampas llevan fuente de Cambridge (diccionario o English Grammar Today)", () => {
+  for (const it of D.BLOCKS.traps) {
+    assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
+    for (const r of it.ref) assert.match(r.url, /^https:\/\/dictionary\.cambridge\.org\/(dictionary\/english|grammar\/british-grammar)\/[a-z-]+$/, it.id);
+  }
+});
+
+test("Trampas: «advise» no se da por malo (en inglés formal es «informar», según Cambridge)", () => {
+  const it = D.BLOCKS.traps.find((x) => x.id === "B3-014");
+  assert.ok(![it.wrong, it.alt].some((s) => /\badvise\b/i.test(s)), "«I'll advise you when…» es correcto en registro formal");
+});
