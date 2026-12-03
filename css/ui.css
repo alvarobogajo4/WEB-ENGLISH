@@ -7,16 +7,16 @@
  * ========================================================================== */
 :root {
   --ui-bg: #f6f5f2; --ui-surface: #ffffff; --ui-surface-2: #f0eee9; --ui-line: #e4e1da;
-  --ui-text: #1c1b19; --ui-text-2: #5f5b53; --ui-text-3: #857f74;
-  --ui-accent: #b45f04; --ui-accent-bg: #fdf1dc; --ui-on-accent: #ffffff;
-  --ui-ok: #1d7f53; --ui-ok-bg: #e3f4ea; --ui-ko: #b8392a; --ui-ko-bg: #fbe7e3;
+  --ui-text: #1c1b19; --ui-text-2: #5f5b53; --ui-text-3: #6f6a60;
+  --ui-accent: #9c5203; --ui-accent-bg: #fdf1dc; --ui-on-accent: #ffffff;
+  --ui-ok: #18724a; --ui-ok-bg: #e3f4ea; --ui-ko: #b8392a; --ui-ko-bg: #fbe7e3;
   --ui-radius: 16px; --ui-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 16px rgba(0, 0, 0, .04);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ui-bg: #0e0e10; --ui-surface: #18181b; --ui-surface-2: #222226; --ui-line: #2c2c31;
-    --ui-text: #f1f0ed; --ui-text-2: #b4b0a8; --ui-text-3: #8a867f;
+    --ui-text: #f1f0ed; --ui-text-2: #b4b0a8; --ui-text-3: #9d9991;
     --ui-accent: #f4a623; --ui-accent-bg: #2c2312; --ui-on-accent: #1b1406;
     --ui-ok: #4fc58a; --ui-ok-bg: #15291f; --ui-ko: #f07a68; --ui-ko-bg: #2d1916;
     --ui-shadow: none;
@@ -25,7 +25,7 @@
 }
 :root[data-theme="dark"] {
   --ui-bg: #0e0e10; --ui-surface: #18181b; --ui-surface-2: #222226; --ui-line: #2c2c31;
-  --ui-text: #f1f0ed; --ui-text-2: #b4b0a8; --ui-text-3: #8a867f;
+  --ui-text: #f1f0ed; --ui-text-2: #b4b0a8; --ui-text-3: #9d9991;
   --ui-accent: #f4a623; --ui-accent-bg: #2c2312; --ui-on-accent: #1b1406;
   --ui-ok: #4fc58a; --ui-ok-bg: #15291f; --ui-ko: #f07a68; --ui-ko-bg: #2d1916;
   --ui-shadow: none;
@@ -269,3 +269,6 @@ button.ui-item:active, a.ui-item:active { background: var(--ui-surface-2); }
 .ui-check.is-locked { pointer-events: none; opacity: .75; }
 .ui-steps-list { list-style: decimal; } .ui-steps-list li::marker { color: var(--ui-text-3); font-weight: 600; }
 .ui-btn-primary:disabled { background: var(--ui-surface-2); color: var(--ui-text-3); opacity: 1; }
+
+/* Enlaces dentro de texto: subrayados para distinguirlos sin depender del color. */
+a.ui-accent { text-decoration: underline; text-underline-offset: 2px; }

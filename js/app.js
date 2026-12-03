@@ -2737,7 +2737,7 @@ ${statsCard}
         <div class="ui-sesbar">
           <div class="ui-row ui-between">
             <button class="ui-btn ui-btn-ghost" data-action="abort" aria-label="Salir de la sesión">✕</button>
-            <span class="ui-small" style="font-weight:600;text-align:center;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span>
+            <h1 class="ui-small" style="margin:0;font-weight:600;text-align:center;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</h1>
             <div id="timer" class="ui-timer">${Util.mmss(S.remaining())}</div>
           </div>
           <div id="exit-ask" role="alertdialog" aria-label="Confirmar salida" class="ui-note ui-note-ko ui-stack" hidden>
