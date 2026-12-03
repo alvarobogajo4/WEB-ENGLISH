@@ -124,7 +124,7 @@ window.E20_DATA.addBatch("lote-02", {
       glossary: [
         { t: "a write-off", es: "un desastre, tiempo perdido" }, { t: "barbie", es: "barbacoa (australiano)" },
         { t: "mates", es: "amigos" }, { t: "bucket down", es: "llover a cántaros" },
-        { t: "footy", es: "fútbol australiano / rugby (australiano)" }, { t: "lose by a mile", es: "perder de paliza" },
+        { t: "footy", es: "fútbol, informal (en Australia, rugby)" }, { t: "lose by a mile", es: "perder de paliza" },
         { t: "have a ball", es: "pasarlo genial" }
       ] },
 

@@ -3269,7 +3269,7 @@ ${statsCard}
             const saved = Store.state.custom.some((w) => w.en.toLowerCase() === g.t.toLowerCase());
             return `<div class="ui-item" style="min-height:0"><span class="ui-body"><b lang="en">${Util.esc(g.t)}</b> <span class="ui-small ui-muted">— ${Util.esc(g.es)}</span></span>
               <button data-action="add-gloss" data-en="${Util.esc(g.t)}" data-es="${Util.esc(g.es)}" ${saved ? "disabled" : ""} class="ui-btn ui-btn-ghost ui-btn-small ${saved ? "ui-ok" : ""}">${saved ? "✓ En tu banco" : "+ Mi banco"}</button></div>`;
-          }).join("")}</div>`, "fade-in") : "";
+          }).join("")}</div>${this.refLine(it.ref)}`, "fade-in") : "";
 
       const okCount = done ? c.answers.filter((a, i) => a === it.questions[i].answer).length : 0;
 

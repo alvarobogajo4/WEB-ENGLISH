@@ -2098,7 +2098,7 @@ window.E20_DATA = {
           { q: "When does he suggest meeting instead?", options: ["Today at three", "Tomorrow at nine", "On Thursday"], answer: 1 },
           { q: "What does he say about the attrition numbers?", options: ["They must be final", "A first version is fine", "He'll prepare them himself"], answer: 1 }
         ],
-        glossary: [ { t: "arvo", es: "afternoon (tarde) — muy australiano" }, { t: "push it to", es: "moverlo a / aplazarlo a" }, { t: "a first cut", es: "una primera versión" }, { t: "no worries", es: "no pasa nada / tranquilo" } ] },
+        glossary: [ { t: "arvo", es: "afternoon (tarde) — australiano" }, { t: "push it to", es: "moverlo a / aplazarlo a" }, { t: "a first cut", es: "una primera versión" }, { t: "no worries", es: "no pasa nada / tranquilo" } ] },
 
       { id: "L-002", domain: "meetings", level: "b2", title: "Reunión de equipo: encuesta",
         context: "Reunión semanal. Mark pregunta a Sarah por la encuesta de engagement.",
@@ -2113,7 +2113,7 @@ window.E20_DATA = {
           { q: "What is the problem?", options: ["The US response rate is low", "The survey closed early", "Spain hasn't started"], answer: 0 },
           { q: "What does Mark decide?", options: ["To close the survey", "To extend the US deadline by a week", "To send it to managers"], answer: 1 }
         ],
-        glossary: [ { t: "kick off", es: "empezar" }, { t: "lagging", es: "quedándose atrás" }, { t: "I reckon", es: "creo / me parece (muy común en Australia)" }, { t: "flag something with someone", es: "avisar a alguien de algo" } ] },
+        glossary: [ { t: "kick off", es: "empezar" }, { t: "lagging", es: "quedándose atrás" }, { t: "I reckon", es: "creo / me parece (informal; sobre todo británico)" }, { t: "flag something with someone", es: "avisar a alguien de algo" } ] },
 
       { id: "L-003", domain: "data", level: "c1", title: "Mark revisa tu dashboard",
         context: "Mark ha visto tu dashboard y te comenta algo por Teams (llamada).",
@@ -2128,7 +2128,7 @@ window.E20_DATA = {
           { q: "What is he worried about?", options: ["Spain is missing", "The France turnover figure seems too high", "The dashboard is slow"], answer: 1 },
           { q: "What could explain the problem?", options: ["Internal transfers counted as leavers", "A currency error", "Duplicated survey answers"], answer: 0 }
         ],
-        glossary: [ { t: "mate", es: "colega (trato cercano, muy australiano)" }, { t: "it's bugging me", es: "me inquieta / me chirría" }, { t: "heaps", es: "mucho (australiano)" }, { t: "exec team", es: "comité de dirección" } ] },
+        glossary: [ { t: "mate", es: "colega (informal, en inglés británico y australiano)" }, { t: "it's bugging me", es: "me inquieta / me chirría" }, { t: "heaps", es: "mucho (informal)" }, { t: "exec team", es: "comité de dirección" } ] },
 
       { id: "L-004", domain: "people", level: "b2", title: "Llamada con el equipo de EE. UU.",
         context: "Jake, de People Ops en EE. UU., te llama con una petición.",
@@ -2186,7 +2186,7 @@ window.E20_DATA = {
           { q: "What does he suggest?", options: ["A coffee before the all-hands", "Lunch after work", "A call later"], answer: 0 },
           { q: "Why does he want to talk?", options: ["To discuss your holidays", "To get your ideas on the headcount model", "To introduce a new colleague"], answer: 1 }
         ],
-        glossary: [ { t: "keen", es: "con ganas / ¿te apetece? (muy común en Australia)" }, { t: "grab a coffee", es: "tomar un café" }, { t: "pick someone's brain", es: "pedirle ideas / consejo a alguien" }, { t: "all-hands", es: "reunión general de toda la plantilla" } ] },
+        glossary: [ { t: "keen", es: "con ganas / ¿te apetece? (informal; sobre todo británico)" }, { t: "grab a coffee", es: "tomar un café" }, { t: "pick someone's brain", es: "pedirle ideas / consejo a alguien" }, { t: "all-hands", es: "reunión general de toda la plantilla" } ] },
 
       { id: "L-008", domain: "people", level: "c1", title: "Preguntas tras tu presentación",
         context: "Has presentado ante 40 personas. Jake te hace una pregunta.",
@@ -2299,7 +2299,7 @@ window.E20_DATA = {
           { t: "settle in", es: "adaptarse, instalarse" },
           { t: "long-term", es: "a largo plazo" },
           { t: "proper", es: "de verdad, como Dios manda (UK)" },
-          { t: "Sunday roast", es: "asado tradicional británico del domingo" }
+          { t: "Sunday roast", es: "el asado del domingo (una pieza de carne al horno)" }
         ] },
 
       { id: "L-015", domain: "ideas", level: "c1", title: "Debate en la comida: IA y trabajo",
@@ -2317,7 +2317,7 @@ window.E20_DATA = {
         ],
         glossary: [
           { t: "wipe out", es: "eliminar por completo" },
-          { t: "yeah, nah", es: "no (muletilla australiana: 'sí, pero no')" },
+          { t: "yeah, nah", es: "no (muletilla informal: 'sí, pero no')" },
           { t: "over the top", es: "exagerado" },
           { t: "make sense of", es: "entender, encontrar sentido a" },
           { t: "I'm with X on this one", es: "en esto estoy con X" },

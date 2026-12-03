@@ -247,3 +247,12 @@ test("Transformaciones: la clave aparece en todas las respuestas aceptadas y est
     }
   }
 });
+
+/* ---------------------------------------------------------------- Audios (revisión de diciembre de 2026) */
+test("Glosarios de los audios: ninguna marca de región sin respaldo", () => {
+  const gl = D.BLOCKS.listening.flatMap((it) => it.glossary.map((g) => `${it.id} ${g.t}: ${g.es}`)).join("\n");
+  assert.doesNotMatch(gl, /muy australiano|muy común en Australia|muletilla australiana|fútbol australiano/, "Cambridge y Oxford no lo marcan así");
+  assert.doesNotMatch(gl, /heaps: mucho \(australiano\)/, "heaps: UK en Cambridge, informal en Oxford");
+  // Las marcas que quedan llevan su fuente
+  for (const it of D.BLOCKS.listening) if (it.glossary.some((g) => /\(AU|australian|\(UK|británico/i.test(g.es))) assert.ok(it.ref && it.ref.length, `${it.id}: marca de región sin fuente`);
+});
