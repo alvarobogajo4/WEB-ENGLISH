@@ -1486,7 +1486,7 @@ window.E20_DATA = {
         meaningEs: "Superar (una ruptura, una enfermedad, un disgusto)",
         example: "I still haven't got over the jet lag." },
 
-      { id: "EV-009", domain: "social", type: "phrasal", level: "b2",
+      { id: "EV-009", domain: "social", type: "phrasal", level: "c1",
         sentence: "Why don't you ___ for dinner on Saturday? I'm making paella.",
         answer: "come over",
         options: ["come over", "come across", "come up", "come off"],
@@ -1507,14 +1507,14 @@ window.E20_DATA = {
         meaningEs: "Pan comido, muy fácil",
         example: "The interview was a piece of cake." },
 
-      { id: "EV-012", domain: "everyday", type: "idiom", level: "b2",
+      { id: "EV-012", domain: "everyday", type: "idiom", level: "c1",
         sentence: "I'm feeling a bit under the ___ today, so I'm working from home.",
         answer: "weather",
         options: ["weather", "rain", "sky", "cloud"],
         meaningEs: "Estar pachucho, un poco enfermo",
         example: "She's been under the weather all week." },
 
-      { id: "EV-013", domain: "social", type: "idiom", level: "b2",
+      { id: "EV-013", domain: "social", type: "idiom", level: "c1",
         sentence: "We're all in the same ___, so let's help each other out.",
         answer: "boat",
         options: ["boat", "ship", "car", "bus"],
@@ -1528,10 +1528,10 @@ window.E20_DATA = {
         meaningEs: "Rajarse, echarse atrás por miedo",
         example: "He got cold feet the night before the wedding." },
 
-      { id: "EV-015", domain: "everyday", type: "idiom", level: "b2",
+      { id: "EV-015", domain: "everyday", type: "idiom", level: "c1",
         sentence: "Let's call it a ___ — we've done enough for today.",
         answer: "day",
-        options: ["day", "night", "time", "break"],
+        options: ["day", "moment", "time", "break"],
         meaningEs: "Dejarlo por hoy",
         example: "It's six o'clock. Shall we call it a day?" },
 
@@ -1629,7 +1629,7 @@ window.E20_DATA = {
       { id: "EV-029", domain: "everyday", type: "word", level: "b2",
         sentence: "The film was so ___ that I fell asleep halfway through.",
         answer: "boring",
-        options: ["boring", "bored", "tiring", "bothering"],
+        options: ["boring", "bored", "tired", "bothering"],
         meaningEs: "Aburrido (-ing describe la cosa; -ed, cómo te sientes)",
         example: "I was bored, because the talk was really boring." },
 
@@ -1716,7 +1716,7 @@ window.E20_DATA = {
      * --------------------------------------------------------------------- */
     hrVocab: [
       { id: "HR-001", domain: "people", type: "HR term", level: "b2",
-        sentence: "Our ___ rate rose to 14% this year, mainly among junior engineers.",
+        sentence: "Our ___ rate rose to 14% this year: more people are leaving, mainly junior engineers.",
         answer: "attrition", options: ["attrition", "retention", "assistance", "rotation"],
         meaningEs: "Rotación / bajas de empleados (pérdida de plantilla). 'Rotation' no se usa en este sentido.",
         example: "Voluntary attrition is our main KPI for 2027." },
@@ -1769,7 +1769,7 @@ window.E20_DATA = {
         meaningEs: "Ha bajado (up/down + by + cantidad). Ojo: 'percentage points' ≠ 'per cent'.",
         example: "Engagement is up 4 points on last year." },
 
-      { id: "HR-010", domain: "people", type: "HR term", level: "b2",
+      { id: "HR-010", domain: "people", type: "HR term", level: "c1",
         sentence: "Strategic ___ planning helps us anticipate which skills we'll need in three years.",
         answer: "workforce", options: ["workforce", "personnel", "manpower force", "human"],
         meaningEs: "Planificación estratégica de plantilla",
@@ -1787,7 +1787,7 @@ window.E20_DATA = {
         meaningEs: "Periodo de prueba",
         example: "She passed her probation with excellent feedback." },
 
-      { id: "HR-013", domain: "people", type: "HR term", level: "b2",
+      { id: "HR-013", domain: "people", type: "HR term", level: "c1",
         sentence: "He handed in his ___ last week, so we need to start recruiting.",
         answer: "notice", options: ["notice", "dimission", "renounce", "retirement"],
         meaningEs: "Hand in your notice = presentar la dimisión (dar el preaviso). Dimisión = resignation.",
@@ -1837,7 +1837,7 @@ window.E20_DATA = {
 
       { id: "HR-021", domain: "people", type: "HR term", level: "c1",
         sentence: "Internal ___ — the share of roles filled by existing employees — rose to 35%.",
-        answer: "mobility", options: ["mobility", "movement", "mobilisation", "motion"],
+        answer: "mobility", options: ["mobility", "locomotion", "mobilisation", "motion"],
         meaningEs: "Movilidad interna",
         example: "Internal mobility is one of our best retention levers." },
 
@@ -2417,6 +2417,20 @@ window.E20_DATA.addBatch = function (name, pools) {
   for (const [pool, items] of Object.entries(pools)) {
     if (!this.BLOCKS[pool]) throw new Error(`${name}: pool desconocido "${pool}"`);
     this.BLOCKS[pool].push(...items);
+  }
+  this.batches.push(name);
+};
+
+/* Fuentes de contenido ya existente: E20_DATA.addRefs("fuentes-NN", { id: [ref, …] }) añade
+ * `ref` a ítems que se escribieron sin ella, sin tocar el ítem ni su id (el progreso se
+ * guarda por id). Un id que no existe es un error: así ninguna fuente queda huérfana. */
+window.E20_DATA.addRefs = function (name, map) {
+  const byId = new Map();
+  for (const list of Object.values(this.BLOCKS)) for (const it of list) byId.set(it.id, it);
+  for (const [id, refs] of Object.entries(map)) {
+    const it = byId.get(id);
+    if (!it) throw new Error(`${name}: id desconocido "${id}"`);
+    it.ref = [...(it.ref || []), ...refs];
   }
   this.batches.push(name);
 };

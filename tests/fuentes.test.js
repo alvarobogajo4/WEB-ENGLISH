@@ -148,3 +148,25 @@ test("Expresiones y colocaciones: los 60 citan Cambridge y ya no tienen opciones
   for (const [id, opt] of Object.entries(gone)) assert.ok(!byId2(id).options.includes(opt), `${id} aún tiene «${opt}»`);
   for (const [id, lv] of Object.entries({ "ID-014": "c1", "ID-017": "c1", "ID-026": "c1", "B2-011": "b2", "B2-015": "b2", "B2-027": "b2" })) assert.equal(byId2(id).level, lv, id);
 });
+
+/* ---------------------------------------------------------------- Vocabulario (revisión de diciembre de 2026) */
+test("Los 64 ejercicios de vocabulario (vida diaria y People Analytics) llevan fuente de Cambridge", () => {
+  for (const it of [...D.BLOCKS.everydayVocab, ...D.BLOCKS.hrVocab]) {
+    assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
+    for (const r of it.ref) {
+      assert.match(r.url, /^https:\/\/dictionary\.cambridge\.org\/dictionary\/english\/[a-z-]+$/, it.id);
+      if (r.level) assert.match(r.level, /^[ABC][12]$/, it.id);
+    }
+  }
+});
+
+test("Vocabulario: sin segundas respuestas válidas ni nivel por debajo del oficial", () => {
+  const find = (id) => [...D.BLOCKS.everydayVocab, ...D.BLOCKS.hrVocab].find((it) => it.id === id);
+  assert.ok(!find("EV-015").options.includes("night"), "«call it a night» también existe");
+  assert.ok(!find("EV-029").options.includes("tiring"), "«so tiring that I fell asleep» también vale");
+  assert.ok(!find("HR-021").options.includes("movement"), "«internal movement» también se usa");
+  assert.match(find("HR-001").sentence, /more people are leaving/, "retention también encajaba sin el contexto");
+  for (const it of [...D.BLOCKS.everydayVocab, ...D.BLOCKS.hrVocab]) {
+    if ((it.ref || []).some((r) => /^C[12]$/.test(r.level || ""))) assert.equal(it.level, "c1", `${it.id}: Cambridge lo da como C1/C2`);
+  }
+});
