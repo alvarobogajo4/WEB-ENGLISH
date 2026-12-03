@@ -76,7 +76,9 @@ for (const [pool, list] of Object.entries(D.BLOCKS)) {
 /* Fuentes con las que se contrastó el ítem: [{ src, url, level? }]. Solo fuentes
  * oficiales conocidas (las que muestra la app como «✓ Comprobado: …»). */
 function checkRef(id, ref) {
-  const OFFICIAL = /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com|www\.cambridgeenglish\.org|learnenglish\.britishcouncil\.org|englishprofile\.org)\//;
+  // Diccionarios y Cambridge English; para términos de RR. HH. y métodos que no recogen los
+  // diccionarios: SHRM, Eurostat y la web oficial de publicaciones del ejército de EE. UU. (AR 25-50).
+  const OFFICIAL = /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com|www\.cambridgeenglish\.org|learnenglish\.britishcouncil\.org|englishprofile\.org|www\.shrm\.org|ec\.europa\.eu\/eurostat|armypubs\.army\.mil)\//;
   if (!Array.isArray(ref) || !ref.length) return err(id, "ref debe ser una lista de fuentes");
   for (const r of ref) {
     if (!r || !isStr(r.src)) err(id, "ref sin nombre de fuente (src)");

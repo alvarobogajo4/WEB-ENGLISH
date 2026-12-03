@@ -41,7 +41,7 @@ Para cada ítem se comprobó lo siguiente:
 
 ## C · Términos de RR. HH. que no recogen los diccionarios generales (5)
 
-Cambridge y Oxford Learner's no tienen entrada para *time-to-hire* (HR-003), *full-time equivalent* (HR-006), *data cleansing* (HR-007), *workforce planning* (HR-010) ni *employer brand* (HR-020). Se enlaza la palabra clave de cada uno: *hire*, *equivalent*, *cleanse*, *workforce* y *brand*, esta última con su acepción de negocio («the set of qualities that people connect with a particular … organization»). El uso de los términos completos es el habitual en RR. HH., pero **no se ha podido contrastar con una fuente profesional** (CIPD, SHRM, Eurostat). Desde el entorno de trabajo no se pudo acceder a esas webs. Queda pendiente.
+Cambridge y Oxford Learner's no tienen entrada para *time-to-hire* (HR-003), *full-time equivalent* (HR-006), *data cleansing* (HR-007), *workforce planning* (HR-010) ni *employer brand* (HR-020). Se enlaza la palabra clave de cada uno: *hire*, *equivalent*, *cleanse*, *workforce* y *brand*, esta última con su acepción de negocio («the set of qualities that people connect with a particular … organization»). El uso de los términos completos es el habitual en RR. HH., pero **no se ha podido contrastar con una fuente profesional** (CIPD, SHRM, Eurostat). Desde el entorno de trabajo no se pudo acceder a esas webs. **Actualización:** resuelto con SHRM y Eurostat en `2026-12-terminos-hr.md`, que corrige HR-003 y HR-007.
 
 ## D · Sin cambios de contenido (54)
 

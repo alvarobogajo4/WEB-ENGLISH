@@ -154,6 +154,7 @@ test("Los 64 ejercicios de vocabulario (vida diaria y People Analytics) llevan f
   for (const it of [...D.BLOCKS.everydayVocab, ...D.BLOCKS.hrVocab]) {
     assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
     for (const r of it.ref) {
+      if (/^https:\/\/(www\.shrm\.org|ec\.europa\.eu\/eurostat|armypubs\.army\.mil)\//.test(r.url)) continue; // fuente profesional de RR. HH. (fuentes-10)
       assert.match(r.url, /^https:\/\/dictionary\.cambridge\.org\/dictionary\/english\/[a-z-]+$/, it.id);
       if (r.level) assert.match(r.level, /^[ABC][12]$/, it.id);
     }
@@ -263,7 +264,7 @@ test("Retos: las expresiones que piden usar llevan su entrada de Cambridge", () 
   for (const it of D.BLOCKS.challenges) {
     if (sinFuente.includes(it.id)) continue;
     assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
-    for (const r of it.ref) assert.match(r.url, /^https:\/\/dictionary\.cambridge\.org\/dictionary\/english\/[a-z-]+$/, it.id);
+    for (const r of it.ref) if (!/^https:\/\/(www\.shrm\.org|ec\.europa\.eu\/eurostat|armypubs\.army\.mil)\//.test(r.url)) assert.match(r.url, /^https:\/\/dictionary\.cambridge\.org\/dictionary\/english\/[a-z-]+$/, it.id);
   }
   // Las cuentas de la respuesta modelo cuadran: 2 días al mes son ~24 al año
   assert.doesNotMatch(D.BLOCKS.challenges.find((x) => x.id === "B4-015").modelAnswer, /roughly twenty days a year/);
@@ -272,6 +273,18 @@ test("Retos: las expresiones que piden usar llevan su entrada de Cambridge", () 
 test("Los 24 audios llevan fuente para su glosario", () => {
   for (const it of D.BLOCKS.listening) {
     assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
-    for (const r of it.ref) assert.match(r.url, /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com)\//, it.id);
+    for (const r of it.ref) if (!/^https:\/\/(www\.shrm\.org|ec\.europa\.eu\/eurostat|armypubs\.army\.mil)\//.test(r.url)) assert.match(r.url, /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com)\//, it.id);
   }
+});
+
+/* ---------------------------------------------------------------- Términos de RR. HH. con fuente profesional */
+test("Términos de RR. HH.: contrastados con SHRM / Eurostat y sin contradecirlos", () => {
+  const hr = (id) => D.BLOCKS.hrVocab.find((x) => x.id === id);
+  for (const id of ["HR-003", "HR-006", "HR-007", "HR-010", "HR-020"]) assert.ok(hr(id).ref.some((r) => /shrm\.org|eurostat/.test(r.url)), `${id} sin fuente profesional`);
+  // SHRM: time-to-hire va desde que el candidato entra en el proceso; desde la publicación es time-to-fill
+  assert.doesNotMatch(hr("HR-003").sentence, /job posting/);
+  // SHRM usa «data cleaning»; ninguna fuente consultada recoge «data cleansing»
+  assert.equal(hr("HR-007").answer, "cleaning");
+  // BLUF: AR 25-50, párr. 1-38b
+  assert.ok(D.BLOCKS.challenges.find((x) => x.id === "B4-003").ref.some((r) => /armypubs\.army\.mil/.test(r.url)));
 });

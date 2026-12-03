@@ -3,7 +3,8 @@
  * coincide con el ejercicio, con el nivel MCER (English Vocabulary Profile) cuando Cambridge
  * lo da para esa acepción. Detalle y cambios: docs/revisiones/2026-12-vocabulario.md.
  * Los términos de RR. HH. que no recogen los diccionarios generales (time-to-hire, FTE,
- * data cleansing, workforce planning, employer brand) enlazan la palabra clave del término. */
+ * data cleansing, workforce planning, employer brand) enlazan la palabra clave del término;
+ * su fuente profesional (SHRM, Eurostat) está en fuentes-10.js. */
 (function () {
   const CD = (w, level) => ({ src: "Cambridge Dictionary", url: `https://dictionary.cambridge.org/dictionary/english/${w}`, ...(level ? { level } : {}) });
 

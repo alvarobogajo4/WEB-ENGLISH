@@ -1728,9 +1728,9 @@ window.E20_DATA = {
         example: "Headcount closed the year at 4,120." },
 
       { id: "HR-003", domain: "people", type: "HR term", level: "b2",
-        sentence: "Average ___ for data roles is now 52 days, from job posting to offer acceptance.",
+        sentence: "Average ___ for data roles is now 52 days, from the day the successful candidate applied to offer acceptance.",
         answer: "time-to-hire", options: ["time-to-hire", "onboarding", "notice period", "probation"],
-        meaningEs: "Tiempo de contratación",
+        meaningEs: "Tiempo de contratación: desde que el candidato elegido entra en el proceso hasta que acepta la oferta. Contado desde la apertura de la vacante es time-to-fill (SHRM).",
         example: "We've cut time-to-hire by a week since the new ATS went live." },
 
       { id: "HR-004", domain: "people", type: "HR term", level: "b2",
@@ -1753,9 +1753,9 @@ window.E20_DATA = {
 
       { id: "HR-007", domain: "data", type: "HR term", level: "b2",
         sentence: "Before building the dashboard, we spent two weeks on data ___ — removing duplicates and fixing job codes.",
-        answer: "cleansing", options: ["cleansing", "washing", "clearing", "ordering"],
-        meaningEs: "Limpieza de datos (también 'data cleaning')",
-        example: "Data cleansing took longer than the analysis itself." },
+        answer: "cleaning", options: ["cleaning", "washing", "clearing", "ordering"],
+        meaningEs: "Limpieza de datos (el término que usa SHRM)",
+        example: "Data cleaning took longer than the analysis itself." },
 
       { id: "HR-008", domain: "data", type: "HR term", level: "b2",
         sentence: "A few ___ in the salary data are skewing the average, so let's use the median.",
