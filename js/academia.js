@@ -397,7 +397,7 @@
     const T = (D.THEORY || {})[unit.id];
     if (!T) {
       return [{ block: "main", type: "info", srs: null, eyebrow: "Explicación", title: unit.grammarLabel,
-        body: ["La explicación completa de esta unidad se escribe en la siguiente fase del programa.",
+        body: ["Esta unidad todavía no tiene su explicación completa.",
           "Mientras tanto, cada ejercicio trae su regla en una línea y el enlace a la gramática de Cambridge con la que se comprobó."] }];
     }
     return [
@@ -423,7 +423,7 @@
       if (n === 2) {
         pick(ctx, grammarOnly, 8, used).forEach((x) => add(ex(x.pool, x.it, "guided")));
         if (steps.length < 6) pick(ctx, mat.grammar.filter((x) => x.pool === "errorSpot"), 6 - steps.length, used).forEach((x) => add(ex(x.pool, x.it)));
-        // Unidades con poca gramática propia todavía (se amplía en las fases 2 y 3): las transformaciones de su estructura.
+        // Si una unidad tiene poca gramática propia: las transformaciones de su estructura.
         if (steps.length < 5) pick(ctx, mat.uoe.filter((x) => x.pool === "transformations"), 5 - steps.length, used).forEach((x) => add(ex(x.pool, x.it)));
       }
       if (n === 3) {

@@ -109,9 +109,9 @@ test("Texto completo (partes 2 y 3): 8 huecos en orden, con fuente; la tanda es 
 const all = (p) => D.BLOCKS[p];
 const find = (id) => ["grammar", "errorSpot", "wordOrder"].flatMap(all).find((it) => it.id === id);
 
-test("Gramática, «Encuentra el error» y «Ordena la frase»: los 218 ítems (129 + 18 de lote-09 + 71 de lote-10, academia) citan Cambridge (Grammar Today o Dictionary)", () => {
+test("Gramática, «Encuentra el error» y «Ordena la frase»: los 275 ítems (129 + 18 de lote-09 + 71 de lote-10 + 57 de lote-11, academia) citan Cambridge (Grammar Today o Dictionary)", () => {
   const items = ["grammar", "errorSpot", "wordOrder"].flatMap(all);
-  assert.equal(items.length, 218);
+  assert.equal(items.length, 275);
   for (const it of items) {
     assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
     for (const r of it.ref) assert.match(r.url, /^https:\/\/dictionary\.cambridge\.org\/(grammar\/british-grammar|dictionary\/english)\//, it.id);

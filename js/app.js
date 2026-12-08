@@ -2380,7 +2380,7 @@ ${statsCard}
         <h1 class="ui-h1">Temario</h1>
         <p class="ui-muted ui-small">Etapa 1 · B2 sólido y etapa 2 · Hacia C1. La unidad marcada es la que toca; puedes abrir cualquiera.</p>
         ${ACAD.STAGES.map((s) => `<h2 class="ui-h2">Etapa ${s.n} · ${Util.esc(s.title)}</h2><div class="ui-list">${s.units.map((id) => row(ACAD.unitById(id))).join("")}</div>`).join("")}
-        <p class="ui-xs" style="margin-top:16px">La explicación completa está escrita en las unidades 1 y 2; el resto se escribe en las fases siguientes. Todas las unidades se pueden practicar ya con el material revisado.</p>
+        <p class="ui-xs" style="margin-top:16px">Cada unidad trae su explicación en español, contrastada con la gramática de Cambridge (el enlace va en cada apartado).</p>
       </section>`;
     },
 

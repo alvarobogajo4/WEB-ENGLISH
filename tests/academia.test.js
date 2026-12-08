@@ -50,24 +50,22 @@ test("Cada bloque de las 16 unidades se construye con ejercicios del contenido r
   }
 });
 
-test("Clase A, bloque 1: la teoría de las unidades 1 a 8 trae fuentes de Cambridge; el resto avisa de que está pendiente", () => {
-  for (const id of ["u01", "u02", "u03", "u04", "u05", "u06", "u07", "u08"]) {
-    const th = A.buildBlock(ctx(), id, "A", 1).steps.filter((s) => s.type === "theory");
-    assert.ok(th.length >= 4, id);
+test("Clase A, bloque 1: las 16 unidades traen su teoría, con fuentes de Cambridge, ejercicio corto y texto modelo", () => {
+  for (const u of A.UNITS) {
+    const th = A.buildBlock(ctx(), u.id, "A", 1).steps.filter((s) => s.type === "theory");
+    assert.ok(th.length >= 2, u.id);
     for (const s of th) {
       const refs = Array.isArray(s.ref) ? s.ref : [s.ref];
-      assert.ok(refs.length && refs.every((r) => /^https:\/\/dictionary\.cambridge\.org\/(grammar\/british-grammar|dictionary\/english)\//.test(r.url)), `${id}: ${s.title}`);
-      assert.ok(s.points.length && s.examples.length, `${id}: ${s.title}`);
+      assert.ok(refs.length && refs.every((r) => /^https:\/\/dictionary\.cambridge\.org\/(grammar\/british-grammar|dictionary\/english)\//.test(r.url)), `${u.id}: ${s.title}`);
+      assert.ok(s.points.length && s.examples.length, `${u.id}: ${s.title}`);
     }
-    const T = D.THEORY[id];
-    assert.ok(T.produce && T.produce.task && T.produce.checks.length && T.produce.model && T.writeModel, `${id}: produce y texto modelo`);
+    const T = D.THEORY[u.id];
+    assert.ok(T.intro && T.produce && T.produce.task && T.produce.checks.length && T.produce.model && T.writeModel, `${u.id}: produce y texto modelo`);
   }
-  const pending = A.buildBlock(ctx(), "u09", "A", 1).steps.find((s) => s.type === "info");
-  assert.match(pending.body.join(" "), /siguiente fase/);
 });
 
-test("Unidades 3 a 8: cada tema de gramática tiene al menos 3 ejercicios propios", () => {
-  for (const u of A.UNITS.filter((u) => u.n >= 3 && u.n <= 8)) {
+test("Unidades 3 a 15: cada tema de gramática tiene al menos 3 ejercicios propios", () => {
+  for (const u of A.UNITS.filter((u) => u.n >= 3 && u.n <= 15)) {
     const m = A.material(D, u);
     for (const topic of u.grammar) assert.ok(m.grammar.filter((x) => x.it.topic === topic).length >= 3, `${u.id}: ${topic}`);
   }

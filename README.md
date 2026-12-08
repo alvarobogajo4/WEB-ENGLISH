@@ -11,7 +11,7 @@
 | **Progreso** | Programa (unidades aprobadas, bloques hechos, listening real, revisiones mensuales, speaking), constancia y vocabulario activo |
 | **Perfil** | Cuenta, «Dilo también en voz alta», copia de seguridad, tutor del ordenador, copia en GitHub (opcional), cerrar sesión y reiniciar progreso |
 
-## La academia (fases 1 y 2, diciembre de 2026)
+## La academia (fases 1 a 3, diciembre de 2026)
 
 Diseño completo y fuentes: [`docs/academia/diseno.md`](docs/academia/diseno.md). Código: `js/academia.js` (lógica pura, con tests en `tests/academia.test.js`); el reproductor es `js/hoy.js`.
 
@@ -26,9 +26,9 @@ Diseño completo y fuentes: [`docs/academia/diseno.md`](docs/academia/diseno.md)
 - **Speaking** de 1 minuto con los 4 criterios del handbook de B2 First (autoevaluación de 1 a 3).
 - Teoría nueva en español con ejemplos en inglés, contrastada con *English Grammar Today* (Cambridge Dictionary); las preposiciones de un verbo o adjetivo, con su entrada del diccionario:
   - unidades 1 y 2 en `js/content/teoria-01.js` (fase 1);
-  - unidades 3 a 8 en `js/content/teoria-02.js` (fase 2).
-- Práctica nueva: `lote-09.js` (unidades 1–2, 18 ítems) y `lote-10.js` (unidades 3–8, 71 ítems). Desde la fase 2, cada tema de gramática de las unidades 3–8 tiene al menos 3 ejercicios (lo comprueba `tests/academia.test.js`).
-- Las unidades 9–16 usan por ahora el material ya revisado. Las unidades 9, 12 y 13 tienen poca gramática propia y tiran de transformaciones; se completan en la fase 3.
+  - unidades 3 a 8 en `js/content/teoria-02.js` (fase 2);
+  - unidades 9 a 16 en `js/content/teoria-03.js` (fase 3). La 16 es un repaso de los errores más repetidos de todo el curso.
+- Práctica nueva: `lote-09.js` (unidades 1–2, 18 ítems), `lote-10.js` (unidades 3–8, 71 ítems) y `lote-11.js` (unidades 9–15, 57 ítems). Cada tema de gramática de las unidades 3–15 tiene al menos 3 ejercicios (lo comprueba `tests/academia.test.js`).
 - Se retiraron de la navegación «Practicar», el nivel, la voz sintética y las zonas de mejora. Su código y tus datos siguen ahí; el progreso por id se conserva.
 
 - **Entrada:** si hay cuenta configurada y no has entrado, la app abre una pantalla de entrada (email y contraseña, Google o «Continuar sin cuenta»). Una vez dentro, no vuelve a salir.
