@@ -1,6 +1,6 @@
 # English Daily · Academia — diseño (propuesta para aprobar)
 
-Fecha: diciembre de 2026. Estado: **v2 aprobada; fase 1 hecha** (pendiente de subir).
+Fecha: diciembre de 2026. Estado: **v2 aprobada; fase 1 publicada; fase 2 hecha** (pendiente de subir). Los enlaces de BBC, TED, ABC y ELLLO siguen pendientes: este entorno no puede abrir esas webs, así que no se han podido verificar.
 
 Cambios de la v2, a petición tuya:
 - todo se centra en **aprender**: gramática, vocabulario, funciones y Use of English;

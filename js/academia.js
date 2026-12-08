@@ -210,7 +210,7 @@
       vocab: [["meetingMoves", "fn", ["agree", "disagree"]], ["collocations", "type", ["idiom"]], ["conversation", "fn", ["disagree"]]],
       uoe: { cloze: ["verbForm", "auxiliary"], wf: ["adverb"], text: null },
       challenge: "B4-021", listen: ["b2p1", 4], gloss: ["L-003", "L-020"],
-      write: { task: "Elige entre tres opciones y justifica tu decisión (unas 100 palabras), especulando sobre qué puede pasar con cada una.", checks: ["Must, might o can't para deducir", "Una deducción en pasado (might have / must have)", "Supposed to", "Una conclusión clara"] } },
+      write: { task: "Elige entre tres opciones y justifica tu decisión (unas 100 palabras), especulando sobre qué puede pasar con cada una.", checks: ["Must, might o can't para deducir", "Una deducción en pasado (must have / can't have / could have)", "Supposed to", "Una conclusión clara"] } },
     { id: "u09", n: 9, stage: 2, title: "Informar y resumir",
       goal: "Contar lo que se dijo y resumirlo en pocas frases.",
       grammarLabel: "Estilo indirecto · verbos para citar · pasiva impersonal",
