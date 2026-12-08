@@ -442,7 +442,7 @@
   const S30 = {
     BLOCKS, CHUNK_POOLS, N_PRACTICE, N_REVIEW, N_NOTES_REVIEW, N_CUSTOM_REVIEW, WHERE, MAX_NOTES_PER_LOG, MAX_WORDS_PER_LOG,
     blank, normalize, build, quality, record, finish, blockSeconds, chunkOf, cap, applyLog, completeNotes, pendingNotes, usedCount,
-    FOCUS, TOPICS, TOPIC_N, topicSubs, topicItems, buildTopic, exFor
+    FOCUS, TOPICS, TOPIC_N, topicSubs, topicItems, buildTopic, exFor, Ex, shuffle
   };
   if (typeof module !== "undefined" && module.exports) module.exports = S30;
   else root.E20_S30 = S30;

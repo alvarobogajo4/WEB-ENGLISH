@@ -714,6 +714,79 @@
     }
   };
 
+  /* ------------------------------------------------------------- Academia
+   * Programa guiado (js/academia.js). Cada bloque de 15 minutos, test o revisión se
+   * construye con el contenido revisado y lo pinta el reproductor de js/hoy.js. Las
+   * respuestas van al repaso espaciado de siempre (por id); lo propio de la academia
+   * (bloques hechos, tests, listening, textos) va a Store.state.academia. */
+  const ACAD = window.E20_ACADEMIA;
+  const Academia = {
+    RUN_KEY: "e20_clase_run",
+    KINDS: ["clase", "test", "refuerzo", "mensual", "reenganche"],
+    req: null,
+    available() { return !!(ACAD && S30 && window.E20_HOY); },
+    ac() { return Store.state.academia; },
+    ctx() { return { D, C, S30, view: Hoy.view(), today: Util.today(), rnd: Math.random }; },
+    next() { return ACAD.next(this.ac(), Util.today()); },
+    inRun() { return !!Hoy.loadRun(this.RUN_KEY); },
+    open(req) {
+      if (!this.KINDS.includes(req.kind)) return;
+      try { localStorage.removeItem(this.RUN_KEY); } catch (_) {}
+      this.req = req; App.go("clase");
+    },
+    mount(root) {
+      const a = this.adapter(), req = this.req;
+      this.req = null;
+      if (!req) {
+        const snap = Hoy.loadRun(this.RUN_KEY);
+        if (snap && window.E20_HOY.resume(root, a, snap)) return;
+        return App.go("home");
+      }
+      const s = ACAD.build(this.ctx(), req);
+      if (!s || s.steps.length < 2) return App.go("home");
+      window.E20_HOY.start(root, a, s);
+    },
+    save(fn) {
+      const ac = { ...this.ac() };
+      if (!ac.start) ac.start = Util.today();
+      fn(ac);
+      Store.state.academia = ac;
+      Store.save();
+    },
+    adapter() {
+      const key = this.RUN_KEY;
+      return {
+        view: () => Hoy.view(),
+        answer: (step, q, example) => {
+          const it = Content.pool(step.pool).find((x) => x.id === step.srs);
+          if (it) SRS.record({ pool: step.pool, it }, q, example);
+        },
+        finish: (session, results) => {
+          const today = Util.today();
+          const r = ACAD.finish(this.ac(), session, results, today);
+          Store.state.academia = r.ac;
+          // Cuenta como día practicado (racha y constancia) y guarda los chunks aprendidos.
+          const v = S30.finish(Hoy.view(), session, results, today);
+          Store.state.hoy = { ...Store.state.hoy, learned: v.learned, sessions: v.sessions };
+          Stats.registerSessionDay();
+          Store.save();
+          return r.score;
+        },
+        academy: (kind, unit, payload) => this.save((ac) => {
+          const today = Util.today();
+          if (kind === "writing") ac.writing = { ...ac.writing, [unit]: { date: today, text: String(payload.text || "").slice(0, 1500) } };
+          if (kind === "speaking") ac.speaking = { ...ac.speaking, [unit]: { date: today, gv: payload.gv, dm: payload.dm, pr: payload.pr, ic: payload.ic } };
+          if (kind === "listening") ac.listening = { ...ac.listening, [unit]: { date: today, ok: payload.ok, total: payload.total } };
+        }),
+        addWord: (en, es) => Content.addWord(en, es, ""),
+        exit: () => App.go("home"),
+        again: () => { const n = this.next(); if (this.KINDS.includes(n.kind)) this.open(n); else App.go("home"); },
+        saveRun: (snap) => { try { localStorage.setItem(key, JSON.stringify(snap)); } catch (_) { /* sin almacenamiento */ } },
+        clearRun: () => { try { localStorage.removeItem(key); } catch (_) {} }
+      };
+    }
+  };
+
   /* ----------------------------------------------------------------- Stats */
   const Stats = {
     streak() { return C.Streak.view(Store.state.streak, Util.today()); },
@@ -1763,8 +1836,8 @@
     lastKey: null,
 
     /* Vistas con barra de pestañas y vistas antiguas (Tailwind, en oscuro hasta rediseñarlas). */
-    TABS: { home: "home", practicar: "practicar", progreso: "progreso", perfil: "perfil",
-      nivel: "progreso", errores: "progreso", banco: "progreso", estadisticas: "progreso", parati: "practicar", github: "perfil" },
+    TABS: { home: "home", temario: "temario", unidad: "temario", progreso: "progreso", perfil: "perfil",
+      nivel: "progreso", errores: "progreso", banco: "progreso", estadisticas: "progreso", parati: "progreso", github: "perfil" },
     LEGACY: ["antiguo"],
     chrome(v) {
       const tab = this.TABS[v];
@@ -1782,13 +1855,14 @@
       const v = App.view;
       this.exitAsk = false;
       this.chrome(v);
-      if (v === "entrada" || v === "practicar" || v === "perfil" || v === "home" || v === "progreso" || this.SUBPAGES[v]) {
-        this.root.innerHTML = v === "entrada" ? this.entrada() : v === "practicar" ? this.practicar() : v === "perfil" ? this.perfil()
+      if (v === "entrada" || v === "temario" || v === "unidad" || v === "perfil" || v === "home" || v === "progreso" || this.SUBPAGES[v]) {
+        this.root.innerHTML = v === "entrada" ? this.entrada() : v === "temario" ? this.temario() : v === "unidad" ? this.unidad() : v === "perfil" ? this.perfil()
           : v === "progreso" ? this.progress() : this.SUBPAGES[v] ? this.subpage(v) : this.hoyHome();
         if (v !== this.lastKey) window.scrollTo({ top: 0 });
         this.lastKey = v;
         return;
       }
+      if (v === "clase") { this.lastKey = "clase"; Academia.mount(this.root); return; }
       if (v === "hoy") { this.lastKey = "hoy"; Hoy.mount(this.root); return; }
       if (v === "apunte") { this.lastKey = "apunte"; window.E20_HOY.apunte(this.root, Hoy.apunteAdapter()); return; }
       if (v === "temas") { this.lastKey = "temas"; window.E20_HOY.topics(this.root, Hoy.topicsAdapter()); return; }
@@ -2240,9 +2314,9 @@ ${statsCard}
       return out.length ? `<div class="ui-stack" style="margin-bottom:12px">${out.join("")}</div>` : "";
     },
 
-    /* Pestaña «Hoy»: lo mínimo para empezar. */
+    /* Pestaña «Hoy»: lo siguiente que toca en el programa, y nada más. */
     hoyHome() {
-      const st = Stats.streak(), today = Util.today(), h = Store.state.hoy;
+      const st = Stats.streak(), today = Util.today(), h = Store.state.hoy, ac = Store.state.academia;
       const days = new Set([...Store.state.sessions.map((x) => x.date), ...h.sessions.map((x) => x.date)]);
       const [y, m, d] = today.split("-").map(Number);
       const monday = Util.addDays(today, -((new Date(y, m - 1, d).getDay() + 6) % 7));
@@ -2251,59 +2325,98 @@ ${statsCard}
       const hour = new Date().getHours();
       const greeting = hour < 6 || hour >= 21 ? "Buenas noches" : hour < 13 ? "Buenos días" : "Buenas tardes";
       const date = new Date(y, m - 1, d).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
-      const doneToday = h.sessions.some((x) => x.date === today), inRun = !!Hoy.loadRun();
-      const label = inRun ? "Continuar la sesión" : doneToday ? "Otra sesión · 30 min" : "Empezar · 30 min";
       const pending = S30.pendingNotes(h).length;
-      const steps = S30.BLOCKS.map((b) => `<div class="ui-step"><b>${b.minutes}′</b><span>${b.key === "close" ? "Llévatelo" : Util.esc(b.title)}</span></div>`).join("");
-      const focus = Object.entries(S30.FOCUS).map(([k, f]) => `<option value="${k}" ${h.focus === k ? "selected" : ""}>Foco: ${Util.esc(f.label)}</option>`).join("");
+      const n = Academia.next(), inRun = Academia.inRun();
+      const unit = n.unit ? ACAD.unitById(n.unit) : null;
+      const passedN = ACAD.UNITS.filter((u) => ACAD.passed(ac, u.id)).length;
+      const prog = unit ? ACAD.unitProgress(ac, unit.id) : null;
+      const minutes = n.kind === "mensual" ? 25 : 15;
+      const main = n.kind === "fin"
+        ? `<div class="ui-card ui-stack ui-gap"><p class="ui-title">Programa completado 🎉</p><p class="ui-small ui-muted">Has aprobado las 16 unidades. Puedes repetir cualquier clase desde el Temario.</p></div>`
+        : `<div class="ui-card ui-stack ui-gap">
+          <div><p class="ui-eyebrow">${inRun ? "Tienes un bloque a medias" : "Tu próxima clase"}</p>
+            <p class="ui-title">${Util.esc(n.title)}${n.block ? ` · ${Util.esc(n.block)}` : ""}</p>
+            ${unit ? `<p class="ui-small">Unidad ${unit.n} · ${Util.esc(unit.title)}</p>` : ""}
+            <p class="ui-small ui-muted">${Util.esc(n.why)}</p></div>
+          ${prog && n.kind === "clase" ? `<div class="ui-steps">${ACAD.CLASSES.map((c) => `<div class="ui-step"><b>${c.key}</b><span>${[1, 2, 3].map((k) => (prog.done.includes(`${c.key}${k}`) ? "●" : "○")).join("")}</span></div>`).join("")}<div class="ui-step"><b>T</b><span>${prog.best != null ? `${prog.best}%` : "—"}</span></div></div>` : ""}
+          <button class="ui-btn ui-btn-primary" data-action="${inRun ? "ac-resume" : "ac-next"}">${inRun ? "Continuar el bloque" : `Empezar · ${minutes} min`}</button>
+          ${unit ? `<button class="ui-btn ui-btn-ghost" data-action="ac-unit" data-unit="${unit.id}">Ver la unidad ${unit.n}</button>` : ""}
+        </div>`;
+      const intro = !ac.start ? `<div class="ui-card ui-stack ui-gap"><p class="ui-title">Cómo funciona</p>
+          <p class="ui-small">16 unidades en 2 etapas: <b>B2 sólido</b> y <b>Hacia C1</b>. Cada unidad tiene 3 clases (gramática; vocabulario y Use of English; aplicar) y un test.</p>
+          <p class="ui-small">Cada clase son <b>3 bloques de 15 minutos</b>: si un día solo tienes 15 minutos, haces uno y mañana sigues.</p>
+          <p class="ui-small ui-muted">La app te dice qué toca. Desde el Temario puedes abrir cualquier unidad.</p></div>` : "";
       return `<section class="ui-screen fade-in">
         ${this.notices()}
         <div class="ui-row ui-between" style="align-items:flex-start">
           <div><p class="ui-eyebrow">${Util.esc(date)}</p><h1 class="ui-h1">${greeting}</h1></div>
           <span class="ui-chip ${st.current ? "ui-chip-accent" : ""}" title="Racha de días seguidos">🔥 ${st.current} ${st.current === 1 ? "día" : "días"}</span>
         </div>
+        ${main}
+        ${intro}
         <div class="ui-card ui-gap">
-          <div class="ui-row ui-between"><b>Esta semana</b><span class="ui-xs">${weekDone} de 5 días</span></div>
+          <div class="ui-row ui-between"><b>Esta semana</b><span class="ui-xs">${weekDone} de 3–4 días</span></div>
           <div class="ui-week">${week.map((w) => `<div><div class="ui-day">${w.l}</div><div class="ui-dot ${w.done ? "is-done" : ""} ${w.today && !w.done ? "is-today" : ""}">${w.done ? "✓" : ""}</div></div>`).join("")}</div>
-        </div>
-        <div class="ui-card ui-stack ui-gap">
-          <div><p class="ui-title">${doneToday ? "Sesión de hoy hecha ✓" : "Tu sesión de hoy"}</p><p class="ui-small ui-muted">3 chunks nuevos, práctica y repaso · 30 min</p></div>
-          <div class="ui-steps">${steps}</div>
-          <select class="ui-select" data-action="hoy-focus-select" aria-label="Foco de la sesión">${focus}</select>
-          <button class="ui-btn ui-btn-primary" data-action="hoy-start">${label}</button>
+          <p class="ui-xs" style="margin-top:10px">Programa: ${passedN} de ${ACAD.UNITS.length} unidades aprobadas</p>
         </div>
         <div class="ui-list ui-gap">
+          <button class="ui-item" data-action="tab" data-tab="temario"><span class="ui-ico">📚</span><span class="ui-body"><span class="ui-item-title">Temario</span><span class="ui-xs">Las 16 unidades, con su estado</span></span><span class="ui-chev">›</span></button>
           <button class="ui-item" data-action="apunte"><span class="ui-ico">📝</span><span class="ui-body"><span class="ui-item-title">Apunte rápido</span><span class="ui-xs">Después de una clase o reunión · 2 min</span></span>${pending ? `<span class="ui-chip ui-chip-accent ui-badge">${Util.plural(pending, "pendiente", "pendientes")}</span>` : ""}<span class="ui-chev">›</span></button>
         </div>
       </section>`;
     },
 
-    /* Pestaña «Practicar»: por tema y otras formas (incluida la sesión clásica y la de sin hablar). */
-    practicar() {
-      const ICON = { grammar: "📐", connectors: "🔗", phrasal: "🧩", uoe: "🎓" };
-      const topics = Hoy.topicsAdapter().topics().map((t) => {
-        const pct = t.total ? Math.round((t.mastered / t.total) * 100) : 0;
-        return `<button class="ui-item" data-action="temas"><span class="ui-ico">${ICON[t.id] || "📘"}</span><span class="ui-body"><span class="ui-item-title">${Util.esc(t.title)}</span>
-          ${t.parts ? `<span class="ui-xs">Partes 1–4 y texto completo semanal</span>` : `<span class="ui-xs">${t.mastered} de ${t.total} dominados${t.due ? ` · ${t.due} para repasar` : ""}</span>`}
-          <span style="display:block;height:6px;border-radius:6px;background:var(--ui-surface-2);margin-top:6px;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(pct, t.mastered ? 3 : 0)}%;background:var(--ui-accent)"></span></span></span><span class="ui-chev">›</span></button>`;
-      }).join("");
-      const errN = Stats.recurringErrors().length ? Session.errorQueueSize() : 0;
+    /* Pestaña «Temario»: etapas → unidades, con su estado. */
+    temario() {
+      const ac = Store.state.academia, cur = ACAD.next(ac, Util.today()).unit;
+      const row = (u) => {
+        const p = ACAD.unitProgress(ac, u.id);
+        const state = p.passed ? `<span class="ui-chip ui-chip-ok ui-badge">✓ ${p.best} %</span>` : p.blocks ? `<span class="ui-chip ui-badge">${p.blocks}/9</span>` : "";
+        return `<button class="ui-item" data-action="ac-unit" data-unit="${u.id}" ${u.id === cur ? 'style="border-left:3px solid var(--ui-accent)"' : ""}>
+          <span class="ui-ico" style="font-weight:700">${u.n}</span>
+          <span class="ui-body"><span class="ui-item-title">${Util.esc(u.title)}</span><span class="ui-xs">${Util.esc(u.grammarLabel)}</span></span>${state}<span class="ui-chev">›</span></button>`;
+      };
       return `<section class="ui-screen fade-in">
-        <h1 class="ui-h1">Practicar</h1>
-        <p class="ui-muted ui-small">Elige qué entrenar. Lo que falles vuelve en tu repaso.</p>
-        <h2 class="ui-h2">Por tema · 5–10 min</h2>
-        <div class="ui-list">${topics}</div>
-        ${Store.state.plan || Store.state.personal.length ? `<div class="ui-list ui-gap"><button class="ui-item" data-action="tab-go" data-view="parati"><span class="ui-ico">🧑‍🏫</span><span class="ui-body"><span class="ui-item-title">Para ti · de tu tutor</span><span class="ui-xs">Consejos y ejercicios de /plan-del-dia sobre tus fallos${Store.state.personal.length ? ` · ${Util.plural(Store.state.personal.length, "ejercicio", "ejercicios")}` : ""}</span></span><span class="ui-chev">›</span></button></div>` : ""}
-        <h2 class="ui-h2">Otras formas</h2>
-        <div class="ui-list">
-          <button class="ui-item" data-action="start"><span class="ui-ico">🎙️</span><span class="ui-body"><span class="ui-item-title">Sesión hablada · 20 min</span><span class="ui-xs">Repaso, oído con shadowing y hablar 4/3/2 (la sesión clásica)</span></span><span class="ui-chev">›</span></button>
-          <div class="ui-item"><span class="ui-ico">🤫</span><span class="ui-body"><span class="ui-item-title">Sin hablar</span><span class="ui-xs">Solo tocando: para el gimnasio o el transporte</span>
-            <span class="ui-row" style="gap:8px;margin-top:8px">${TRAIN_MINUTES.map((m) => `<button class="ui-btn ui-btn-secondary ui-btn-small" data-action="train" data-min="${m}">${m} min</button>`).join("")}</span></span></div>
-          <div class="ui-item"><span class="ui-ico">🧱</span><span class="ui-body"><span class="ui-item-title">Refuerzo por bloque</span><span class="ui-xs">Un bloque de la sesión hablada · no cuenta para la racha</span>
-            <span class="ui-row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${BLOCK_ORDER.map((k) => `<button class="ui-btn ui-btn-secondary ui-btn-small" data-action="drill" data-block="${k}">${Util.esc(D.BLOCK_META[k].title)}</button>`).join("")}</span></span></div>
-          ${errN ? `<button class="ui-item" data-action="drill-errors"><span class="ui-ico">🎯</span><span class="ui-body"><span class="ui-item-title">Repasar mis errores</span><span class="ui-xs">Solo lo que se te repite · ${Util.plural(errN, "ejercicio", "ejercicios")}</span></span><span class="ui-chev">›</span></button>`
-            : `<div class="ui-item"><span class="ui-ico">🎯</span><span class="ui-body"><span class="ui-item-title">Repasar mis errores</span><span class="ui-xs">Ahora no tienes errores que se repitan.</span></span></div>`}
+        <h1 class="ui-h1">Temario</h1>
+        <p class="ui-muted ui-small">Etapa 1 · B2 sólido y etapa 2 · Hacia C1. La unidad marcada es la que toca; puedes abrir cualquiera.</p>
+        ${ACAD.STAGES.map((s) => `<h2 class="ui-h2">Etapa ${s.n} · ${Util.esc(s.title)}</h2><div class="ui-list">${s.units.map((id) => row(ACAD.unitById(id))).join("")}</div>`).join("")}
+        <p class="ui-xs" style="margin-top:16px">La explicación completa está escrita en las unidades 1 y 2; el resto se escribe en las fases siguientes. Todas las unidades se pueden practicar ya con el material revisado.</p>
+      </section>`;
+    },
+
+    /* Detalle de una unidad: sus 3 clases (9 bloques), el test y lo guardado. */
+    unidad() {
+      const u = ACAD.unitById(this.unitId) || ACAD.UNITS[0], ac = Store.state.academia, p = ACAD.unitProgress(ac, u.id);
+      const L = ACAD.listening(u.listen[0], u.listen[1]);
+      const blockBtn = (c, k) => {
+        const when = ac.done[ACAD.blockKey(u.id, c.key, k)];
+        return `<button class="ui-item" data-action="ac-block" data-unit="${u.id}" data-cls="${c.key}" data-n="${k}">
+          <span class="ui-ico">${when ? "✓" : k}</span><span class="ui-body"><span class="ui-item-title">${Util.esc(c.blocks[k - 1].title)}</span><span class="ui-xs">${when ? `Hecho el ${Util.esc(when)}` : Util.esc(c.blocks[k - 1].subtitle)}</span></span><span class="ui-chev">›</span></button>`;
+      };
+      const tests = (ac.tests[u.id] || []).map((t) => `${t.pct} % (${t.date})`).join(" · ");
+      const lis = ac.listening[u.id], wr = ac.writing[u.id], sp = ac.speaking[u.id];
+      return `<section class="ui-screen fade-in">
+        <button class="ui-btn ui-btn-ghost ui-back" data-action="tab" data-tab="temario">‹ Temario</button>
+        <p class="ui-eyebrow">Etapa ${u.stage} · Unidad ${u.n}</p>
+        <h1 class="ui-h1">${Util.esc(u.title)}</h1>
+        <p class="ui-small">${Util.esc(u.goal)}</p>
+        <div class="ui-card ui-stack ui-gap">
+          <p class="ui-small"><b>Gramática:</b> ${Util.esc(u.grammarLabel)}</p>
+          <p class="ui-small"><b>Funciones:</b> ${Util.esc(u.fnLabel)}</p>
+          <p class="ui-small"><b>Listening real:</b> ${Util.esc(L.exam)} · examen de muestra ${L.paperN} · parte ${L.part}</p>
+          <p class="ui-xs">${p.blocks} de 9 bloques hechos${p.best != null ? ` · mejor test: ${p.best} %` : ""}</p>
         </div>
+        ${ACAD.CLASSES.map((c) => `<h2 class="ui-h2">Clase ${c.key} · ${Util.esc(c.title)}</h2><div class="ui-list">${[1, 2, 3].map((k) => blockBtn(c, k)).join("")}</div>`).join("")}
+        <h2 class="ui-h2">Test de la unidad</h2>
+        <div class="ui-list">
+          <button class="ui-item" data-action="ac-test" data-unit="${u.id}"><span class="ui-ico">📝</span><span class="ui-body"><span class="ui-item-title">${p.passed ? "Repetir el test" : "Hacer el test"} · 15 min</span><span class="ui-xs">${tests ? Util.esc(tests) : `12 preguntas sin pistas · se aprueba con el ${ACAD.PASS} %`}</span></span><span class="ui-chev">›</span></button>
+          ${p.needsRefuerzo ? `<button class="ui-item" data-action="ac-refuerzo" data-unit="${u.id}"><span class="ui-ico">🔁</span><span class="ui-body"><span class="ui-item-title">Refuerzo · 15 min</span><span class="ui-xs">Lo que fallaste en el último test</span></span><span class="ui-chev">›</span></button>` : ""}
+        </div>
+        ${lis || wr || sp ? `<h2 class="ui-h2">Lo que has guardado</h2><div class="ui-card ui-stack ui-gap">
+          ${lis ? `<p class="ui-small"><b>Listening:</b> ${lis.ok}/${lis.total} (${Util.esc(lis.date)})</p>` : ""}
+          ${sp ? `<p class="ui-small"><b>Speaking (autoevaluación, 1–3):</b> gramática y vocabulario ${sp.gv} · discurso ${sp.dm} · pronunciación ${sp.pr} · interacción ${sp.ic}</p>` : ""}
+          ${wr ? `<p class="ui-small"><b>Tu texto (${Util.esc(wr.date)}):</b></p><p class="ui-small" lang="en" style="white-space:pre-wrap">${Util.esc(wr.text)}</p>` : ""}
+        </div>` : ""}
       </section>`;
     },
 
@@ -2323,19 +2436,12 @@ ${statsCard}
             <button class="ui-btn ui-btn-primary" data-action="ir-entrada">Entrar o crear cuenta</button></div>`;
         }
       }
-      const voices = [["en-GB", "Británico"], ["en-US", "Americano"], ["en-AU", "Australiano"]];
       return `<section class="ui-screen fade-in">
         <h1 class="ui-h1">Perfil</h1>
         ${account}
         <h2 class="ui-h2">Preferencias</h2>
         <div class="ui-list">
-          <div class="ui-item"><span class="ui-body"><span class="ui-item-title">Nivel</span><span class="ui-xs">B2 da prioridad al contenido central</span></span>
-            <span class="ui-seg" role="group" aria-label="Nivel">${["b2", "c1"].map((lv) => `<button data-action="level" data-level="${lv}" aria-pressed="${set.level === lv}">${lv.toUpperCase()}</button>`).join("")}</span></div>
-          <label class="ui-item"><span class="ui-body"><span class="ui-item-title">Acento de la voz</span><span class="ui-xs">Para escuchar y dictar</span></span>
-            <select class="ui-select" style="width:auto;min-height:40px" data-action="voice">${voices.map(([v, l]) => `<option value="${v}" ${set.voice === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-          <label class="ui-item"><span class="ui-body"><span class="ui-item-title">Dilo también en voz alta</span><span class="ui-xs">En la sesión de 30 min, tras escribir, lo dices</span></span>${sw("hoy-aloud", h.speakAloud)}</label>
-          <label class="ui-item"><span class="ui-body"><span class="ui-item-title">Leer en voz alta al acertar</span><span class="ui-xs">${Speech.supported ? "La app pronuncia la respuesta" : "Este navegador no tiene voz"}</span></span>${sw("toggle-tts", set.tts, !Speech.supported)}</label>
-          <label class="ui-item"><span class="ui-body"><span class="ui-item-title">Decirlo antes de ver las opciones</span><span class="ui-xs">En la sesión hablada</span></span>${sw("toggle-produce", set.produceFirst)}</label>
+          <label class="ui-item"><span class="ui-body"><span class="ui-item-title">Dilo también en voz alta</span><span class="ui-xs">En las clases, después de escribir o acertar, lo dices una vez</span></span>${sw("hoy-aloud", h.speakAloud)}</label>
         </div>
         <h2 class="ui-h2">Tus datos</h2>
         <div class="ui-list">
@@ -2413,18 +2519,34 @@ ${statsCard}
         </div>`;
     },
 
-    /* «Mi progreso»: zonas de mejora, constancia, vocabulario activo y acierto por tipo. */
+    /* Avance del programa: unidades, tests, revisiones mensuales, listening y speaking. */
+    programa() {
+      const ac = Store.state.academia, U = ACAD.UNITS;
+      const ps = U.map((u) => ({ u, p: ACAD.unitProgress(ac, u.id) }));
+      const passed = ps.filter((x) => x.p.passed).length, blocks = ps.reduce((a, x) => a + x.p.blocks, 0);
+      const tile = (v, l) => `<div style="text-align:center"><b style="display:block;font-size:26px;letter-spacing:-.02em">${v}</b><span class="ui-xs">${l}</span></div>`;
+      const lis = Object.values(ac.listening), lisOk = lis.reduce((a, r) => a + r.ok, 0), lisT = lis.reduce((a, r) => a + r.total, 0);
+      const sp = Object.values(ac.speaking);
+      const avg = (k) => (sp.length ? (sp.reduce((a, r) => a + r[k], 0) / sp.length).toFixed(1) : "—");
+      const rows = ps.filter((x) => x.p.blocks || x.p.best != null).map(({ u, p }) => `<div class="ui-item" style="display:block"><span class="ui-row ui-between"><span class="ui-item-title">${u.n}. ${Util.esc(u.title)}</span><span class="ui-small">${p.best != null ? `<b class="${p.passed ? "ui-ok" : "ui-ko"}">${p.best} %</b>` : `${p.blocks}/9`}</span></span>
+          <span style="display:block;height:6px;border-radius:6px;background:var(--ui-surface-2);margin-top:6px;overflow:hidden"><span style="display:block;height:100%;width:${Math.round((p.blocks / 9) * 100)}%;background:${p.passed ? "var(--ui-ok)" : "var(--ui-accent)"}"></span></span></div>`).join("");
+      const monthly = ac.monthly.map((m) => `${m.pct} % (${m.date})`).join(" · ");
+      return `<h2 class="ui-h2">Programa</h2>
+        <div class="ui-card"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${tile(`${passed}<span class="ui-xs">/16</span>`, "unidades aprobadas")}${tile(`${blocks}<span class="ui-xs">/144</span>`, "bloques hechos")}${tile(lisT ? `${Math.round((lisOk / lisT) * 100)} %` : "—", "listening real")}</div>
+          ${monthly ? `<p class="ui-xs" style="margin-top:12px">Revisiones mensuales: ${Util.esc(monthly)}</p>` : `<p class="ui-xs" style="margin-top:12px">La revisión mensual aparece 4 semanas después de empezar, cuando ya hayas aprobado alguna unidad.</p>`}</div>
+        ${rows ? `<div class="ui-list ui-gap">${rows}</div>` : ""}
+        ${sp.length ? `<div class="ui-card ui-gap"><p class="ui-small"><b>Speaking</b> · tu autoevaluación media (1–3) en ${Util.plural(sp.length, "unidad", "unidades")}</p>
+          <p class="ui-xs">Gramática y vocabulario ${avg("gv")} · discurso ${avg("dm")} · pronunciación ${avg("pr")} · interacción ${avg("ic")}</p></div>` : ""}`;
+    },
+
+    /* «Progreso»: programa, constancia, vocabulario activo y acierto por tipo. */
     progress() {
       const st = Store.state, today = Util.today(), P = C.Progress;
       const streak = Stats.streak(), weeks = P.weeks(st, today, 8), thisWeek = weeks[weeks.length - 1].days;
-      const zones = Stats.zones2(), voc = Stats.vocab(), cats = Stats.byCategory(), parts = this.legacyParts();
-      const advice = Stats.levelAdvice();
+      const voc = Stats.vocab(), cats = Stats.byCategory(), parts = this.legacyParts();
       const tile = (v, l, cls = "") => `<div style="text-align:center"><b class="${cls}" style="display:block;font-size:26px;letter-spacing:-.02em">${v}</b><span class="ui-xs">${l}</span></div>`;
-      const zoneRows = zones.length ? zones.map((z, i) => `<div class="ui-item" style="border-left:3px solid var(--ui-accent)"><span class="ui-body"><span class="ui-item-title">${Util.esc(z.title)}</span><span class="ui-xs">${Util.esc(z.why)}</span></span>
-          <button class="ui-btn ${i === 0 ? "ui-btn-primary" : "ui-btn-secondary"} ui-btn-small" data-action="zona" data-go="${z.go}" data-topic="${z.topic || ""}" data-sub="${Util.esc(z.sub || "")}">${z.cta}</button></div>`).join("")
-        : `<div class="ui-item"><span class="ui-body ui-small ui-muted">Aún no hay datos suficientes. Haz unas cuantas sesiones y aquí verás en qué fijarte.</span></div>`;
       const bars = weeks.map((w, i) => `<div style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px" title="Semana del ${w.start}: ${w.days} días">
-          <span class="ui-xs">${w.days}</span><i style="display:block;width:100%;max-width:22px;border-radius:6px;height:${Math.max(6, Math.round((w.days / 7) * 100))}%;background:${w.days >= 5 ? "var(--ui-ok)" : w.days ? "var(--ui-accent)" : "var(--ui-surface-2)"}"></i>
+          <span class="ui-xs">${w.days}</span><i style="display:block;width:100%;max-width:22px;border-radius:6px;height:${Math.max(6, Math.round((w.days / 7) * 100))}%;background:${w.days >= 3 ? "var(--ui-ok)" : w.days ? "var(--ui-accent)" : "var(--ui-surface-2)"}"></i>
           <span class="ui-xs">${i === weeks.length - 1 ? "Esta" : `${w.start.slice(8)}/${w.start.slice(5, 7)}`}</span></div>`).join("");
       const arrow = (t) => (t.delta === null ? "" : t.delta >= 3 ? `<span class="ui-ok">▲ ${t.delta}</span>` : t.delta <= -3 ? `<span class="ui-ko">▼ ${-t.delta}</span>` : `<span class="ui-muted">=</span>`);
       const catRows = cats.length ? cats.map((c) => `<div class="ui-item" style="display:block"><span class="ui-row ui-between"><span class="ui-item-title">${Util.esc(c.label)}</span><span class="ui-small"><b>${c.pct} %</b> ${arrow(c.trend)}</span></span>
@@ -2436,14 +2558,11 @@ ${statsCard}
       const sub = (view, ico, title, desc) => `<button class="ui-item" data-action="tab-go" data-view="${view}"><span class="ui-ico">${ico}</span><span class="ui-body"><span class="ui-item-title">${title}</span><span class="ui-xs">${desc}</span></span><span class="ui-chev">›</span></button>`;
       return `<section class="ui-screen fade-in">
         <h1 class="ui-h1">Progreso</h1>
-        ${advice === "up" ? `<div class="ui-note ui-note-ok ui-gap">Llevas 5 sesiones seguidas por encima del 85 % en B2: puedes subir a C1 en Perfil → Nivel.</div>`
-          : advice === "down" ? `<div class="ui-note ui-gap">Tus 3 últimas sesiones en C1 están por debajo del 60 %. Consolida unos días en B2 (Perfil → Nivel): no es un paso atrás.</div>` : ""}
-        <h2 class="ui-h2">Zonas de mejora</h2>
-        <div class="ui-list">${zoneRows}</div>
+        ${this.programa()}
         <h2 class="ui-h2">Constancia</h2>
         <div class="ui-card">
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${tile(streak.current, streak.current === 1 ? "día de racha" : "días de racha", streak.current ? "ui-accent" : "")}${tile(`${thisWeek}<span class="ui-xs">/5</span>`, "días esta semana", thisWeek >= 5 ? "ui-ok" : "")}${tile(streak.best, "mejor racha")}</div>
-          <p class="ui-xs" style="margin-top:14px">Días practicados por semana · objetivo 5</p>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${tile(streak.current, streak.current === 1 ? "día de racha" : "días de racha", streak.current ? "ui-accent" : "")}${tile(`${thisWeek}<span class="ui-xs">/4</span>`, "días esta semana", thisWeek >= 3 ? "ui-ok" : "")}${tile(streak.best, "mejor racha")}</div>
+          <p class="ui-xs" style="margin-top:14px">Días practicados por semana · tu objetivo: 3–4</p>
           <div style="display:flex;align-items:flex-end;gap:6px;height:110px;margin-top:6px">${bars}</div>
         </div>
         <h2 class="ui-h2">Vocabulario activo</h2>
@@ -2456,7 +2575,6 @@ ${statsCard}
           ${sub("nivel", "🏅", "Tu nivel de expresión", last ? `Último chequeo: ${Util.esc(last.global ? last.global.nivel : "")} · ${Util.esc(last.fecha || "")}` : "Con /chequeo-nivel en el ordenador")}
           ${sub("errores", "🎯", "Errores recurrentes", recurringN ? `${Util.plural(recurringN, "patrón activo", "patrones activos")}` : "Ninguno ahora mismo")}
           ${sub("banco", "📒", "Banco de palabras", `${Util.plural(parts.words.length, "palabra", "palabras")}${parts.dueWords ? ` · ${parts.dueWords} para repasar` : ""}`)}
-          ${sub("estadisticas", "📊", "Estadísticas de la sesión hablada", "Precisión por bloque y por ámbito")}
         </div>
       </section>`;
     },
@@ -2464,7 +2582,7 @@ ${statsCard}
     /* Subpáginas con piezas antiguas (en oscuro hasta la parte 3). */
     SUBPAGES: {
       nivel: ["progreso", "Progreso"], errores: ["progreso", "Progreso"], banco: ["progreso", "Progreso"], estadisticas: ["progreso", "Progreso"],
-      parati: ["practicar", "Practicar"], github: ["perfil", "Perfil"]
+      parati: ["progreso", "Progreso"], github: ["perfil", "Perfil"]
     },
     subpage(v) {
       const [backView, backLabel] = this.SUBPAGES[v];
@@ -3766,7 +3884,8 @@ ${statsCard}
       Store.requestPersist();
       Speech.init();
       this.bind();
-      if (Session.restore()) this.view = "session";
+      if (Academia.available() && Academia.inRun()) this.view = "clase"; // iOS cerró la app a mitad de un bloque
+      else if (Session.restore()) this.view = "session";
       else if (Hoy.available() && Hoy.loadRun()) this.view = "hoy"; // iOS cerró la app a mitad de sesión
       else if (Hoy.available() && Hoy.loadRun(Hoy.TOPIC_KEY)) this.view = "tema"; // … o a mitad de una tanda por tema
       Views.render();
@@ -3888,6 +4007,16 @@ ${statsCard}
         const a = el.dataset.action;
         switch (a) {
           case "start": Session.start("full"); break;
+          case "ac-next": if (Academia.available()) Academia.open(Academia.next()); break;
+          case "ac-resume": if (Academia.available()) this.go("clase"); break;
+          case "ac-unit": Views.unitId = el.dataset.unit; this.go("unidad"); break;
+          case "ac-block": if (Academia.available()) Academia.open({ kind: "clase", unit: el.dataset.unit, cls: el.dataset.cls, n: Number(el.dataset.n) }); break;
+          case "ac-test": if (Academia.available()) Academia.open({ kind: "test", unit: el.dataset.unit }); break;
+          case "ac-refuerzo": {
+            const p = ACAD.unitProgress(Store.state.academia, el.dataset.unit);
+            if (Academia.available() && p.last) Academia.open({ kind: "refuerzo", unit: el.dataset.unit, failed: p.last.failed });
+            break;
+          }
           case "hoy-start": if (Hoy.available()) this.go("hoy"); break;
           case "apunte": if (Hoy.available()) this.go("apunte"); break;
           case "temas": if (Hoy.available()) this.go("temas"); break;
@@ -4068,7 +4197,7 @@ ${statsCard}
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         const tag = e.target.tagName;
         const typing = tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT";
-        if (this.view === "home" && e.key === "Enter" && !typing && tag !== "BUTTON" && tag !== "SUMMARY") { e.preventDefault(); if (Hoy.available()) this.go("hoy"); else Session.start("full"); return; }
+        if (this.view === "home" && e.key === "Enter" && !typing && tag !== "BUTTON" && tag !== "SUMMARY") { e.preventDefault(); if (Academia.available()) { if (Academia.inRun()) this.go("clase"); else Academia.open(Academia.next()); } return; }
         if (this.view !== "session" || !Session.s) return;
         // Con la confirmación de salida abierta: Esc la cierra y Enter activa el botón enfocado.
         if (Views.exitAsk) { if (e.key === "Escape") { e.preventDefault(); Views.hideExitAsk(); } return; }
@@ -4113,7 +4242,7 @@ ${statsCard}
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (!hadController) { hadController = true; return; }
         if (this.reloading) return;
-        if (["home", "progreso", "temas"].includes(this.view)) { this.reloading = true; location.reload(); }
+        if (["home", "progreso", "temario", "unidad", "temas"].includes(this.view)) { this.reloading = true; location.reload(); }
         else this.updateReady = true;
       });
       navigator.serviceWorker.register("./sw.js").then((reg) => { this.swReg = reg; }).catch(() => { /* offline opcional */ });

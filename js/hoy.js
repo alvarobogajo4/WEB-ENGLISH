@@ -33,6 +33,7 @@
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
   function sentenceEl(text, highlight) {
+    if (text == null || text === "") return null;
     if (highlight) {
       const i = text.toLowerCase().indexOf(highlight.toLowerCase());
       if (i >= 0) return h("p.sentence", text.slice(0, i), h("mark", text.slice(i, i + highlight.length)), text.slice(i + highlight.length));
@@ -106,7 +107,7 @@
       run.shownBlock = cur.block;
       run.blockStart = Date.now();
       // En las tandas por tema, el resumen va directo (sin pantalla de «Empezar el bloque»).
-      if (!(cur.block === "close" && run.session.kind === "topic")) return blockIntro(cur);
+      if (!(cur.block === "close" && run.session.kind !== "daily")) return blockIntro(cur);
     }
     run.stepStart = Date.now();
     frame(cur, RENDER[cur.type](cur));
@@ -116,7 +117,7 @@
     const b = (run.session.blocks || S.BLOCKS).find((x) => x.key === cur.block);
     const n = run.session.steps.filter((s) => s.block === cur.block).length;
     frame(cur, [
-      h("p.eyebrow", `Bloque ${b.n} de ${(run.session.blocks || S.BLOCKS).length} · ${b.minutes} min`),
+      h("p.eyebrow", b.label || `Bloque ${b.n} de ${(run.session.blocks || S.BLOCKS).length} · ${b.minutes} min`),
       h("h2", b.title),
       h("p.muted", b.subtitle),
       cur.block !== "close" ? h("p.small.muted", `${n === 1 ? "1 paso" : `${n} pasos`}. Si se acaba el tiempo, el reloj se pone ámbar y sigue: no se corta nada.`) : null,
@@ -187,7 +188,7 @@
         answer(cur, S.quality({ correct: ok }), { given: o, expected: cur.answer });
         out.replaceChildren(feedback(ok, { answer: ok ? null : cur.answer, why: cur.why }), contBtn());
       } }, o)));
-      return [h("p.prompt", cur.prompt), sentenceEl(cur.sentence, cur.highlight), box, out];
+      return [h("p.prompt", cur.prompt), cur.source ? h("p.source", cur.source) : null, sentenceEl(cur.sentence, cur.highlight), box, out];
     },
 
     fn(cur) { return RENDER.choose(cur); },
@@ -352,6 +353,163 @@
       return [h("p.prompt", cur.prompt), line, pool, undo, out];
     },
 
+    /* ---------------- Academia ---------------- */
+
+    /* Tarjeta informativa (objetivo de la unidad, explicación pendiente…). */
+    info(cur) {
+      return [
+        cur.eyebrow ? h("p.eyebrow", cur.eyebrow) : null,
+        h("h2", cur.title),
+        (cur.body || []).map((p) => h("p", p)),
+        h("button.primary", { onclick: () => { answer(cur, null); next(); } }, "Continuar")
+      ];
+    },
+
+    /* Teoría: puntos en español, ejemplos en inglés y la fuente. */
+    theory(cur) {
+      return [
+        h("p.eyebrow", `Explicación · ${cur.n} de ${cur.of}`),
+        h("h2", cur.title),
+        h("ul.points", cur.points.map((p) => h("li", p))),
+        cur.examples.length ? h("div.ex", h("p.label", "Ejemplos"), cur.examples.map((e) => h("div.exrow", h("p.sentence", { lang: "en" }, e.en), e.es ? h("p.small.muted", e.es) : null))) : null,
+        cur.warn ? h("p.warn", "⚠ ", cur.warn) : null,
+        refEl(cur.ref),
+        h("button.primary", { onclick: () => { answer(cur, null); next(); } }, "Entendido")
+      ];
+    },
+
+    /* Escribir: un texto corto con lo de la unidad. Se compara con la lista de
+     * comprobación y, si existe, con un texto modelo. La clase C guarda tu texto. */
+    write(cur) {
+      const ta = h("textarea", { rows: cur.short ? "4" : "8", autocapitalize: "sentences", spellcheck: "false", lang: "en", placeholder: "Escribe en inglés", "aria-label": "Tu texto" });
+      const count = h("p.small.muted", "0 palabras");
+      ta.addEventListener("input", () => { const n = (ta.value.trim().match(/\S+/g) || []).length; count.textContent = `${n} ${n === 1 ? "palabra" : "palabras"}`; });
+      const checks = h("div.checks", (cur.checks || []).map((c) => h("label.check", h("input", { type: "checkbox" }), h("span", c))));
+      const out = h("div");
+      const done = () => {
+        if (!ta.value.trim()) return ta.focus();
+        ta.disabled = true; btn.remove();
+        if (!cur.short && A.academy) A.academy("writing", cur.unit, { text: ta.value.trim() });
+        const n = checks.querySelectorAll("input:checked").length, total = (cur.checks || []).length;
+        out.replaceChildren(
+          h("div.fb",
+            total ? h("p.fbh", `Has marcado ${n} de ${total}`) : null,
+            cur.model ? [h("p.small.muted", "Un texto modelo para comparar (no es la única forma correcta):"), h("p.model", { lang: "en" }, cur.model)]
+              : h("p.small", "Esta unidad aún no tiene texto modelo. Repasa tu texto con la lista: si falta algo, añádelo."),
+            !cur.short ? h("p.small.muted", "Tu texto queda guardado en tu progreso.") : null,
+            speakAloud() ? h("p.small.aloud", "🔊 Léelo ahora en voz alta, una vez, a ritmo normal.") : null),
+          contBtn());
+      };
+      const btn = h("button.primary", { onclick: done }, "He terminado");
+      return [h("p.eyebrow", cur.short ? "Tus frases" : "Escribir"), h("p.prompt", cur.task), ta, count,
+        (cur.checks || []).length ? [h("p.small.muted", "Antes de terminar, marca lo que has usado:"), checks] : null, btn, out];
+    },
+
+    /* Decirlo en corto: 1 minuto en voz alta. Después, el modelo y la autoevaluación con los
+     * 4 criterios del speaking de Cambridge (manual de B2 First, glosario de criterios). */
+    speak(cur) {
+      const CRIT = [
+        ["gv", "Grammar and Vocabulary", "Gramática y palabras adecuadas a la tarea, con variedad y control."],
+        ["dm", "Discourse Management", "Ideas claras, relevantes y conectadas (conectores), sin repetir lo mismo."],
+        ["pr", "Pronunciation", "Se te entiende: sonidos, acento de palabra y de frase, entonación."],
+        ["ic", "Interactive Communication", "Desarrollas más que el mínimo y propones o preguntas. Si hablas solo, piensa en cómo seguiría la conversación."]
+      ];
+      const scores = {};
+      const clock = h("p.bigclock", "1:00"), out = h("div");
+      let timer = null, left = cur.secs;
+      const stopTimer = () => { if (timer) clearInterval(timer); timer = null; };
+      const grade = () => {
+        stopTimer(); go.remove(); end.remove();
+        const saveBtn = h("button.primary", { disabled: true, onclick: () => {
+          if (A.academy) A.academy("speaking", cur.unit, { ...scores });
+          answer(cur, null); next();
+        } }, "Guardar y seguir");
+        out.replaceChildren(
+          h("div.fb", h("p.label", "Un modelo (más largo que tu minuto)"), h("p.model", { lang: "en" }, cur.model), refEl(cur.ref)),
+          h("h3", "¿Cómo te ha salido?"),
+          h("p.small.muted", "Los 4 criterios con los que Cambridge evalúa el speaking."),
+          h("div", CRIT.map(([k, name, desc]) => h("div.crit", h("p", h("strong", name)), h("p.small.muted", desc),
+            h("div.seg", [[1, "A mejorar"], [2, "Regular"], [3, "Bien"]].map(([v, l]) => h("button.segbtn", { type: "button", "aria-pressed": "false", onclick: (e) => {
+              scores[k] = v;
+              e.currentTarget.parentNode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
+              saveBtn.disabled = Object.keys(scores).length < CRIT.length;
+            } }, l)))))),
+          saveBtn);
+      };
+      const go = h("button.primary", { onclick: () => {
+        go.disabled = true; go.textContent = "Hablando…"; end.hidden = false;
+        timer = setInterval(() => {
+          left--; clock.textContent = mmss(Math.max(0, left));
+          if (left <= 0) { clock.classList.add("over"); grade(); }
+        }, 1000);
+      } }, "Empezar · 1 minuto");
+      const end = h("button.secondary", { hidden: true, onclick: grade }, "He terminado");
+      return [
+        h("p.eyebrow", "Decirlo en corto · en voz alta"),
+        h("p.prompt", cur.brief),
+        cur.phrases.length ? [h("p.label", "Usa al menos dos de estas"), h("div.chips", cur.phrases.map((p) => h("span.pill", { lang: "en" }, p)))] : null,
+        cur.framework.length ? [h("p.label", "Estructura"), h("ol.points", cur.framework.map((f) => h("li", f)))] : null,
+        h("p.small.muted", "Prepáralo 30 segundos sin escribir. Luego habla 1 minuto seguido: si te atascas, reformula y sigue."),
+        clock, go, end, out
+      ];
+    },
+
+    /* Listening real: examen de muestra oficial de Cambridge. Se escucha fuera de la app
+     * (PDF + audio del ZIP oficial) y aquí se corrige con la clave oficial. */
+    listen(cur) {
+      const t = cur.task, a = t.audio, answers = {}, out = h("div");
+      const when = a.from ? `del minuto ${a.from} al ${a.to}${a.approx ? " (aproximado: lo he medido por las pausas; la grabación anuncia cada parte)" : ""}` : `unos ${a.minutes} minutos`;
+      const rows = t.questions.map((q) => {
+        if (t.choices) {
+          return h("div.lq", h("span.lqn", String(q.n)), h("div.seg.wrap", t.choices.map((c) => h("button.segbtn", { type: "button", "aria-pressed": "false", "aria-label": `Pregunta ${q.n}: ${c}`, onclick: (e) => {
+            answers[q.n] = c;
+            e.currentTarget.parentNode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
+          } }, c))));
+        }
+        const inp = h("input", { type: "text", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false", lang: "en", "aria-label": `Pregunta ${q.n}`, placeholder: "Tu respuesta" });
+        inp.addEventListener("input", () => { answers[q.n] = inp.value; });
+        return h("div.lq", h("span.lqn", String(q.n)), inp);
+      });
+      const check = () => {
+        const r = window.E20_ACADEMIA.checkListening(t, answers);
+        if (r.res.some((x) => !x.given) && !confirm("Hay preguntas sin responder. ¿Corregir igualmente?")) return;
+        btn.remove(); skip.remove();
+        if (A.academy) A.academy("listening", cur.unit, { ok: r.ok, total: r.total });
+        answer(cur, null);
+        const wrong = r.res.filter((x) => !x.ok);
+        out.replaceChildren(h("div.fb" + (r.ok / r.total >= 0.6 ? ".ok" : ".ko"),
+          h("p.fbh", `${r.ok}/${r.total} bien`),
+          wrong.length ? h("ul.summary", wrong.map((x) => h("li", h("strong", `${x.n}. ${x.key}`), x.given ? h("span.muted", ` (pusiste «${x.given}»)`) : h("span.muted", " (sin respuesta)")))) : h("p.small", "Todo bien."),
+          h("p.small", "Para entender los fallos: vuelve a escuchar solo esa parte con la pregunta delante. La clave oficial está en el PDF de respuestas del mismo ZIP."),
+          refEl(t.ref)), contBtn());
+      };
+      const btn = h("button.primary", { onclick: check }, "Corregir con la clave oficial");
+      const skip = h("button.link", { onclick: () => { answer(cur, null); next(); } }, "Ahora no puedo escuchar: lo dejo para luego");
+      return [
+        h("p.eyebrow", `Listening real · ${t.exam} · examen de muestra ${t.paperN} · parte ${t.part}`),
+        h("h2", "Escucha voces reales y responde"),
+        h("ol.points",
+          h("li", "Descarga el examen oficial (ZIP de Cambridge, unos ", String(t.mb), " MB; mejor con wifi, una sola vez): ", h("a", { href: t.zip, target: "_blank", rel: "noopener" }, "descargar el ZIP"), "."),
+          h("li", "Abre el PDF «", h("em", t.pdf), "» y busca la parte ", String(t.part), ". ", t.task),
+          h("li", "Antes de escuchar (2 min): lee las preguntas y subraya las palabras clave."),
+          h("li", "Escucha el audio «", h("em", a.files.join("», «")), "», ", when, ". Cada fragmento suena dos veces, como en el examen."),
+          h("li", "Apunta tus respuestas abajo y corrige.")),
+        h("p.small.muted", "La clave admite como opcionales las palabras entre paréntesis y, en las respuestas escritas, la ortografía cuenta."),
+        h("div.lqs", rows), btn, skip, out
+      ];
+    },
+
+    /* Expresiones de los audios antiguos (voces sintéticas): se pueden guardar en tu banco. */
+    glossary(cur) {
+      return [
+        h("p.eyebrow", "Expresiones útiles de la unidad"),
+        h("p.small.muted", "Salen de los audios de práctica antiguos de la app. Guarda en tu banco las que quieras repasar."),
+        h("ul.gloss", cur.items.map((g) => h("li", h("span", h("strong", { lang: "en" }, g.en), h("span.small.muted", ` — ${g.es}`)),
+          A.addWord ? h("button.link", { onclick: (e) => { A.addWord(g.en, g.es); e.currentTarget.disabled = true; e.currentTarget.textContent = "✓ En tu banco"; } }, "Guardar") : null))),
+        h("button.primary", { onclick: () => { answer(cur, null); next(); } }, "Continuar")
+      ];
+    },
+
     close(cur) {
       const res = run.results.filter((r) => r.q != null);
       const ok = res.filter((r) => r.q >= 3).length, first = res.filter((r) => r.q >= 5).length;
@@ -360,6 +518,23 @@
         h("div", h("strong", `${ok}/${res.length}`), h("span.small.muted", "bien")),
         h("div", h("strong", String(first)), h("span.small.muted", "a la primera")),
         h("div", h("strong", `${mins} min`), h("span.small.muted", "de práctica")));
+      const k = run.session.kind;
+      if (k === "clase" || k === "test" || k === "refuerzo" || k === "mensual" || k === "reenganche") {
+        const pct = res.length ? Math.round((ok / res.length) * 100) : null;
+        const graded = k === "test" || k === "mensual";
+        const pass = window.E20_ACADEMIA ? window.E20_ACADEMIA.PASS : 70;
+        const finishAnd = (then) => { const r = A.finish(run.session, run.results) || {}; stop(); run = null; A.clearRun(); then(r); };
+        return [
+          h("p.eyebrow", k === "clase" ? "Bloque terminado" : k === "test" ? "Test terminado" : k === "mensual" ? "Revisión mensual terminada" : "Hecho"),
+          res.length ? stats : null,
+          graded && pct != null ? h("h2", k === "test" ? (pct >= pass ? `Aprobado: ${pct} %` : `${pct} %: toca refuerzo`) : `${pct} %`) : null,
+          h("p.muted.small", k === "test"
+            ? (pct >= pass ? "Unidad cerrada. Lo que has fallado vuelve en tu repaso espaciado." : `Se aprueba con el ${pass} %. La siguiente clase será un refuerzo con lo que has fallado; después repites el test.`)
+            : res.length && res.length - first ? "Lo que no te ha salido a la primera vuelve antes en tu repaso espaciado." : "Tu progreso está guardado."),
+          A.again ? h("button.primary", { onclick: () => finishAnd(() => A.again()) }, "Siguiente") : null,
+          h("button.secondary.wide", { onclick: () => finishAnd(() => A.exit()) }, "Volver a Hoy")
+        ];
+      }
       if (run.session.kind === "topic") {
         return [
           h("p.eyebrow", "Tanda terminada"),

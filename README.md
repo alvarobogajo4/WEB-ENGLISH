@@ -6,10 +6,26 @@
 
 | Pestaña | Qué hay |
 |---|---|
-| **Hoy** | Saludo, racha, días de la semana, la sesión de 30 minutos (con su foco) y el apunte rápido |
-| **Practicar** | Por tema (gramática, conectores, phrasal verbs, Use of English) y otras formas: sesión hablada de 20 min (la clásica), sin hablar (3/5/10 min), refuerzo por bloque, repasar mis errores y «Para ti» (el plan de /plan-del-dia, si lo hay) |
-| **Progreso** | Zonas de mejora, constancia, vocabulario activo y acierto por tipo; subpáginas: nivel de expresión, errores recurrentes, banco de palabras y estadísticas de la sesión hablada |
-| **Perfil** | Cuenta, preferencias (nivel, acento, voz alta), copia de seguridad, tutor del ordenador, copia en GitHub (opcional), cerrar sesión y reiniciar progreso |
+| **Hoy** | Tu próxima clase de la academia (o el test, el refuerzo, la revisión mensual o la vuelta tras una pausa), la semana con objetivo de 3–4 días y el apunte rápido |
+| **Temario** | Las 16 unidades por etapas, con el estado de cada clase y bloque. Puedes abrir cualquiera |
+| **Progreso** | Programa (unidades aprobadas, bloques hechos, listening real, revisiones mensuales, speaking), constancia y vocabulario activo |
+| **Perfil** | Cuenta, «Dilo también en voz alta», copia de seguridad, tutor del ordenador, copia en GitHub (opcional), cerrar sesión y reiniciar progreso |
+
+## La academia (fase 1, diciembre de 2026)
+
+Diseño completo y fuentes: [`docs/academia/diseno.md`](docs/academia/diseno.md). Código: `js/academia.js` (lógica pura, con tests en `tests/academia.test.js`); el reproductor es `js/hoy.js`.
+
+- **16 unidades**, 3 clases cada una (A Gramática · B Vocabulario y Use of English · C Aplica), y 3 bloques de unos 15 minutos por clase: 144 bloques.
+- **Test de unidad** de 12 ítems sin pistas. Si no llegas al 70 %, la app te propone un **refuerzo** con los fallos y puedes repetir el test.
+- **Revisión mensual** cada 28 días y **vuelta suave** si pasan más de 7 días sin clase.
+  - El 70 %, los 28 días y los 7 días son **criterios míos**, no de una fuente oficial.
+- **Listening real**: cada unidad usa una parte de los exámenes de muestra oficiales de Cambridge (B2 First y C1 Advanced, 2 papers cada uno). La app enlaza el ZIP oficial (audio, examen y clave) y corrige tus respuestas con la clave oficial.
+  - En el paper 1 de B2 el audio es un solo archivo: los minutos de inicio de cada parte son aproximados (medidos por las pausas).
+  - Cambridge no indica el acento de cada audio y no he encontrado transcripción oficial.
+  - Una parte de listening dura 8–15 minutos de audio, así que ese bloque puede pasar de 15.
+- **Speaking** de 1 minuto con los 4 criterios del handbook de B2 First (autoevaluación de 1 a 3).
+- Teoría nueva en español con ejemplos en inglés: unidades 1 y 2 (`js/content/teoria-01.js`), contrastada con *English Grammar Today* (Cambridge Dictionary). Las demás unidades usan por ahora el material ya revisado. Las unidades 8, 9, 12 y 13 tienen poca gramática propia y tiran de transformaciones; se completan en las fases 2 y 3.
+- Se retiraron de la navegación «Practicar», el nivel, la voz sintética y las zonas de mejora. Su código y tus datos siguen ahí; el progreso por id se conserva.
 
 - **Entrada:** si hay cuenta configurada y no has entrado, la app abre una pantalla de entrada (email y contraseña, Google o «Continuar sin cuenta»). Una vez dentro, no vuelve a salir.
 - **Diseño:** `css/ui.css`, el sistema de diseño (claro u oscuro según el dispositivo, tipografía del sistema, un acento ámbar). Las subpáginas, la sesión hablada y su resumen ya usan el sistema de diseño, también el interior de todos sus ejercicios. `css/legacy.css` solo da servicio al código antiguo que ya no se muestra (y aporta la base de estilos): un subconjunto estático de Tailwind (sin CDN, funciona sin conexión) cuyos colores también siguen el modo claro u oscuro. Se regenera con `sh scripts/legacy-css/build.sh` solo si una pantalla antigua usa una clase nueva; `tests/legacy-css.test.js` avisa. Ya no se muestran (el código sigue): las 4 zonas del Skills Lab, el corrector con IA de pago y la antigua pantalla de «Herramientas antiguas».

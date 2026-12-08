@@ -112,19 +112,28 @@
 
 .hoy .fade { animation: hoy-fade .2s ease-out both; }
 @keyframes hoy-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { /* Apunte rápido */
-.hoy h3 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
-.hoy .block { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
-.hoy .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.hoy .segbtn, .hoy .chipbtn { background: var(--bg); border: 1px solid var(--line); padding: 0 10px; font-size: 15px; }
-.hoy .chipbtn { min-height: 40px; border-radius: 999px; }
-.hoy .segbtn[aria-pressed=true], .hoy .chipbtn[aria-pressed=true] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
-.hoy .pair { display: grid; gap: 0; margin-bottom: 8px; }
-.hoy .pair.two { grid-template-columns: 1fr 1fr; gap: 8px; }
-.hoy .pair textarea, .hoy .pair input, .hoy .pend input { margin: 4px 0; }
-.hoy .pend { margin-bottom: 8px; }
-.hoy .msg { color: var(--ko); min-height: 1em; }
-.hoy .summary { padding-left: 18px; margin: 0 0 8px; }
-.hoy .summary li { margin-bottom: 6px; }
+@media (prefers-reduced-motion: reduce) { .hoy .fade { animation: none; } .hoy .bar span { transition: none; } }
 
-.hoy .fade { animation: none; } .hoy .bar span { transition: none; } }
+/* Academia: teoría, escribir, hablar 1 minuto y listening real */
+.hoy .points { padding-left: 20px; margin: 0 0 10px; }
+.hoy .points li { margin-bottom: 6px; }
+.hoy .exrow { margin-bottom: 8px; }
+.hoy .exrow .sentence { font-size: 17px; margin-bottom: 2px; }
+.hoy .warn { border-left: 3px solid var(--accent); padding: 6px 10px; background: var(--accent-bg); border-radius: 0 10px 10px 0; font-size: 15px; }
+.hoy .checks { display: grid; gap: 6px; margin: 4px 0 8px; }
+.hoy .check { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
+.hoy .check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+.hoy .model { font-size: 16px; line-height: 1.55; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.hoy .bigclock { font-size: 44px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; margin: 8px 0; }
+.hoy .bigclock.over { color: var(--accent); }
+.hoy .crit { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.hoy .crit p { margin-bottom: 4px; }
+.hoy .lqs { display: grid; gap: 8px; margin: 12px 0; }
+.hoy .lq { display: flex; gap: 10px; align-items: center; }
+.hoy .lq input[type=text] { margin: 0; }
+.hoy .lqn { flex: none; width: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+.hoy .seg.wrap { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.hoy .seg.wrap .segbtn { min-width: 44px; min-height: 44px; padding: 0 8px; }
+.hoy .gloss { list-style: none; padding: 0; margin: 0 0 8px; }
+.hoy .gloss li { display: flex; justify-content: space-between; gap: 10px; align-items: center; border-top: 1px solid var(--line); padding: 6px 0; }
+.hoy .gloss .link { flex: none; font-size: 14px; }

@@ -333,6 +333,7 @@
         personal: [],      // ejercicios personalizados de los planes (zona «Para ti»), ver Plan
         fixes: [],         // tus errores corregidos por la IA, convertidos en repaso (ver Fix)
         hoy: { learned: {}, sessions: [], speakAloud: false, notes: [], used: {}, logs: [], focus: "mix", topicLast: {} },
+        academia: State.blankAcademia(), // programa guiado (js/academia.js): ver normalizeAcademia
         daily: {},         // aciertos por día y tipo de ejercicio: { "AAAA-MM-DD": { grammar: [aciertos, total], … } } (ver Progress) // sesión de 30 min y apunte rápido (js/sesion30.js)
         settings: { tts: true, voice: "en-GB", level: "b2", lastExport: null, produceFirst: true, synced: [] }
       };
@@ -437,6 +438,39 @@
       return out;
     },
 
+    /* Academia: bloques hechos ("u01.A.2" → fecha), tests por unidad, refuerzos, revisiones
+     * mensuales, reenganche, listening real por unidad, último texto escrito y autoevaluación
+     * del speaking. Solo se guarda lo necesario para guiarte y medir el progreso. */
+    blankAcademia() { return { start: null, done: {}, tests: {}, refuerzo: {}, monthly: [], reengage: null, listening: {}, writing: {}, speaking: {} }; },
+    normalizeAcademia(a) {
+      const out = State.blankAcademia();
+      if (!isObj(a)) return out;
+      const UNIT = /^u(0[1-9]|1[0-6])$/, KEY = /^u(0[1-9]|1[0-6])\.[ABC]\.[1-3]$/;
+      const pct = (v) => Math.min(100, nonNeg(v));
+      if (isDate(a.start)) out.start = a.start;
+      if (isDate(a.reengage)) out.reengage = a.reengage;
+      if (isObj(a.done)) for (const [k, d] of Object.entries(a.done)) if (KEY.test(k) && isDate(d)) out.done[k] = d;
+      if (isObj(a.tests)) for (const [u, list] of Object.entries(a.tests)) {
+        if (!UNIT.test(u) || !Array.isArray(list)) continue;
+        const l = list.filter((t) => isObj(t) && isDate(t.date)).map((t) => ({ date: t.date, pct: pct(t.pct), ...(t.ref === true ? { ref: true } : {}), failed: Array.isArray(t.failed) ? t.failed.filter((x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(x)).slice(0, 20) : [] })).slice(-10);
+        if (l.length) out.tests[u] = l;
+      }
+      if (isObj(a.refuerzo)) for (const [u, d] of Object.entries(a.refuerzo)) if (UNIT.test(u) && isDate(d)) out.refuerzo[u] = d;
+      if (Array.isArray(a.monthly)) out.monthly = a.monthly.filter((m) => isObj(m) && isDate(m.date)).map((m) => ({ date: m.date, pct: pct(m.pct) })).slice(-24);
+      if (isObj(a.listening)) for (const [u, r] of Object.entries(a.listening)) {
+        if (UNIT.test(u) && isObj(r) && isDate(r.date)) out.listening[u] = { date: r.date, ok: nonNeg(r.ok), total: nonNeg(r.total) };
+      }
+      if (isObj(a.writing)) for (const [u, w] of Object.entries(a.writing)) {
+        if (UNIT.test(u) && isObj(w) && isDate(w.date) && typeof w.text === "string" && w.text.trim()) out.writing[u] = { date: w.date, text: str(w.text, 1500) };
+      }
+      if (isObj(a.speaking)) for (const [u, sp] of Object.entries(a.speaking)) {
+        if (!UNIT.test(u) || !isObj(sp) || !isDate(sp.date)) continue;
+        const c = (v) => Math.min(3, Math.max(1, Math.round(Number(v) || 1)));
+        out.speaking[u] = { date: sp.date, gv: c(sp.gv), dm: c(sp.dm), pr: c(sp.pr), ic: c(sp.ic) };
+      }
+      return out;
+    },
+
     normalizeGym(g) {
       const last = {};
       if (isObj(g) && isObj(g.last)) {
@@ -479,6 +513,7 @@
         version: 8,
         gym: State.normalizeGym(parsed.gym),
         hoy: State.normalizeHoy(parsed.hoy),
+        academia: State.normalizeAcademia(parsed.academia),
         daily: Progress.normalizeDaily(parsed.daily),
         plan: Plan.normalizeStored(parsed.plan),
         personal: Array.isArray(parsed.personal) ? parsed.personal.map((it) => Plan.cleanItem(it)).filter(Boolean).slice(-Plan.MAX_ITEMS) : [],
@@ -1300,6 +1335,26 @@
       const current = Math.max(1, ...cand);
       return { current, best: Math.max(L.best || 0, R.best || 0, current), lastDate: last };
     },
+    /* Academia: nada hecho en un dispositivo se pierde al fusionar. */
+    academia(L, R) {
+      const later = (x, y) => (y.date > x.date ? y : x);
+      const earlier = (x, y) => (x < y ? x : y), latest = (x, y) => (x > y ? x : y);
+      return {
+        start: [L.start, R.start].filter(Boolean).sort()[0] || null,
+        reengage: [L.reengage, R.reengage].filter(Boolean).sort().pop() || null,
+        done: Merge.perKey(L.done, R.done, earlier),
+        tests: Merge.perKey(L.tests, R.tests, (x, y) => {
+          // Mismo intento en los dos dispositivos: gana la versión con el refuerzo hecho.
+          const ref = new Set([...x, ...y].filter((t) => t.ref).map((t) => `${t.date}|${t.pct}`));
+          return Merge.byKey(x, y, (t) => `${t.date}|${t.pct}`, 10, (a, b) => a.date.localeCompare(b.date)).map((t) => (ref.has(`${t.date}|${t.pct}`) ? { ...t, ref: true } : t));
+        }),
+        refuerzo: Merge.perKey(L.refuerzo, R.refuerzo, latest),
+        monthly: Merge.byKey(L.monthly, R.monthly, (m) => `${m.date}|${m.pct}`, 24, (a, b) => a.date.localeCompare(b.date)),
+        listening: Merge.perKey(L.listening, R.listening, later),
+        writing: Merge.perKey(L.writing, R.writing, later),
+        speaking: Merge.perKey(L.speaking, R.speaking, later)
+      };
+    },
     states(localRaw, remoteRaw, today = Util.today()) {
       const L = State.normalize(localRaw), R = State.normalize(remoteRaw);
       const seenAt = (r) => r.lastSeen;
@@ -1332,6 +1387,7 @@
           logs: Merge.byKey(L.hoy.logs, R.hoy.logs, (x) => JSON.stringify(x), State.MAX_LOGS, (a, b) => a.date.localeCompare(b.date)),
           topicLast: Merge.perKey(L.hoy.topicLast, R.hoy.topicLast, (x, y) => (x > y ? x : y))
         },
+        academia: Merge.academia(L.academia, R.academia),
         daily: Merge.perKey(L.daily, R.daily, (x, y) => Merge.perKey(x, y, (p, q) => (q[1] > p[1] ? q : p))),
         settings: { ...L.settings, synced: [...new Set([...L.settings.synced, ...R.settings.synced])].slice(-100) }
       };
