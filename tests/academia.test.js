@@ -154,13 +154,19 @@ test("Revisión mensual a las 4 semanas si hay alguna unidad aprobada; reenganch
   assert.equal(A.next(ac, "2026-12-08").kind, "clase");
 });
 
-test("Construcción de test, refuerzo, revisión mensual y reenganche", () => {
+test("Construcción de test, refuerzo, repaso de errores, revisión mensual y reenganche", () => {
   const t = A.buildTest(ctx(), "u01");
   assert.equal(t.steps.filter((s) => s.block === "main").length, A.N_TEST);
   assert.ok(t.steps.filter((s) => s.block === "main").every((s) => s.srs), "todo puntúa");
   assert.ok(t.steps.every((s) => !s.hintOptions), "sin pistas en el test");
   const r = A.buildRefuerzo(ctx(), "u01", ["G-057", "ES-044"]);
   assert.deepEqual(r.steps.slice(0, 2).map((s) => s.srs), ["G-057", "ES-044"]);
+  const e = A.buildErrores(ctx(), ["G-057", "NOPE", "G-057", "ES-044"]);
+  assert.deepEqual(e.steps.filter((s) => s.srs).map((s) => s.srs), ["G-057", "ES-044"], "repaso de errores: sin ids desconocidos ni repetidos");
+  assert.equal(e.steps[e.steps.length - 1].type, "close");
+  assert.equal(A.build(ctx(), { kind: "errores", ids: ["G-057"] }).kind, "errores");
+  const before = { done: {}, tests: {} }, fin = A.finish(before, e, [{ id: "G-057", q: 1 }], "2026-12-09");
+  assert.deepEqual(fin.ac.done, {}, "el repaso de errores no marca clases ni tests");
   const m = A.buildMonthly(ctx(), ["u01", "u02"]);
   assert.ok(m.steps.length > 10);
   const items = { "G-001": { ef: 2.5, reps: 1, interval: 1, due: "2026-12-01", seen: 1, correct: 1, lapses: 0, lastSeen: "2026-11-30" } };

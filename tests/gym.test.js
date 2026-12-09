@@ -1,8 +1,8 @@
-/* Tests del Skills Lab: corrección offline (Answer), zona sugerida (Gym),
+/* Tests del Skills Lab: corrección offline (Answer),
  * estado v6 y coherencia del contenido de las zonas. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Answer, Gym, State } = require("../js/core.js");
+const { Answer, State } = require("../js/core.js");
 const { loadData } = require("../scripts/load-data.js");
 
 test("Answer.accepts: ignora mayúsculas, puntuación y contracciones", () => {
@@ -43,21 +43,6 @@ test("Answer.feedback valida la respuesta del corrector", () => {
   assert.equal(f.more_natural, "");
   assert.equal(f.used_target, true);
   assert.equal("extra" in f, false);
-});
-
-test("Gym.suggest: la zona más débil, sin repetir la de hoy", () => {
-  const today = "2026-11-15";
-  const zones = [
-    { id: "a", ok: 9, total: 10, errors: 0, last: "2026-11-14" },
-    { id: "b", ok: 4, total: 10, errors: 2, last: "2026-11-14" },
-    { id: "c", ok: 0, total: 0, errors: 0, last: null }
-  ];
-  assert.equal(Gym.suggest(zones, today), "b");
-  zones[1].last = today; // ya hecha hoy → pasa al final
-  assert.equal(Gym.suggest(zones, today), "c");
-  assert.equal(Gym.suggest([], today), null);
-  // Empate: la primera de la lista.
-  assert.equal(Gym.suggest([{ id: "x", ok: 0, total: 0 }, { id: "y", ok: 0, total: 0 }], today), "x");
 });
 
 test("State v6: gym.last se conserva y se limpia", () => {

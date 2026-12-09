@@ -14,7 +14,6 @@
  *   Hedges     → detección de muletillas que restan autoridad
  *   Answer     → corrección offline de lo que escribe el alumno (Skills Lab)
  *   Fix        → corrección con IA de lo que hablas y tus errores como repaso
- *   Gym        → zona del Skills Lab sugerida para hoy
  *   Plan       → plan del día de /plan-del-dia (consejos, temas y ejercicios nuevos)
  * Se expone en window.E20_CORE (navegador) y en module.exports (tests con Node).
  * ========================================================================== */
@@ -1095,28 +1094,6 @@
     }
   };
 
-  /* ------------------------------------------------------------------- Gym */
-  /* Zona del Skills Lab sugerida para hoy: la más débil, con un empujón a la que
-   * llevas más días sin tocar. Las zonas ya hechas hoy pasan al final.
-   *   zones: [{ id, ok, total, errors, last }]  (errors = patrones de error activos)
-   * Una zona con menos de 5 respuestas cuenta con un 50 % de acierto: sin datos,
-   * ni es fuerte ni es débil. */
-  const Gym = {
-    MIN_ANSWERS: 5,
-    score(z, today) {
-      const acc = z.total >= Gym.MIN_ANSWERS ? z.ok / z.total : 0.5;
-      const days = isDate(z.last) ? Math.max(0, Util.daysBetween(z.last, today)) : 7; // nunca hecha = como hace una semana
-      return (1 - acc) + 0.15 * Math.min(4, z.errors || 0) + 0.02 * Math.min(30, days);
-    },
-    suggest(zones, today) {
-      if (!Array.isArray(zones) || !zones.length) return null;
-      const ranked = zones
-        .map((z, i) => ({ id: z.id, i, doneToday: z.last === today, s: Gym.score(z, today) }))
-        .sort((a, b) => (a.doneToday - b.doneToday) || (b.s - a.s) || (a.i - b.i));
-      return ranked[0].id;
-    }
-  };
-
   /* ------------------------------------------------------------------ Plan */
   /* Plan del día que prepara /plan-del-dia (Claude Code en el PC, sin coste de API)
    * a partir de tus fallos reales. La app lo AÑADE (nunca reemplaza tu progreso):
@@ -1471,7 +1448,7 @@
       .filter((h) => h.n);
   }
 
-  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Fix, Train, Gym, Plan, Cloud, Uoe, Progress, Merge, HEDGES, countHedges };
+  const Core = { Util, SRS, Errors, Mastery, Level, Streak, State, Bank, Nivel, Produce, Dictation, Answer, Fix, Train, Plan, Cloud, Uoe, Progress, Merge, HEDGES, countHedges };
   root.E20_CORE = Core;
   if (typeof module !== "undefined" && module.exports) module.exports = Core;
 })(typeof window !== "undefined" ? window : globalThis);

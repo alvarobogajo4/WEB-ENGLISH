@@ -2,9 +2,49 @@
  * English Daily — sistema de diseño
  * -----------------------------------------------------------------------------
  * Tokens de color para claro y oscuro (sigue el modo del dispositivo; data-theme
- * en <html> lo fuerza), tipografía del sistema y componentes con prefijo ui- para
- * convivir con Tailwind mientras queden pantallas antiguas. Sin dependencias.
+ * en <html> lo fuerza), tipografía del sistema y componentes con prefijo ui-.
+ * Sin dependencias.
  * ========================================================================== */
+/* Base: el «preflight» de Tailwind 3.4.16 (MIT) que antes venía en css/legacy.css.
+ * Las pantallas se diseñaron sobre él, así que se conserva igual. */
+*,:after,:before{box-sizing:border-box;border:0 solid}
+:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:-apple-system,BlinkMacSystemFont,SF Pro Text,Segoe UI,system-ui,sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}
+body{margin:0;line-height:inherit}
+hr{height:0;color:inherit;border-top-width:1px}
+abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}
+h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}
+a{color:inherit;text-decoration:inherit}
+b,strong{font-weight:bolder}
+code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}
+small{font-size:80%}
+sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}
+sub{bottom:-.25em}
+sup{top:-.5em}
+table{text-indent:0;border-color:inherit;border-collapse:collapse}
+button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}
+button,select{text-transform:none}
+button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}
+:-moz-focusring{outline:auto}
+:-moz-ui-invalid{box-shadow:none}
+progress{vertical-align:baseline}
+::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}
+[type=search]{-webkit-appearance:textfield;outline-offset:-2px}
+::-webkit-search-decoration{-webkit-appearance:none}
+::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}
+summary{display:list-item}
+blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}
+fieldset{margin:0}
+fieldset,legend{padding:0}
+menu,ol,ul{list-style:none;margin:0;padding:0}
+dialog{padding:0}
+textarea{resize:vertical}
+input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}
+input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}
+[role=button],button{cursor:pointer}
+:disabled{cursor:default}
+audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}
+img,video{max-width:100%;height:auto}
+[hidden]:where(:not([hidden=until-found])){display:none}
 :root {
   --ui-bg: #f6f5f2; --ui-surface: #ffffff; --ui-surface-2: #f0eee9; --ui-line: #e4e1da;
   --ui-text: #1c1b19; --ui-text-2: #5f5b53; --ui-text-3: #6f6a60;
@@ -249,7 +289,7 @@ button.ui-item:active, a.ui-item:active { background: var(--ui-surface-2); }
 .ui-grade-btn.is-accent { border-color: var(--ui-accent); background: var(--ui-accent-bg); color: var(--ui-accent); }
 .ui-grade-btn.is-ok { border-color: var(--ui-ok); background: var(--ui-ok-bg); color: var(--ui-ok); }
 /* Audio */
-.ui-who { font-weight: 700; } .ui-who-mark { color: rgb(var(--lg-violet-400)); } .ui-who-sarah { color: rgb(var(--lg-sky-400)); } .ui-who-jake { color: var(--ui-accent); }
+
 .ui-line { margin: 0; font-size: 16px; line-height: 1.5; } .ui-line + .ui-line { margin-top: 8px; }
 .ui-dict { margin-top: 16px; line-height: 2.3; }
 .ui-gapin { display: inline-block; min-height: 38px; margin: 0 2px; padding: 2px 6px; border: 0; border-bottom: 2px solid var(--ui-accent); border-radius: 6px 6px 0 0; background: var(--ui-surface-2); color: var(--ui-text); font: inherit; font-size: 17px; text-align: center; }

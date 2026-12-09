@@ -532,7 +532,7 @@
         h("div", h("strong", String(first)), h("span.small.muted", "a la primera")),
         h("div", h("strong", `${mins} min`), h("span.small.muted", "de práctica")));
       const k = run.session.kind;
-      if (k === "clase" || k === "test" || k === "refuerzo" || k === "mensual" || k === "reenganche") {
+      if (k === "clase" || k === "test" || k === "refuerzo" || k === "mensual" || k === "reenganche" || k === "errores") {
         const pct = res.length ? Math.round((ok / res.length) * 100) : null;
         const graded = k === "test" || k === "mensual";
         const pass = window.E20_ACADEMIA ? window.E20_ACADEMIA.PASS : 70;
@@ -666,46 +666,5 @@
     window.scrollTo({ top: 0 });
   }
 
-  /* ------------------------------------------------------------ Practica por tema */
-  /* adapter: topics() → [{ id, title, subtitle, total, mastered, due, last, subs: [{ key, label, n, desc }], parts }]
-   *          startTopic(id, sub) · exit() */
-  function topics(el, adapter) {
-    stop(); run = null;
-    root = el;
-    // Subtemas: los 6 con más ejercicios a la vista y el resto en un desplegable.
-    const chip = (t, x) => h("button.chipbtn", { onclick: () => adapter.startTopic(t.id, x.key) }, `${x.label} · ${x.n}`);
-    const subChips = (t) => {
-      if (!t.subs.length) return null;
-      const top = t.subs.slice(0, 6), more = t.subs.slice(6);
-      return [
-        h("div.chips", top.map((x) => chip(t, x))),
-        more.length ? h("details.more", h("summary", `Ver todos los temas (${t.subs.length})`), h("div.chips", more.map((x) => chip(t, x)))) : null
-      ];
-    };
-    const card = (t) => {
-      const head = h("div.trow",
-        h("div", h("h3", t.title), h("p.small.muted", t.subtitle)),
-        h("span.small.muted.nowrap", t.total ? `${t.mastered}/${t.total}` : ""));
-      const meta = h("p.small.muted", [
-        t.due ? `${t.due} para repasar` : "",
-        t.last ? `última vez: ${t.last}` : "aún sin practicar"
-      ].filter(Boolean).join(" · "));
-      if (t.parts) {
-        return h("section.block", head, meta, t.subs.map((p) => p.n
-          ? h("button.part", { onclick: () => adapter.startTopic(t.id, p.key) }, h("strong", p.label), h("span.small.muted", `${p.desc} · ${p.n} ejercicios`))
-          : h("div.part.off", h("strong", p.label), h("span.small.muted", `${p.desc} · Próximamente: con contenido nuevo contrastado con Cambridge.`))));
-      }
-      return h("section.block", head, meta,
-        h("button.primary", { onclick: () => adapter.startTopic(t.id, null) }, `Practicar · ${S.TOPIC_N} ejercicios`),
-        subChips(t));
-    };
-    root.replaceChildren(h("div.hoy",
-      h("div.topbar", h("button.ghost", { "aria-label": "Volver", onclick: () => adapter.exit() }, "✕"), h("span.chip", "Practica por tema"), h("span.clock", "5–10 min")),
-      h("section.card.fade",
-        h("p.muted.small", "Tandas cortas de un solo tipo. Usan tu mismo progreso: lo que falles vuelve en el repaso de tu sesión diaria. No cuentan para la racha."),
-        adapter.topics().map(card))));
-    window.scrollTo({ top: 0 });
-  }
-
-  window.E20_HOY = { start, resume, stop, apunte, topics };
+  window.E20_HOY = { start, resume, stop, apunte };
 })();

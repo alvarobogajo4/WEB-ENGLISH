@@ -560,6 +560,16 @@
       blocks: [{ key: "main", n: 1, minutes: 15, title: `Refuerzo de la unidad ${unit.n}`, subtitle: "Lo que fallaste en el test, con la explicación, y ejercicios parecidos. Después, repite el test.", label: `Unidad ${unit.n} · refuerzo · 15 min` }, closeMeta], steps };
   }
 
+  /* Repaso de tus errores recurrentes: los ejercicios de la academia que tocan esos patrones. */
+  function buildErrores(ctx, ids) {
+    ctx.idx = ctx.idx || indexAll(ctx.D);
+    const ex = makeEx(ctx), steps = [], used = new Set();
+    for (const id of ids || []) { const x = ctx.idx[id]; if (x && x.pool !== "uoeTexts" && !used.has(id)) { used.add(id); steps.push({ block: "main", ...ex(x.pool, x.it, "guided") }); } }
+    steps.push({ block: "close", type: "close", srs: null });
+    return { kind: "errores", unit: null, key: "errores", date: ctx.today, learnIds: [],
+      blocks: [{ key: "main", n: 1, minutes: 10, title: "Repaso de tus errores", subtitle: "Ejercicios sobre los patrones que más fallas, con la explicación.", label: "Tus errores · 10 min" }, closeMeta], steps };
+  }
+
   function buildMonthly(ctx, unitIds) {
     ctx.idx = ctx.idx || indexAll(ctx.D);
     const ex = makeEx(ctx), used = new Set(), steps = [];
@@ -641,6 +651,7 @@
       case "refuerzo": return buildRefuerzo(ctx, req.unit, req.failed || []);
       case "mensual": return buildMonthly(ctx, req.units || []);
       case "reenganche": return buildReengage(ctx, req.unit);
+      case "errores": return buildErrores(ctx, req.ids);
       default: return null;
     }
   }
@@ -672,7 +683,7 @@
 
   const ACADEMIA = {
     STAGES, CLASSES, UNITS, PAPERS, REAL, BLOCK_MINUTES, PASS, REENGAGE_DAYS, MONTH_DAYS, N_REVIEW, N_TEST,
-    unitById, material, indexAll, buildBlock, buildTest, buildRefuerzo, buildMonthly, buildReengage, build,
+    unitById, material, indexAll, buildBlock, buildTest, buildRefuerzo, buildErrores, buildMonthly, buildReengage, build,
     next, unitProgress, passed, bestTest, lastActivity, finish, score, blockKey, listening, checkListening, expandKey, glossary, daysBetween
   };
   if (typeof module !== "undefined" && module.exports) module.exports = ACADEMIA;
