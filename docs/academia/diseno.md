@@ -1,6 +1,6 @@
 # English Daily · Academia — diseño (propuesta para aprobar)
 
-Fecha: diciembre de 2026. Estado: **v2 aprobada; fases 1 y 2 publicadas; fase 3 hecha** (pendiente de subir). No se ha añadido Use of English nuevo: todas las unidades tienen ya 8 o más ítems de Use of English. Los enlaces de BBC, TED, ABC y ELLLO siguen pendientes: este entorno no puede abrir esas webs, así que no se han podido verificar.
+Fecha: diciembre de 2026. Estado: **v2 aprobada; fases 1 a 3 publicadas.** Enlaces de escucha del tema (BBC, ABC, ELLLO y TED) añadidos y comprobados el 9 de diciembre de 2026. No se ha añadido Use of English nuevo: todas las unidades tienen ya 8 o más ítems.
 
 Cambios de la v2, a petición tuya:
 - todo se centra en **aprender**: gramática, vocabulario, funciones y Use of English;
@@ -76,7 +76,7 @@ Para tener **acentos variados y temas de la unidad** (reuniones, viajes, actuali
 - ELLLO (muchos acentos, con ejercicios);
 - YouGlish (oír una palabra o expresión en vídeos reales).
 
-**No los enlazo todavía**: el entorno donde trabajo bloquea esas webs y no puedo comprobar que cada enlace funciona ni lo que contiene. Cuando las permitas, verifico cada enlace uno a uno y los añado a sus unidades.
+**Hecho (9 de diciembre de 2026):** cada unidad tiene uno o dos enlaces, comprobados uno a uno, en el bloque C3 bajo «Escucha del tema». YouGlish no se ha usado: es un buscador de frases en vídeos, no una lección con transcripción y tarea.
 
 ## 4. Estructura
 

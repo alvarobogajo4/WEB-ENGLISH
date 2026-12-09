@@ -135,6 +135,18 @@
 
   /* Fuente con la que se comprobó el ejercicio: «✓ Comprobado: Cambridge Dictionary · B2».
    * ref = { src, url, level } o una lista de ellos. */
+  /* Escucha del tema de la unidad: enlaces externos con voces reales (BBC, ABC, ELLLO, TED). */
+  function realEl(list) {
+    if (!list || !list.length) return null;
+    return h("div.real",
+      h("p.eyebrow", "Escucha del tema · voces reales"),
+      h("p.small", "Del tema de la unidad. Antes de escuchar, lee lo que tienes que buscar; mientras, apúntalo; después, escucha otra vez con la transcripción delante."),
+      list.map((r) => h("div.realitem",
+        h("p.label", r.site),
+        h("a.reallink", { href: r.url, target: "_blank", rel: "noopener", lang: "en" }, r.title, " ↗"),
+        h("p.small.muted", r.voices, ". ", r.has),
+        h("p.small", h("strong", "Busca: "), r.focus))));
+  }
   function refEl(ref) {
     const list = (Array.isArray(ref) ? ref : ref ? [ref] : []).filter((r) => r && r.src);
     if (!list.length) return null;
@@ -495,7 +507,8 @@
           h("li", "Escucha el audio «", h("em", a.files.join("», «")), "», ", when, ". Cada fragmento suena dos veces, como en el examen."),
           h("li", "Apunta tus respuestas abajo y corrige.")),
         h("p.small.muted", "La clave admite como opcionales las palabras entre paréntesis y, en las respuestas escritas, la ortografía cuenta."),
-        h("div.lqs", rows), btn, skip, out
+        h("div.lqs", rows), btn, skip, out,
+        realEl(cur.real)
       ];
     },
 

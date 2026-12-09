@@ -137,3 +137,10 @@
 .hoy .gloss { list-style: none; padding: 0; margin: 0 0 8px; }
 .hoy .gloss li { display: flex; justify-content: space-between; gap: 10px; align-items: center; border-top: 1px solid var(--line); padding: 6px 0; }
 .hoy .gloss .link { flex: none; font-size: 14px; }
+
+/* Escucha del tema (enlaces externos con voces reales) */
+.hoy .real { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.hoy .realitem { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+.hoy .realitem .label { margin: 0 0 4px; }
+.hoy .reallink { display: inline-block; font-weight: 600; font-size: 17px; line-height: 1.3; color: inherit; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.hoy .realitem p { margin: 6px 0 0; }

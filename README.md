@@ -23,6 +23,13 @@ Diseño completo y fuentes: [`docs/academia/diseno.md`](docs/academia/diseno.md)
   - En el paper 1 de B2 el audio es un solo archivo: los minutos de inicio de cada parte son aproximados (medidos por las pausas).
   - Cambridge no indica el acento de cada audio y no he encontrado transcripción oficial.
   - Una parte de listening dura 8–15 minutos de audio, así que ese bloque puede pasar de 15.
+- **Escucha del tema** (en el mismo bloque, debajo del examen): uno o dos enlaces por unidad con voces reales, del tema de la unidad, y qué buscar al escuchar:
+  - BBC Learning English · *6 Minute English* (transcripción y vocabulario; algunos, ficha y quiz);
+  - ABC Education (Australia) · *Business English* (vídeo con transcripción);
+  - ELLLO (conversaciones reales con transcripción y quiz);
+  - TED (charlas con transcripción).
+
+  Los 20 enlaces se comprobaron uno a uno el 9 de diciembre de 2026 (están en `REAL`, en `js/academia.js`). El país del hablante solo se indica cuando la página lo dice.
 - **Speaking** de 1 minuto con los 4 criterios del handbook de B2 First (autoevaluación de 1 a 3).
 - Teoría nueva en español con ejemplos en inglés, contrastada con *English Grammar Today* (Cambridge Dictionary); las preposiciones de un verbo o adjetivo, con su entrada del diccionario:
   - unidades 1 y 2 en `js/content/teoria-01.js` (fase 1);

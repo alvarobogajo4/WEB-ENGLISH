@@ -113,6 +113,43 @@
   }
   const normAns = (s) => String(s || "").toLowerCase().replace(/[.,;:!?"“”]+/g, " ").replace(/\s+/g, " ").trim();
 
+  /* Escucha del tema de la unidad: voces reales en páginas de aprendizaje con transcripción
+   * y, según la web, ficha, quiz o actividades. Cada enlace se abrió y comprobó el 9 de
+   * diciembre de 2026: título, qué trae y quién habla. Solo se indica el país o el acento
+   * cuando la propia página lo dice. */
+  const BBC6 = (path, title, hosts, extra = "") => ({ site: "BBC Learning English · 6 Minute English", title, url: `https://www.bbc.co.uk/learningenglish/english/features/${path}`,
+    voices: `${hosts}, presentadores de la BBC`,
+    has: `Programa de unos 6 minutos en vídeo, con lista de vocabulario y transcripción en la misma página (la BBC avisa de que no es palabra por palabra).${extra}` });
+  const WS = " También ficha descargable en PDF.", WSQ = " También ficha descargable en PDF y quiz interactivo.";
+  const ABCBE = (path, title) => ({ site: "ABC Education (Australia) · Business English", title, url: `https://www.abc.net.au/education/learn-english/${path}`,
+    voices: "Lección en vídeo de la ABC, la televisión pública australiana", has: "Vídeo con transcripción y explicación del lenguaje." });
+  const TED = (path, title, who) => ({ site: "TED", title, url: `https://www.ted.com/talks/${path}`,
+    voices: `${who}, charla real ante público`, has: "Vídeo con subtítulos y transcripción (pestaña «Transcript»)." });
+  const REAL = {
+    u01: [{ ...ABCBE("business-english-ep1-introductions/101876812", "Business English Ep1: Introductions"), focus: "Apunta 3 frases para presentarte o presentar a alguien en una reunión." },
+          { ...BBC6("6-minute-english/ep-191212", "Chatting to new people", "Neil y Georgina"), focus: "¿Qué dice la investigación sobre hablar con desconocidos? Apunta 2 expresiones para empezar una conversación." }],
+    u02: [{ ...BBC6("6-minute-english/ep-210121", "What makes a good story?", "Neil y Georgina"), focus: "¿Por qué contamos historias, según el programa? Fíjate en los tiempos del pasado cuando cuentan algo." }],
+    u03: [{ ...BBC6("6-minute-english/ep-190912", "Is tourism harmful?", "Rob y Sam"), focus: "¿Qué restricciones han puesto algunas ciudades y por qué? Apunta 3 palabras de viajes." }],
+    u04: [{ ...BBC6("6-minute-english_2025/ep-250116", "Which country has the best schools?", "Beth y Phil", WS), focus: "¿Cómo se comparan los sistemas educativos? Apunta los comparativos que oigas." },
+          { site: "ELLLO · Views #1470", title: "Media - Then and Now", url: "https://elllo.org/english/1451/1470-MegTodd-CompareMedia.htm",
+            voices: "Meg y Todd, conversación real sin guion", has: "Grabación con transcripción («Script»), vocabulario y quiz.", focus: "¿Las películas de hoy son mejores que antes? Apunta cómo dan su opinión y comparan." }],
+    u05: [{ ...ABCBE("business-english-ep2-office-conversations/101876882", "Business English Ep2: Office Conversations"), has: "Vídeo con transcripción, explicación y actividades.", focus: "Fíjate en las preguntas que mantienen viva una conversación de oficina. Apunta 3." }],
+    u06: [{ ...BBC6("6-minute-english_2022/ep-220908", "Are you following your dreams?", "Neil y Beth"), focus: "¿Qué hicieron las dos personas que siguieron sus sueños? Busca frases sobre lo que habría pasado o lo que desean." }],
+    u07: [{ ...ABCBE("business-english-ep5-data-and-trends/101876888", "Business English Ep5: Data and Trends"), focus: "Apunta los verbos para describir subidas y bajadas, y los tiempos que usan con los datos." },
+          { site: "ELLLO · Views #1155 (C1)", title: "Economics in Australia", url: "https://elllo.org/english/1151/T1155-Alex-Economy.html",
+            voices: "Alex, de Australia (lo dice la página), con Maria", has: "Audio con transcripción («Script»), vocabulario y quiz.", focus: "¿Por qué le fue bien a la economía australiana, según Alex? Apunta las causas y sus consecuencias." }],
+    u08: [{ ...BBC6("6-minute-english_2025/ep-251023", "Did a civilisation exist on Earth before humans?", "Beth y Phil", WSQ), focus: "Fíjate en cómo especulan: might, could, must… Apunta 3 frases." }],
+    u09: [{ ...BBC6("6-minute-english_2022/ep-221215", "Are opinion polls accurate?", "Neil y Sam"), focus: "Resume en 3 frases, en estilo indirecto, lo que cuentan sobre las encuestas." }],
+    u10: [{ ...ABCBE("business-english-ep3-negotiations/101876884", "Business English Ep3: Negotiations"), has: "Vídeo con transcripción, explicación y actividades.", focus: "Fíjate en las question tags (…, isn't it?) que usan para negociar sin sonar duros." }],
+    u11: [{ ...BBC6("6-minute-english_2026/ep-260702", "Rude emails", "Phil y Becca", WSQ), focus: "¿Qué hace que un email suene grosero? Apunta 2 formas de decir algo difícil con tacto." }],
+    u12: [{ ...TED("julian_treasure_how_to_speak_so_that_people_want_to_listen", "How to speak so that people want to listen", "Julian Treasure"), focus: "Apunta cómo estructura la charla y 3 consejos sobre la voz." }],
+    u13: [{ ...BBC6("6-minute-english/ep-200206", "Is it good to disagree?", "Sam y Rob"), focus: "Fíjate en cómo matizan y conceden antes de discrepar. Apunta 2 expresiones." }],
+    u14: [{ ...BBC6("6-minute-english_2025/ep-251127", "How are influencers affecting politics?", "Beth y Pippa", WSQ), focus: "¿Qué opinas tú? Apunta 3 palabras para debatir sobre redes sociales y política." }],
+    u15: [{ ...BBC6("6-minute-english_2026/ep-260115", "What English phrases really mean", "Pippa y Beth", WSQ), focus: "Apunta 3 frases británicas que no significan lo que parece, y lo que significan de verdad." }],
+    u16: [{ ...BBC6("6-minute-english/ep-211118", "Why we forget the things we learn", "Georgina y Rob"), focus: "¿Qué ayuda a recordar lo aprendido? Piensa cómo aplicarlo para seguir después del curso." },
+          { ...TED("celeste_headlee_10_ways_to_have_a_better_conversation", "10 ways to have a better conversation", "Celeste Headlee, presentadora de radio"), focus: "Apunta sus 10 consejos y elige 2 para tu próxima conversación en inglés." }]
+  };
+
   function listening(paperId, part) {
     const P = PAPERS[paperId], parts = paperId.startsWith("b2") ? B2_PARTS : C1_PARTS, meta = parts[part];
     const raw = KEYS[paperId][part];
@@ -477,7 +514,7 @@
       }
       if (n === 3) {
         const [paper, part] = unit.listen;
-        add({ type: "listen", srs: null, unit: unit.id, task: listening(paper, part) });
+        add({ type: "listen", srs: null, unit: unit.id, task: listening(paper, part), real: REAL[unit.id] || [] });
       }
     }
 
@@ -634,7 +671,7 @@
   }
 
   const ACADEMIA = {
-    STAGES, CLASSES, UNITS, PAPERS, BLOCK_MINUTES, PASS, REENGAGE_DAYS, MONTH_DAYS, N_REVIEW, N_TEST,
+    STAGES, CLASSES, UNITS, PAPERS, REAL, BLOCK_MINUTES, PASS, REENGAGE_DAYS, MONTH_DAYS, N_REVIEW, N_TEST,
     unitById, material, indexAll, buildBlock, buildTest, buildRefuerzo, buildMonthly, buildReengage, build,
     next, unitProgress, passed, bestTest, lastActivity, finish, score, blockKey, listening, checkListening, expandKey, glossary, daysBetween
   };

@@ -189,3 +189,17 @@ test("Estado: la academia se normaliza, descarta lo que no tiene forma y no se p
   assert.equal(m.tests.u01.length, 2);
   assert.equal(m.tests.u01[0].ref, true);
 });
+
+test("Escucha del tema: las 16 unidades traen al menos un enlace real comprobado, y la clase C3 lo muestra", () => {
+  const HOSTS = /^https:\/\/(www\.bbc\.co\.uk\/learningenglish|www\.abc\.net\.au\/education\/learn-english|elllo\.org|www\.ted\.com\/talks)\//;
+  for (const u of A.UNITS) {
+    const list = A.REAL[u.id];
+    assert.ok(list && list.length, u.id);
+    for (const r of list) {
+      assert.match(r.url, HOSTS, `${u.id}: ${r.url}`);
+      for (const k of ["site", "title", "voices", "has", "focus"]) assert.ok(r[k], `${u.id}: falta ${k}`);
+    }
+    const step = A.buildBlock(ctx(), u.id, "C", 3).steps.find((s) => s.type === "listen");
+    assert.deepEqual(step.real, list, u.id);
+  }
+});
