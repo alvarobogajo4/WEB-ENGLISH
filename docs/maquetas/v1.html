@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquetas del rediseño</title>
+<style>
+:root {
+  --bg: #eef1f6; --surface: #ffffff; --surface-2: #f4f6fa; --line: #e1e6ef;
+  --text: #121a2b; --text-2: #4a5568; --text-3: #6b7689;
+  --brand: #2b4acb; --brand-2: #1e3699; --brand-bg: #e8edff; --on-brand: #fff;
+  --gram: #2b6fd6; --gram-bg: #e6f0ff;
+  --voc: #0f8a7e; --voc-bg: #def5f1;
+  --uoe: #7a4fd0; --uoe-bg: #efe8fd;
+  --lis: #c26a00; --lis-bg: #fff1dc;
+  --spk: #c8434f; --spk-bg: #fde8ea;
+  --ok: #17804f; --ok-bg: #e2f5ea; --ko: #c0392b; --ko-bg: #fdeceb;
+  --shadow: 0 1px 2px rgba(16,24,40,.05), 0 6px 20px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0f19; --surface: #141a28; --surface-2: #1b2232; --line: #262f42;
+    --text: #eef1f7; --text-2: #b3bccc; --text-3: #8f99ab;
+    --brand: #7d95ff; --brand-2: #a9b8ff; --brand-bg: #1c2550; --on-brand: #0b0f19;
+    --gram: #6ea4ff; --gram-bg: #16264a; --voc: #3cc7b6; --voc-bg: #10302c;
+    --uoe: #b392ff; --uoe-bg: #271c45; --lis: #ffb24d; --lis-bg: #3a2810; --spk: #ff8590; --spk-bg: #3d1a1e;
+    --ok: #4fd08f; --ok-bg: #12301f; --ko: #ff7b6e; --ko-bg: #3a1714; --shadow: none;
+  }
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; padding: 24px 16px 48px; }
+.intro { max-width: 1180px; margin: 0 auto 24px; }
+.intro h1 { font-size: 26px; letter-spacing: -.02em; }
+.intro p { color: var(--text-2); max-width: 70ch; margin-top: 6px; }
+.grid { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; max-width: 1180px; margin: 0 auto; }
+.col { width: 360px; max-width: 100%; }
+.cap { font-size: 13px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; margin: 0 4px 10px; }
+.cap b { color: var(--brand); }
+.phone { background: var(--bg); border: 1px solid var(--line); border-radius: 32px; overflow: hidden; box-shadow: var(--shadow); min-height: 740px; position: relative; }
+.note { font-size: 13px; color: var(--text-2); margin: 12px 4px 0; }
+.note li { margin-left: 18px; margin-top: 4px; }
+
+/* ---- Inicio ---- */
+.top { padding: 22px 20px 12px; display: flex; justify-content: space-between; align-items: center; }
+.hello small { display: block; font-size: 12px; color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.hello b { font-size: 22px; letter-spacing: -.02em; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 700; }
+.unitbar { margin: 4px 16px 0; border-radius: 20px; padding: 16px 18px; color: #fff; background: linear-gradient(135deg, #2b4acb, #4a2fbd); }
+.unitbar small { opacity: .8; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.unitbar h2 { font-size: 19px; margin: 2px 0 10px; letter-spacing: -.01em; }
+.prog { height: 8px; border-radius: 8px; background: rgba(255,255,255,.25); overflow: hidden; }
+.prog i { display: block; height: 100%; width: 34%; background: #fff; border-radius: 8px; }
+.unitbar .row { display: flex; justify-content: space-between; font-size: 12px; margin-top: 6px; opacity: .9; }
+.path { position: relative; padding: 18px 0 90px; }
+.node { display: flex; align-items: center; gap: 14px; padding: 8px 20px; position: relative; }
+.node:nth-child(2n) { padding-left: 64px; } .node:nth-child(3n) { padding-left: 108px; }
+.dot { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; flex: none; border-bottom: 5px solid rgba(0,0,0,.18); }
+.dot svg { width: 26px; height: 26px; }
+.done .dot { background: var(--ok); color: #fff; }
+.cur .dot { width: 66px; height: 66px; box-shadow: 0 0 0 6px var(--brand-bg); }
+.lock .dot { background: var(--surface-2); color: var(--text-3); border-bottom-color: var(--line); }
+.t-gram .dot { background: var(--gram); color: #fff; } .t-voc .dot { background: var(--voc); color: #fff; }
+.t-uoe .dot { background: var(--uoe); color: #fff; } .t-lis .dot { background: var(--lis); color: #fff; }
+.node .lbl b { display: block; font-size: 15px; } .node .lbl span { font-size: 12px; color: var(--text-3); }
+.cur .lbl { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow); }
+.cur .lbl .go { display: inline-block; margin-top: 8px; background: var(--brand); color: var(--on-brand); border-radius: 10px; padding: 7px 14px; font-weight: 700; font-size: 13px; }
+.tabs { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; background: var(--surface); border-top: 1px solid var(--line); padding: 10px 0 14px; font-size: 11px; color: var(--text-3); }
+.tabs span { display: grid; justify-items: center; gap: 2px; } .tabs .on { color: var(--brand); font-weight: 700; }
+.tabs svg { width: 22px; height: 22px; }
+
+/* ---- Lección ---- */
+.lhead { display: flex; align-items: center; gap: 12px; padding: 18px 18px 8px; }
+.lhead .x { font-size: 20px; color: var(--text-3); }
+.lbar { flex: 1; height: 10px; border-radius: 10px; background: var(--line); overflow: hidden; }
+.lbar i { display: block; height: 100%; border-radius: 10px; background: var(--gram); }
+.body { padding: 8px 16px 110px; }
+.tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; border-radius: 8px; padding: 4px 8px; }
+.tag.gram { background: var(--gram-bg); color: var(--gram); }
+h3.title { font-size: 22px; letter-spacing: -.02em; line-height: 1.25; margin: 10px 0 4px; }
+.lead { color: var(--text-2); font-size: 15px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-top: 12px; }
+.card h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); margin-bottom: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+td { padding: 7px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+tr:first-child td { border-top: 0; }
+td:first-child { color: var(--text-3); font-size: 12px; font-weight: 700; width: 74px; }
+.f { color: var(--gram); font-weight: 700; }
+.use { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.use:first-of-type { border-top: 0; padding-top: 0; }
+.num { width: 24px; height: 24px; border-radius: 50%; background: var(--gram-bg); color: var(--gram); font-weight: 800; font-size: 13px; display: grid; place-items: center; flex: none; }
+.use b { display: block; font-size: 14px; }
+.ex { font-size: 14px; margin-top: 4px; padding-left: 10px; border-left: 3px solid var(--gram); }
+.ex em { font-style: normal; color: var(--text-3); font-size: 12px; display: block; }
+.signals { display: flex; flex-wrap: wrap; gap: 6px; }
+.signals span { background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; }
+.warn { background: var(--ko-bg); border-color: transparent; }
+.warn h4 { color: var(--ko); }
+.wrong { text-decoration: line-through; color: var(--ko); }
+.right { color: var(--ok); font-weight: 700; }
+.src { font-size: 12px; color: var(--text-3); margin-top: 12px; }
+.src a { color: inherit; }
+.foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 18px; background: var(--surface); border-top: 1px solid var(--line); }
+.btn { display: block; width: 100%; text-align: center; border-radius: 14px; padding: 14px; font-weight: 800; font-size: 16px; background: var(--brand); color: var(--on-brand); border-bottom: 4px solid var(--brand-2); }
+
+/* ---- Ejercicio ---- */
+.ctx { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; }
+.av { width: 36px; height: 36px; border-radius: 50%; background: var(--voc-bg); color: var(--voc); display: grid; place-items: center; font-weight: 800; flex: none; }
+.bubble { background: var(--surface); border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; padding: 10px 12px; font-size: 15px; }
+.bubble small { display: block; font-size: 11px; color: var(--text-3); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.q { font-size: 18px; font-weight: 700; margin: 18px 0 12px; line-height: 1.4; }
+.gap { display: inline-block; min-width: 110px; border-bottom: 2px dashed var(--text-3); }
+.opt { display: block; width: 100%; text-align: left; background: var(--surface); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px; padding: 12px 14px; font-size: 15px; font-weight: 600; margin-top: 8px; }
+.opt.sel-ko { border-color: var(--ko); background: var(--ko-bg); color: var(--ko); }
+.opt.is-ok { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+.fb { position: absolute; left: 0; right: 0; bottom: 0; background: var(--ko-bg); padding: 16px 16px 18px; border-top: 2px solid var(--ko); }
+.fb h5 { color: var(--ko); font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.fb p { font-size: 14px; margin-top: 6px; }
+.fb .btn { background: var(--ko); border-bottom-color: #8f2a20; margin-top: 12px; color: #fff; }
+.fb .why { font-size: 13px; color: var(--text-2); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Maquetas del rediseño · propuesta 1</h1>
+  <p>Estilo «profesional con color»: azul índigo como marca y un color por tipo de lección (gramática azul, vocabulario de reuniones verde azulado, Use of English violeta, listening ámbar, speaking coral). Se adapta solo a modo claro u oscuro. Son maquetas estáticas: el contenido es de la unidad 1 y la regla de for/since es la de Cambridge Grammar, la misma que ya usa la app.</p>
+</div>
+
+<div class="grid">
+  <!-- 1. Inicio con camino -->
+  <div class="col">
+    <p class="cap"><b>1</b> · Inicio: el camino de la unidad</p>
+    <div class="phone">
+      <div class="top">
+        <div class="hello"><small>Miércoles, 9 de diciembre</small><b>Buenas tardes</b></div>
+        <span class="chip">🔥 4 días</span>
+      </div>
+      <div class="unitbar">
+        <small>Etapa 1 · Unidad 1</small>
+        <h2>Tu trabajo y tu día a día</h2>
+        <div class="prog"><i></i></div>
+        <div class="row"><span>3 de 9 lecciones</span><span>Test al final</span></div>
+      </div>
+      <div class="path">
+        <div class="node done t-gram"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></div><div class="lbl"><b>Present simple o continuous</b><span>Gramática · hecho</span></div></div>
+        <div class="node done t-voc"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></div><div class="lbl"><b>Presentarte en una reunión</b><span>Frases para reuniones · hecho</span></div></div>
+        <div class="node done t-gram"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></div><div class="lbl"><b>Verbos que no van en continuo</b><span>Gramática · hecho</span></div></div>
+        <div class="node cur t-gram"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19V5a2 2 0 012-2h12v18H6a2 2 0 01-2-2zM8 7h7M8 11h7"/></svg></div><div class="lbl"><b>Present perfect + for / since</b><span>Gramática · 12 min</span><br><span class="go">Empezar</span></div></div>
+        <div class="node lock"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div><div class="lbl"><b>Use of English · transformaciones</b><span>Formato B2 First, parte 4</span></div></div>
+        <div class="node lock"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div><div class="lbl"><b>Listening real</b><span>Audio de la BBC</span></div></div>
+      </div>
+      <div class="tabs">
+        <span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Aprender</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5a2 2 0 012-2h12v18H6a2 2 0 01-2-2z"/></svg>Gramática</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 8h10M7 12h6M5 20l3-3h11a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v15z"/></svg>Reuniones</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progreso</span>
+      </div>
+    </div>
+    <ul class="note"><li>Cada lección es un nodo con el color de su tipo; la siguiente destaca con su botón.</li><li>Pestañas nuevas: «Gramática» (todas las fichas para consultar) y «Reuniones» (tu banco de frases por situación). Perfil pasaría a un icono arriba a la derecha.</li></ul>
+  </div>
+
+  <!-- 2. Ficha de explicación -->
+  <div class="col">
+    <p class="cap"><b>2</b> · Ficha de explicación estructurada</p>
+    <div class="phone">
+      <div class="lhead"><span class="x">✕</span><div class="lbar"><i style="width:30%"></i></div></div>
+      <div class="body">
+        <span class="tag gram">Gramática · B2</span>
+        <h3 class="title">Present perfect + for / since</h3>
+        <p class="lead">Para algo que empezó en el pasado y sigue ahora: cuánto tiempo llevas en un puesto o un proyecto.</p>
+        <div class="card">
+          <h4>Forma</h4>
+          <table>
+            <tr><td>Afirmativa</td><td>I <span class="f">have worked</span> here <span class="f">since</span> 2020.</td></tr>
+            <tr><td>Negativa</td><td>We <span class="f">haven't changed</span> the process <span class="f">for</span> years.</td></tr>
+            <tr><td>Pregunta</td><td><span class="f">How long have</span> you <span class="f">been</span> in this role?</td></tr>
+          </table>
+        </div>
+        <div class="card">
+          <h4>For o since</h4>
+          <div class="use"><span class="num">1</span><div><b>for + un periodo</b><p class="ex">I've led this team for two years.<em>la duración: dos años</em></p></div></div>
+          <div class="use"><span class="num">2</span><div><b>since + el momento de inicio</b><p class="ex">I've been in HR since 2019.<em>el punto de partida: 2019</em></p></div></div>
+        </div>
+        <div class="card warn">
+          <h4>⚠ Error típico en español</h4>
+          <p><span class="wrong">I work here since 2020.</span><br><span class="right">I've worked here since 2020.</span></p>
+          <p class="src" style="margin-top:6px">En español decimos «trabajo aquí desde 2020» (presente); en inglés hace falta el present perfect.</p>
+        </div>
+        <p class="src">✓ Fuentes: <a href="https://dictionary.cambridge.org/grammar/british-grammar/for-or-since">Cambridge Grammar · For or since?</a> · <a href="https://dictionary.cambridge.org/grammar/british-grammar/present-perfect-simple-i-have-worked">Present perfect simple</a></p>
+      </div>
+      <div class="foot"><span class="btn">Practicar esto · 4 ejercicios</span></div>
+    </div>
+    <ul class="note"><li>Siempre el mismo orden: forma (tabla) → usos numerados → error típico → fuente.</li><li>Cada ficha lleva a sus ejercicios antes de pasar al siguiente punto.</li></ul>
+  </div>
+
+  <!-- 3. Ejercicio con respuesta inmediata -->
+  <div class="col">
+    <p class="cap"><b>3</b> · Ejercicio con respuesta inmediata</p>
+    <div class="phone">
+      <div class="lhead"><span class="x">✕</span><div class="lbar"><i style="width:55%"></i></div></div>
+      <div class="body">
+        <span class="tag gram">Completa · situación de reunión</span>
+        <div class="ctx"><span class="av">S</span><p class="bubble"><small>Reunión de equipo</small>So, how long have you been working on the attrition dashboard?</p></div>
+        <p class="q">I've been working on it <span class="gap"></span> March.</p>
+        <span class="opt sel-ko">for</span>
+        <span class="opt is-ok">since</span>
+        <span class="opt">from</span>
+        <span class="opt">during</span>
+      </div>
+      <div class="fb">
+        <h5>✕ No es correcto</h5>
+        <p>Correcto: <b>since</b> March.</p>
+        <p class="why">March es el momento en que empezó, no un periodo: since + inicio, for + duración (for three months).</p>
+        <span class="btn">Continuar</span>
+      </div>
+    </div>
+    <ul class="note"><li>Al responder, el panel de abajo se pone verde o rojo con el porqué al momento.</li><li>Las frases salen de situaciones de trabajo: reuniones, informes, datos.</li></ul>
+  </div>
+</div>
+</body>
+</html>
