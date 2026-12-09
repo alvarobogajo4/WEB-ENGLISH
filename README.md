@@ -6,12 +6,21 @@
 
 | Pestaña | Qué hay |
 |---|---|
-| **Hoy** | Tu próxima clase de la academia (o el test, el refuerzo, la revisión mensual o la vuelta tras una pausa), la semana con objetivo de 3–4 días y el apunte rápido |
-| **Temario** | Las 16 unidades por etapas, con el estado de cada clase y bloque. Puedes abrir cualquiera |
+| **Hoy** | La unidad B2 en curso como un camino de lecciones (la siguiente, resaltada), o el test, el refuerzo, la revisión mensual o la vuelta tras una pausa; la semana con objetivo de 3–4 días y el apunte rápido |
+| **Temario** | Las 14 unidades de B2 sólido y, plegado, el programa anterior de 16 unidades (con tu progreso intacto). Puedes abrir cualquiera |
 | **Progreso** | Programa (unidades aprobadas, bloques hechos, listening real, revisiones mensuales, speaking), constancia y vocabulario activo |
 | **Perfil** | Cuenta, «Dilo también en voz alta», copia de seguridad, tutor del ordenador, copia en GitHub (opcional), cerrar sesión y reiniciar progreso |
 
-## La academia (fases 1 a 3, diciembre de 2026)
+## B2 sólido (diciembre de 2026, en construcción)
+
+Temario: [`docs/academia/temario-b2.md`](docs/academia/temario-b2.md). Código: `js/b2.js` (lógica pura, tests en `tests/b2.test.js`); contenido por unidad en `js/content/b2-uNN.js`.
+
+- **14 unidades**, cada una ligada a una situación de reunión, con las 36 lecciones de gramática de la sección B1-B2 de British Council. Cada unidad es un camino de lecciones de 10–15 minutos: gramática, entender (vocabulario), frases para reuniones, Use of English, listening real y «Úsalo», y un test (70 %).
+- **Lección de gramática:** calentamiento (3 preguntas antes de la regla) → ficha (forma, usos con ejemplos de trabajo, contraste, palabras señal, error típico, nota sobre inglés americano y fuentes) → práctica con corrección al momento → «vuelve a probar» las 3 del principio, escribiendo.
+- **Hecha:** la unidad 1, «Tu puesto y tu equipo» (4 fichas, 38 ejercicios de gramática, 5 de error, 8 de orden, 12 palabras y 5 situaciones). Las unidades 2–14 aparecen como «Pronto».
+- Las lecciones hechas se guardan en `academia.lessons` (`"b01.pp"` → fecha) y se fusionan entre dispositivos.
+
+## La academia (programa anterior: fases 1 a 3, diciembre de 2026)
 
 Diseño completo y fuentes: [`docs/academia/diseno.md`](docs/academia/diseno.md). Código: `js/academia.js` (lógica pura, con tests en `tests/academia.test.js`); el reproductor es `js/hoy.js`.
 
@@ -93,7 +102,8 @@ css/hoy.css         Reproductor de clases y apunte rápido
 js/core.js          Núcleo puro y testeable: Util, SRS (SM-2), Errors, Level, racha, estado/importación/fusión, Answer y Train (corrección de los ejercicios)…
 js/data_c1.js       Contenido base y configuración
 js/content/         Lotes de contenido (lote-NN.js, fuentes-NN.js) y teoría de la academia (teoria-NN.js)
-js/academia.js      Programa de 16 unidades: construcción de clases, tests, repasos y listening real (lógica pura)
+js/academia.js      Programa anterior de 16 unidades: clases, tests, repasos y listening real (lógica pura)
+js/b2.js            B2 sólido: unidades, lecciones, test y guía de «Hoy» (lógica pura; reutiliza academia.js)
 js/sesion30.js      Ejercicios del reproductor (S30.Ex), cierre de sesión y apunte rápido
 js/hoy.js           Reproductor de clases y pantalla del apunte rápido
 js/cuenta.js        Cuenta (Firebase) · js/firebase-config.js su configuración

@@ -523,16 +523,16 @@
    * construye con el contenido revisado y lo pinta el reproductor de js/hoy.js. Las
    * respuestas van al repaso espaciado de siempre (por id); lo propio de la academia
    * (bloques hechos, tests, listening, textos) va a Store.state.academia. */
-  const ACAD = window.E20_ACADEMIA;
+  const ACAD = window.E20_ACADEMIA, B2 = window.E20_B2;
   const Academia = {
     RUN_KEY: "e20_clase_run",
-    KINDS: ["clase", "test", "refuerzo", "mensual", "reenganche", "errores"],
+    KINDS: ["clase", "leccion", "test", "refuerzo", "mensual", "reenganche", "errores"],
     ERRORS_MAX: 12, // ejercicios en «Repasar mis errores»
     req: null,
-    available() { return !!(ACAD && S30 && window.E20_HOY); },
+    available() { return !!(ACAD && B2 && S30 && window.E20_HOY); },
     ac() { return Store.state.academia; },
     ctx() { return { D, C, S30, view: Hoy.view(), today: Util.today(), rnd: Math.random }; },
-    next() { return ACAD.next(this.ac(), Util.today()); },
+    next() { return B2.next(this.ac(), Util.today()); },
     /* Ejercicios de la academia cuyos patrones están entre tus errores recurrentes. */
     errorIds() {
       const weak = SRS.weakKeys();
@@ -556,7 +556,7 @@
         if (snap && window.E20_HOY.resume(root, a, snap)) return;
         return App.go("home");
       }
-      const s = ACAD.build(this.ctx(), req);
+      const s = B2.build(this.ctx(), req);
       if (!s || s.steps.length < 2) return App.go("home");
       window.E20_HOY.start(root, a, s);
     },
@@ -577,7 +577,7 @@
         },
         finish: (session, results) => {
           const today = Util.today();
-          const r = ACAD.finish(this.ac(), session, results, today);
+          const r = B2.finish(this.ac(), session, results, today);
           Store.state.academia = r.ac;
           // Cuenta como día practicado (racha y constancia) y guarda los chunks aprendidos.
           const v = S30.finish(Hoy.view(), session, results, today);
@@ -699,7 +699,7 @@
       return out.length ? `<div class="ui-stack" style="margin-bottom:12px">${out.join("")}</div>` : "";
     },
 
-    /* Pestaña «Hoy»: lo siguiente que toca en el programa, y nada más. */
+    /* Pestaña «Hoy»: la unidad B2 en curso como un camino de lecciones, y lo que toca ahora. */
     hoyHome() {
       const st = Stats.streak(), today = Util.today(), h = Store.state.hoy, ac = Store.state.academia;
       const days = new Set([...Store.state.sessions.map((x) => x.date), ...h.sessions.map((x) => x.date)]);
@@ -712,65 +712,125 @@
       const date = new Date(y, m - 1, d).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
       const pending = S30.pendingNotes(h).length;
       const n = Academia.next(), inRun = Academia.inRun();
-      const unit = n.unit ? ACAD.unitById(n.unit) : null;
-      const passedN = ACAD.UNITS.filter((u) => ACAD.passed(ac, u.id)).length;
-      const prog = unit ? ACAD.unitProgress(ac, unit.id) : null;
-      const minutes = n.kind === "mensual" ? 25 : 15;
-      const main = n.kind === "fin"
-        ? `<div class="ui-card ui-stack ui-gap"><p class="ui-title">Programa completado 🎉</p><p class="ui-small ui-muted">Has aprobado las 16 unidades. Puedes repetir cualquier clase desde el Temario.</p></div>`
-        : `<div class="ui-card ui-stack ui-gap">
-          <div><p class="ui-eyebrow">${inRun ? "Tienes un bloque a medias" : "Tu próxima clase"}</p>
-            <p class="ui-title">${Util.esc(n.title)}${n.block ? ` · ${Util.esc(n.block)}` : ""}</p>
-            ${unit ? `<p class="ui-small">Unidad ${unit.n} · ${Util.esc(unit.title)}</p>` : ""}
-            <p class="ui-small ui-muted">${Util.esc(n.why)}</p></div>
-          ${prog && n.kind === "clase" ? `<div class="ui-steps">${ACAD.CLASSES.map((c) => `<div class="ui-step"><b>${c.key}</b><span>${[1, 2, 3].map((k) => (prog.done.includes(`${c.key}${k}`) ? "●" : "○")).join("")}</span></div>`).join("")}<div class="ui-step"><b>T</b><span>${prog.best != null ? `${prog.best}%` : "—"}</span></div></div>` : ""}
-          <button class="ui-btn ui-btn-primary" data-action="${inRun ? "ac-resume" : "ac-next"}">${inRun ? "Continuar el bloque" : `Empezar · ${minutes} min`}</button>
-          ${unit ? `<button class="ui-btn ui-btn-ghost" data-action="ac-unit" data-unit="${unit.id}">Ver la unidad ${unit.n}</button>` : ""}
+      const unit = (n.unit && B2.unitById(n.unit)) || B2.UNITS.find((u) => u.ready && !ACAD.passed(ac, u.id)) || null;
+      const passedN = B2.UNITS.filter((u) => ACAD.passed(ac, u.id)).length;
+      // Avisos que van antes del camino: sesión a medias, reenganche, revisión mensual, refuerzo, fin.
+      const special = inRun || ["reenganche", "mensual", "refuerzo", "fin", "pronto"].includes(n.kind);
+      const banner = !special ? "" : `<div class="ui-card ui-stack ui-gap">
+          <div><p class="ui-eyebrow">${inRun ? "Tienes una lección a medias" : "Ahora toca"}</p>
+            <p class="ui-title">${Util.esc(inRun ? "Sigue donde lo dejaste" : n.title)}</p>
+            <p class="ui-small ui-muted">${Util.esc(inRun ? "Lo que ya respondiste está guardado." : n.why)}</p></div>
+          ${inRun ? `<button class="ui-btn ui-btn-primary" data-action="ac-resume">Continuar</button>`
+            : Academia.KINDS.includes(n.kind) ? `<button class="ui-btn ui-btn-primary" data-action="ac-next">Empezar · ${n.kind === "mensual" ? 25 : 15} min</button>` : ""}
         </div>`;
       const intro = !ac.start ? `<div class="ui-card ui-stack ui-gap"><p class="ui-title">Cómo funciona</p>
-          <p class="ui-small">16 unidades en 2 etapas: <b>B2 sólido</b> y <b>Hacia C1</b>. Cada unidad tiene 3 clases (gramática; vocabulario y Use of English; aplicar) y un test.</p>
-          <p class="ui-small">Cada clase son <b>3 bloques de 15 minutos</b>: si un día solo tienes 15 minutos, haces uno y mañana sigues.</p>
-          <p class="ui-small ui-muted">La app te dice qué toca. Desde el Temario puedes abrir cualquier unidad.</p></div>` : "";
+          <p class="ui-small">14 unidades de <b>B2 sólido</b>, cada una con una situación de trabajo: presentarte, contar una incidencia, hablar de plazos, presentar datos…</p>
+          <p class="ui-small">Cada unidad es un <b>camino de lecciones de 10–15 minutos</b>: gramática con su ficha, palabras para entender, frases para reuniones, Use of English, listening real y «Úsalo». Al final, un test (se aprueba con el ${ACAD.PASS} %).</p>
+          <p class="ui-small ui-muted">Cada ejercicio se corrige al momento y te dice por qué.</p></div>` : "";
       return `<section class="ui-screen fade-in">
         ${this.notices()}
         <div class="ui-row ui-between" style="align-items:flex-start">
           <div><p class="ui-eyebrow">${Util.esc(date)}</p><h1 class="ui-h1">${greeting}</h1></div>
           <span class="ui-chip ${st.current ? "ui-chip-accent" : ""}" title="Racha de días seguidos">🔥 ${st.current} ${st.current === 1 ? "día" : "días"}</span>
         </div>
-        ${main}
+        ${banner}
+        ${unit ? this.unitHero(unit, ac) + (unit.ready ? this.path(unit, ac, special ? null : n) : "") : ""}
         ${intro}
         <div class="ui-card ui-gap">
           <div class="ui-row ui-between"><b>Esta semana</b><span class="ui-xs">${weekDone} de 3–4 días</span></div>
           <div class="ui-week">${week.map((w) => `<div><div class="ui-day">${w.l}</div><div class="ui-dot ${w.done ? "is-done" : ""} ${w.today && !w.done ? "is-today" : ""}">${w.done ? "✓" : ""}</div></div>`).join("")}</div>
-          <p class="ui-xs" style="margin-top:10px">Programa: ${passedN} de ${ACAD.UNITS.length} unidades aprobadas</p>
+          <p class="ui-xs" style="margin-top:10px">B2 sólido: ${passedN} de ${B2.UNITS.length} unidades aprobadas</p>
         </div>
         <div class="ui-list ui-gap">
-          <button class="ui-item" data-action="tab" data-tab="temario"><span class="ui-ico">📚</span><span class="ui-body"><span class="ui-item-title">Temario</span><span class="ui-xs">Las 16 unidades, con su estado</span></span><span class="ui-chev">›</span></button>
+          <button class="ui-item" data-action="tab" data-tab="temario"><span class="ui-ico">📚</span><span class="ui-body"><span class="ui-item-title">Temario</span><span class="ui-xs">Las 14 unidades de B2 y el programa anterior</span></span><span class="ui-chev">›</span></button>
           <button class="ui-item" data-action="apunte"><span class="ui-ico">📝</span><span class="ui-body"><span class="ui-item-title">Apunte rápido</span><span class="ui-xs">Después de una clase o reunión · 2 min</span></span>${pending ? `<span class="ui-chip ui-chip-accent ui-badge">${Util.plural(pending, "pendiente", "pendientes")}</span>` : ""}<span class="ui-chev">›</span></button>
         </div>
       </section>`;
     },
 
-    /* Pestaña «Temario»: etapas → unidades, con su estado. */
+    /* Cabecera de color de una unidad B2: título y lecciones hechas. */
+    unitHero(u, ac) {
+      const p = B2.unitProgress(ac, u.id), total = p.of + 1, done = p.lessons + (p.passed ? 1 : 0);
+      return `<div class="ui-hero" style="margin-top:12px">
+          <small>B2 sólido · Unidad ${u.n} de ${B2.UNITS.length}</small>
+          <h2>${Util.esc(u.title)}</h2>
+          ${u.ready ? `<div class="ui-prog"><i style="width:${Math.round((done / total) * 100)}%"></i></div>
+          <div class="ui-hero-row"><span>${p.lessons} de ${p.of} lecciones</span><span>${p.passed ? `Test aprobado · ${p.best} %` : p.best != null ? `Mejor test: ${p.best} %` : "Test al final"}</span></div>`
+            : `<p class="ui-small" style="color:#fff;opacity:.9">En preparación · ${Util.esc(u.grammarLabel)}</p>`}
+        </div>`;
+    },
+
+    /* Camino de lecciones de una unidad B2. cur = lo que toca (se resalta con «Empezar»). */
+    path(u, ac, cur) {
+      const p = B2.unitProgress(ac, u.id), T = B2.TYPES;
+      const node = (l, i) => {
+        const done = p.done.includes(l.key), isCur = cur && cur.kind === "leccion" && cur.unit === u.id && cur.lesson === l.key;
+        const mins = l.type === "uoe" || l.type === "listen" ? 15 : l.type === "frases" || l.type === "voc" ? 10 : 12;
+        return `<button class="ui-node t-${l.type} ${done ? "is-done" : isCur ? "is-cur" : "is-todo"}" data-action="ac-lesson" data-unit="${u.id}" data-lesson="${l.key}">
+          <span class="ui-pdot" aria-hidden="true">${done ? "✓" : T[l.type].ico}</span>
+          <span class="ui-lbl"><b>${Util.esc(l.title)}</b><span>${T[l.type].label} · ${done ? `hecho el ${Util.esc((ac.lessons || {})[B2.lessonKey(u.id, l.key)])}` : `${mins} min`}</span>${isCur ? `<br><span class="ui-go">Empezar</span>` : ""}</span>
+        </button>`;
+      };
+      const isCurTest = cur && cur.kind === "test" && cur.unit === u.id;
+      const test = `<button class="ui-node t-test ${p.passed ? "is-done" : isCurTest ? "is-cur" : "is-todo"}" data-action="ac-test" data-unit="${u.id}">
+          <span class="ui-pdot" aria-hidden="true">${p.passed ? "✓" : "T"}</span>
+          <span class="ui-lbl"><b>Test de la unidad</b><span>${p.best != null ? `Mejor: ${p.best} % · ` : ""}12 preguntas · se aprueba con el ${ACAD.PASS} %</span>${isCurTest ? `<br><span class="ui-go">Empezar</span>` : ""}</span>
+        </button>`;
+      const ref = p.needsRefuerzo ? `<button class="ui-item" data-action="ac-refuerzo" data-unit="${u.id}"><span class="ui-ico">🔁</span><span class="ui-body"><span class="ui-item-title">Refuerzo · 15 min</span><span class="ui-xs">Lo que fallaste en el último test</span></span><span class="ui-chev">›</span></button>` : "";
+      return `<div class="ui-path" role="list" aria-label="Lecciones de la unidad ${u.n}">${u.lessons.map(node).join("")}${test}</div>${ref ? `<div class="ui-list">${ref}</div>` : ""}`;
+    },
+
+    /* Pestaña «Temario»: las 14 unidades de B2 y, aparte, el programa anterior. */
     temario() {
-      const ac = Store.state.academia, cur = ACAD.next(ac, Util.today()).unit;
-      const row = (u) => {
+      const ac = Store.state.academia, cur = Academia.next().unit;
+      const b2row = (u) => {
+        const p = B2.unitProgress(ac, u.id);
+        const state = p.passed ? `<span class="ui-chip ui-chip-ok ui-badge">✓ ${p.best} %</span>` : !u.ready ? `<span class="ui-chip ui-badge">Pronto</span>` : p.lessons ? `<span class="ui-chip ui-badge">${p.lessons}/${p.of}</span>` : "";
+        return `<button class="ui-item" data-action="ac-unit" data-unit="${u.id}" ${u.id === cur ? 'style="border-left:3px solid var(--ui-accent)"' : ""}>
+          <span class="ui-ico" style="font-weight:700">${u.n}</span>
+          <span class="ui-body"><span class="ui-item-title">${Util.esc(u.title)}</span><span class="ui-xs">${Util.esc(u.grammarLabel)}</span></span>${state}<span class="ui-chev">›</span></button>`;
+      };
+      const oldRow = (u) => {
         const p = ACAD.unitProgress(ac, u.id);
         const state = p.passed ? `<span class="ui-chip ui-chip-ok ui-badge">✓ ${p.best} %</span>` : p.blocks ? `<span class="ui-chip ui-badge">${p.blocks}/9</span>` : "";
-        return `<button class="ui-item" data-action="ac-unit" data-unit="${u.id}" ${u.id === cur ? 'style="border-left:3px solid var(--ui-accent)"' : ""}>
+        return `<button class="ui-item" data-action="ac-unit" data-unit="${u.id}">
           <span class="ui-ico" style="font-weight:700">${u.n}</span>
           <span class="ui-body"><span class="ui-item-title">${Util.esc(u.title)}</span><span class="ui-xs">${Util.esc(u.grammarLabel)}</span></span>${state}<span class="ui-chev">›</span></button>`;
       };
       return `<section class="ui-screen fade-in">
         <h1 class="ui-h1">Temario</h1>
-        <p class="ui-muted ui-small">Etapa 1 · B2 sólido y etapa 2 · Hacia C1. La unidad marcada es la que toca; puedes abrir cualquiera.</p>
-        ${ACAD.STAGES.map((s) => `<h2 class="ui-h2">Etapa ${s.n} · ${Util.esc(s.title)}</h2><div class="ui-list">${s.units.map((id) => row(ACAD.unitById(id))).join("")}</div>`).join("")}
-        <p class="ui-xs" style="margin-top:16px">Cada unidad trae su explicación en español, contrastada con la gramática de Cambridge (el enlace va en cada apartado).</p>
+        <p class="ui-muted ui-small">B2 sólido: 14 unidades, cada una con una situación de reunión. Las 36 lecciones de gramática son las de la sección B1-B2 de British Council, con su ficha contrastada con Cambridge Grammar.</p>
+        <h2 class="ui-h2">B2 sólido</h2>
+        <div class="ui-list">${B2.UNITS.map(b2row).join("")}</div>
+        <details class="ui-card" style="margin-top:16px">
+          <summary class="ui-item-title" style="cursor:pointer">Programa anterior (16 unidades, de B2 a C1)</summary>
+          <p class="ui-xs" style="margin:8px 0">Tu progreso en este programa se conserva. Lo de C1 será la etapa siguiente, «Hacia C1».</p>
+          ${ACAD.STAGES.map((s) => `<h3 class="ui-h2" style="font-size:15px">Etapa ${s.n} · ${Util.esc(s.title)}</h3><div class="ui-list">${s.units.map((id) => oldRow(ACAD.unitById(id))).join("")}</div>`).join("")}
+        </details>
       </section>`;
     },
 
-    /* Detalle de una unidad: sus 3 clases (9 bloques), el test y lo guardado. */
+    /* Detalle de una unidad: B2 (camino de lecciones) o del programa anterior (9 bloques). */
     unidad() {
+      if (B2.isB2(this.unitId)) {
+        const u = B2.unitById(this.unitId), ac = Store.state.academia;
+        const wr = ac.writing[u.id], sp = ac.speaking[u.id], lis = ac.listening[u.id];
+        const tests = (ac.tests[u.id] || []).map((t) => `${t.pct} % (${t.date})`).join(" · ");
+        return `<section class="ui-screen fade-in">
+          <button class="ui-btn ui-btn-ghost ui-back" data-action="tab" data-tab="temario">‹ Temario</button>
+          ${this.unitHero(u, ac)}
+          ${u.ready ? `<p class="ui-small" style="margin-top:12px">${Util.esc(u.goal)}</p>
+            <p class="ui-xs">${Util.esc(u.grammarLabel)}</p>
+            ${this.path(u, ac, Academia.next())}
+            ${tests ? `<p class="ui-xs">Tests: ${Util.esc(tests)}</p>` : ""}`
+            : `<div class="ui-card ui-stack ui-gap" style="margin-top:12px"><p class="ui-small">Esta unidad está en preparación. Gramática: ${Util.esc(u.grammarLabel)}.</p><p class="ui-xs">El temario completo está en docs/academia/temario-b2.md.</p></div>`}
+          ${lis || wr || sp ? `<h2 class="ui-h2">Lo que has guardado</h2><div class="ui-card ui-stack ui-gap">
+            ${lis ? `<p class="ui-small"><b>Listening:</b> ${lis.ok}/${lis.total} (${Util.esc(lis.date)})</p>` : ""}
+            ${sp ? `<p class="ui-small"><b>Speaking (autoevaluación, 1–3):</b> gramática y vocabulario ${sp.gv} · discurso ${sp.dm} · pronunciación ${sp.pr} · interacción ${sp.ic}</p>` : ""}
+            ${wr ? `<p class="ui-small"><b>Tu texto (${Util.esc(wr.date)}):</b></p><p class="ui-small" lang="en" style="white-space:pre-wrap">${Util.esc(wr.text)}</p>` : ""}
+          </div>` : ""}
+        </section>`;
+      }
       const u = ACAD.unitById(this.unitId) || ACAD.UNITS[0], ac = Store.state.academia, p = ACAD.unitProgress(ac, u.id);
       const L = ACAD.listening(u.listen[0], u.listen[1]);
       const blockBtn = (c, k) => {
@@ -1207,9 +1267,10 @@
           case "ac-resume": if (Academia.available()) this.go("clase"); break;
           case "ac-unit": Views.unitId = el.dataset.unit; this.go("unidad"); break;
           case "ac-block": if (Academia.available()) Academia.open({ kind: "clase", unit: el.dataset.unit, cls: el.dataset.cls, n: Number(el.dataset.n) }); break;
+          case "ac-lesson": if (Academia.available()) Academia.open({ kind: "leccion", unit: el.dataset.unit, lesson: el.dataset.lesson }); break;
           case "ac-test": if (Academia.available()) Academia.open({ kind: "test", unit: el.dataset.unit }); break;
           case "ac-refuerzo": {
-            const p = ACAD.unitProgress(Store.state.academia, el.dataset.unit);
+            const p = (B2.isB2(el.dataset.unit) ? B2 : ACAD).unitProgress(Store.state.academia, el.dataset.unit);
             if (Academia.available() && p.last) Academia.open({ kind: "refuerzo", unit: el.dataset.unit, failed: p.last.failed });
             break;
           }

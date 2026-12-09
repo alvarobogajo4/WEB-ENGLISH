@@ -440,15 +440,17 @@
     /* Academia: bloques hechos ("u01.A.2" → fecha), tests por unidad, refuerzos, revisiones
      * mensuales, reenganche, listening real por unidad, último texto escrito y autoevaluación
      * del speaking. Solo se guarda lo necesario para guiarte y medir el progreso. */
-    blankAcademia() { return { start: null, done: {}, tests: {}, refuerzo: {}, monthly: [], reengage: null, listening: {}, writing: {}, speaking: {} }; },
+    blankAcademia() { return { start: null, done: {}, lessons: {}, tests: {}, refuerzo: {}, monthly: [], reengage: null, listening: {}, writing: {}, speaking: {} }; },
     normalizeAcademia(a) {
       const out = State.blankAcademia();
       if (!isObj(a)) return out;
-      const UNIT = /^u(0[1-9]|1[0-6])$/, KEY = /^u(0[1-9]|1[0-6])\.[ABC]\.[1-3]$/;
+      // u01–u16: programa anterior · b01–b14: B2 sólido (js/b2.js), con sus lecciones ("b01.pp").
+      const UNIT = /^(u(0[1-9]|1[0-6])|b(0[1-9]|1[0-4]))$/, KEY = /^u(0[1-9]|1[0-6])\.[ABC]\.[1-3]$/, LESSON = /^b(0[1-9]|1[0-4])\.[a-z][a-z0-9]{0,11}$/;
       const pct = (v) => Math.min(100, nonNeg(v));
       if (isDate(a.start)) out.start = a.start;
       if (isDate(a.reengage)) out.reengage = a.reengage;
       if (isObj(a.done)) for (const [k, d] of Object.entries(a.done)) if (KEY.test(k) && isDate(d)) out.done[k] = d;
+      if (isObj(a.lessons)) for (const [k, d] of Object.entries(a.lessons)) if (LESSON.test(k) && isDate(d)) out.lessons[k] = d;
       if (isObj(a.tests)) for (const [u, list] of Object.entries(a.tests)) {
         if (!UNIT.test(u) || !Array.isArray(list)) continue;
         const l = list.filter((t) => isObj(t) && isDate(t.date)).map((t) => ({ date: t.date, pct: pct(t.pct), ...(t.ref === true ? { ref: true } : {}), failed: Array.isArray(t.failed) ? t.failed.filter((x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(x)).slice(0, 20) : [] })).slice(-10);
@@ -1320,6 +1322,7 @@
         start: [L.start, R.start].filter(Boolean).sort()[0] || null,
         reengage: [L.reengage, R.reengage].filter(Boolean).sort().pop() || null,
         done: Merge.perKey(L.done, R.done, earlier),
+        lessons: Merge.perKey(L.lessons, R.lessons, earlier),
         tests: Merge.perKey(L.tests, R.tests, (x, y) => {
           // Mismo intento en los dos dispositivos: gana la versión con el refuerzo hecho.
           const ref = new Set([...x, ...y].filter((t) => t.ref).map((t) => `${t.date}|${t.pct}`));

@@ -684,7 +684,8 @@
   const ACADEMIA = {
     STAGES, CLASSES, UNITS, PAPERS, REAL, BLOCK_MINUTES, PASS, REENGAGE_DAYS, MONTH_DAYS, N_REVIEW, N_TEST,
     unitById, material, indexAll, buildBlock, buildTest, buildRefuerzo, buildErrores, buildMonthly, buildReengage, build,
-    next, unitProgress, passed, bestTest, lastActivity, finish, score, blockKey, listening, checkListening, expandKey, glossary, daysBetween
+    next, unitProgress, passed, bestTest, lastActivity, finish, score, blockKey, listening, checkListening, expandKey, glossary, daysBetween,
+    makeEx, pick, dueReview
   };
   if (typeof module !== "undefined" && module.exports) module.exports = ACADEMIA;
   else root.E20_ACADEMIA = ACADEMIA;

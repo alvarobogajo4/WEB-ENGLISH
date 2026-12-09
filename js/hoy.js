@@ -120,7 +120,7 @@
       h("p.eyebrow", b.label || `Bloque ${b.n} de ${(run.session.blocks || S.BLOCKS).length} · ${b.minutes} min`),
       h("h2", b.title),
       h("p.muted", b.subtitle),
-      cur.block !== "close" ? h("p.small.muted", `${n === 1 ? "1 paso" : `${n} pasos`}. Si se acaba el tiempo, el reloj se pone ámbar y sigue: no se corta nada.`) : null,
+      cur.block !== "close" ? h("p.small.muted", `${n === 1 ? "1 paso" : `${n} pasos`}. Si se acaba el tiempo, el reloj cambia de color y sigue: no se corta nada.`) : null,
       h("button.primary", { onclick: () => { run.blockStart = Date.now(); run.stepStart = Date.now(); frame(cur, RENDER[cur.type](cur)); } }, "Empezar el bloque")
     ]);
   }
@@ -390,6 +390,31 @@
       ];
     },
 
+    /* Ficha de una lección B2 (js/b2.js): forma, usos con ejemplos de trabajo, contraste,
+     * palabras señal, error típico, inglés americano y fuentes. */
+    ficha(cur) {
+      const ex = (list) => (list || []).length ? h("div.fx-ex", list.map((e) => h("div.exrow", h("p.sentence", { lang: "en" }, e.en), e.es ? h("p.small.muted", e.es) : null))) : null;
+      return [
+        h("p.eyebrow", `Ficha · ${cur.lesson || ""}`),
+        h("h2", cur.title),
+        h("p.fx-lead", cur.lead),
+        h("div.fx-sec", h("p.label", "Cómo se forma"),
+          h("dl.fx-form", (cur.form || []).map(([k, v]) => [h("dt", k), h("dd", { lang: "en" }, v)]))),
+        h("div.fx-sec", h("p.label", "Cuándo se usa"),
+          h("ol.fx-uses", (cur.uses || []).map((u) => h("li", h("p", u.t), ex(u.ex))))),
+        cur.contrast ? h("div.fx-sec.fx-contrast", h("p.label", "Ojo con la diferencia"), h("p", cur.contrast.t), ex(cur.contrast.ex)) : null,
+        (cur.signals || []).length ? h("div.fx-sec", h("p.label", "Palabras que suelen acompañarlo"), h("div.fx-chips", cur.signals.map((x) => h("span.fx-chip", { lang: "en" }, x)))) : null,
+        cur.warn ? h("div.fx-warn",
+          h("p.label", "Error típico"),
+          h("p.fx-wrong", { lang: "en" }, "✗ ", cur.warn.wrong),
+          h("p.fx-right", { lang: "en" }, "✓ ", cur.warn.right),
+          h("p.small", cur.warn.why)) : null,
+        cur.us ? h("p.fx-us.small", h("strong", "🇺🇸 Inglés americano: "), cur.us) : null,
+        refEl([...(cur.ref || []), ...(cur.bc ? [cur.bc] : [])]),
+        h("button.primary", { onclick: () => { answer(cur, null); next(); } }, "Entendido, a practicar")
+      ];
+    },
+
     /* Escribir: un texto corto con lo de la unidad. Se compara con la lista de
      * comprobación y, si existe, con un texto modelo. La clase C guarda tu texto. */
     write(cur) {
@@ -532,13 +557,13 @@
         h("div", h("strong", String(first)), h("span.small.muted", "a la primera")),
         h("div", h("strong", `${mins} min`), h("span.small.muted", "de práctica")));
       const k = run.session.kind;
-      if (k === "clase" || k === "test" || k === "refuerzo" || k === "mensual" || k === "reenganche" || k === "errores") {
+      if (k === "clase" || k === "leccion" || k === "test" || k === "refuerzo" || k === "mensual" || k === "reenganche" || k === "errores") {
         const pct = res.length ? Math.round((ok / res.length) * 100) : null;
         const graded = k === "test" || k === "mensual";
         const pass = window.E20_ACADEMIA ? window.E20_ACADEMIA.PASS : 70;
         const finishAnd = (then) => { const r = A.finish(run.session, run.results) || {}; stop(); run = null; A.clearRun(); then(r); };
         return [
-          h("p.eyebrow", k === "clase" ? "Bloque terminado" : k === "test" ? "Test terminado" : k === "mensual" ? "Revisión mensual terminada" : "Hecho"),
+          h("p.eyebrow", k === "leccion" ? "Lección terminada" : k === "clase" ? "Bloque terminado" : k === "test" ? "Test terminado" : k === "mensual" ? "Revisión mensual terminada" : "Hecho"),
           res.length ? stats : null,
           graded && pct != null ? h("h2", k === "test" ? (pct >= pass ? `Aprobado: ${pct} %` : `${pct} %: toca refuerzo`) : `${pct} %`) : null,
           h("p.muted.small", k === "test"
