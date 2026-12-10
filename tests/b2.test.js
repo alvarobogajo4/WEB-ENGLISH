@@ -57,7 +57,7 @@ test("El resto de lecciones y el test de la unidad 1 se construyen con contenido
   assert.equal(voc.learnIds.length, 6);
   const t = B2.build(ctx(), { kind: "test", unit: "b01" });
   assert.equal(t.kind, "test"); assert.equal(t.steps.filter((x) => x.block === "main").length, 12);
-  assert.equal(B2.build(ctx(), { kind: "test", unit: "b02" }), null, "una unidad en preparación no tiene test");
+  assert.equal(B2.build(ctx(), { kind: "test", unit: "b03" }), null, "una unidad en preparación no tiene test");
   // El programa anterior se sigue construyendo igual.
   assert.equal(B2.build(ctx(), { kind: "clase", unit: "u01", cls: "A", n: 2 }).kind, "clase");
 });
@@ -78,7 +78,15 @@ test("Guía: primero las lecciones en orden, después el test; refuerzo si suspe
   assert.equal(B2.next(ac, TODAY).kind, "refuerzo");
   ac = B2.finish(ac, t, t.steps.filter((x) => x.srs).map((x) => ({ id: x.srs, q: 5 })), TODAY).ac;
   n = B2.next(ac, TODAY);
-  assert.deepEqual([n.kind, n.unit], ["pronto", "b02"]);
+  assert.deepEqual([n.kind, n.unit, n.lesson], ["leccion", "b02", "pp"]);
+  // Unidad 2 completa y aprobada: la 3 aún no está lista.
+  for (const l of B2.unitById("b02").lessons) ac = B2.finish(ac, B2.buildLesson(ctx(), "b02", l.key), [], TODAY).ac;
+  n = B2.next(ac, TODAY);
+  assert.deepEqual([n.kind, n.unit], ["test", "b02"]);
+  const t2 = B2.build(ctx(), n);
+  ac = B2.finish(ac, t2, t2.steps.filter((x) => x.srs).map((x) => ({ id: x.srs, q: 5 })), TODAY).ac;
+  n = B2.next(ac, TODAY);
+  assert.deepEqual([n.kind, n.unit], ["pronto", "b03"]);
 });
 
 test("Reenganche y revisión mensual del programa B2", () => {
@@ -139,4 +147,25 @@ test("Empareja: las palabras de cada lección de vocabulario con su equivalente 
     assert.deepEqual([...m.es].sort(), m.pairs.map((_, i) => i));
     assert.equal(new Set(m.pairs.map((p) => p.es)).size, m.pairs.length, "dos significados iguales");
   }
+});
+
+test("Unidad 2 «Contar una incidencia»: lecciones, fichas y vocabulario de varias áreas con fuentes", () => {
+  const u = B2.unitById("b02");
+  assert.ok(u.ready);
+  assert.deepEqual(u.lessons.map((l) => l.type), ["gram", "voc", "gram", "frases", "voc", "uoe", "listen", "usalo"]);
+  for (const l of u.lessons) {
+    const s = B2.buildLesson(ctx(), "b02", l.key);
+    assert.ok(s && s.steps.length >= 2, l.key);
+    if (l.type === "gram") {
+      assert.ok(D.FICHAS[l.ficha], l.ficha);
+      assert.ok(s.steps.filter((x) => x.srs).length >= 12, `${l.key}: poca práctica`);
+    }
+  }
+  // Vocabulario de sistemas, proyectos, finanzas y clientes, cada palabra con su entrada de Cambridge.
+  const ids = u.lessons.filter((l) => l.type === "voc").flatMap((l) => l.ids);
+  const items = ids.map((id) => D.BLOCKS.everydayVocab.find((x) => x.id === id));
+  assert.ok(items.every((it) => it && it.term && it.gloss && it.ref.some((r) => /dictionary\.cambridge\.org\/dictionary\/english\//.test(r.url))));
+  assert.ok(new Set(items.map((it) => it.domain)).size >= 3, "debería mezclar áreas");
+  assert.ok(D.BLOCKS.challenges.find((c) => c.id === "B4-038"));
+  assert.equal(B2.buildTest(ctx(), "b02").steps.filter((x) => x.srs).length, 12);
 });

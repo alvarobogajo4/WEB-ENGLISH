@@ -109,9 +109,9 @@ test("Texto completo (partes 2 y 3): 8 huecos en orden, con fuente; la tanda es 
 const all = (p) => D.BLOCKS[p];
 const find = (id) => ["grammar", "errorSpot", "wordOrder"].flatMap(all).find((it) => it.id === id);
 
-test("Gramática, «Encuentra el error» y «Ordena la frase»: los 326 ítems (129 + 18 de lote-09 + 71 de lote-10 + 57 de lote-11, academia + 51 de b2-u01, unidad 1 de B2) citan Cambridge (Grammar Today o Dictionary)", () => {
+test("Gramática, «Encuentra el error» y «Ordena la frase»: los 358 ítems (129 + 18 de lote-09 + 71 de lote-10 + 57 de lote-11, academia + 51 de b2-u01 y 32 de b2-u02, unidades 1 y 2 de B2) citan Cambridge (Grammar Today o Dictionary)", () => {
   const items = ["grammar", "errorSpot", "wordOrder"].flatMap(all);
-  assert.equal(items.length, 326);
+  assert.equal(items.length, 358);
   for (const it of items) {
     assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
     for (const r of it.ref) assert.match(r.url, /^https:\/\/dictionary\.cambridge\.org\/(grammar\/british-grammar|dictionary\/english)\//, it.id);
@@ -231,7 +231,7 @@ test("«Súbelo de registro»: fuentes y ninguna «versión casi buena» que en 
 });
 
 /* ---------------------------------------------------------------- Transformaciones (revisión de diciembre de 2026) */
-test("Las 32 transformaciones llevan la regla de gramática de su fuente", () => {
+test("Las 34 transformaciones llevan la regla de gramática de su fuente", () => {
   for (const it of D.BLOCKS.transformations) {
     assert.ok(Array.isArray(it.ref) && it.ref.length, `${it.id} sin fuente`);
     for (const r of it.ref) assert.match(r.url, /^https:\/\/(dictionary\.cambridge\.org|www\.oxfordlearnersdictionaries\.com)\//, it.id);
