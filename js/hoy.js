@@ -172,6 +172,33 @@
       cur ? refEl(cur.ref) : null,
       speakAloud() && ok !== false ? h("p.small.aloud", "🔊 Ahora dilo en voz alta, una vez, a ritmo normal.") : null);
   }
+  const quiet = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* Anillo con el porcentaje de aciertos: se llena y el número cuenta hasta el resultado. */
+  function ringEl(pct, good) {
+    const R = 52, L = 2 * Math.PI * R, NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 120 120"); svg.setAttribute("aria-hidden", "true");
+    const circ = (cls) => { const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", "60"); c.setAttribute("cy", "60"); c.setAttribute("r", String(R)); c.setAttribute("class", cls); svg.append(c); return c; };
+    circ("trk");
+    const val = circ("val");
+    val.style.strokeDasharray = String(L);
+    val.style.strokeDashoffset = String(L);
+    const num = h("b", quiet() ? `${pct} %` : "0 %");
+    const box = h("div.ring" + (good ? "" : ".low"), { role: "img", "aria-label": `${pct} % de aciertos` }, svg, num);
+    const fin = () => { val.style.strokeDashoffset = String(L * (1 - pct / 100)); };
+    if (quiet()) { fin(); return box; }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      fin();
+      const t0 = performance.now(), dur = 1100;
+      const tick = (t) => {
+        const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        num.textContent = `${Math.round(pct * e)} %`;
+        if (k < 1 && num.isConnected) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }));
+    return box;
+  }
   const contBtn = (label = "Continuar") => {
     const b = h("button.primary", { onclick: next }, label);
     setTimeout(() => b.focus({ preventScroll: true }), 0); // Enter = continuar
@@ -213,7 +240,7 @@
         if (!input.value.trim()) return input.focus();
         // Use of English: la ortografía cuenta (manual de B2 First); solo se ignoran mayúsculas y puntuación.
         const ok = cur.exact ? cur.accepted.some((a) => C.Answer.norm(a) === C.Answer.norm(input.value)) : C.Answer.accepts(input.value, cur.accepted);
-        input.disabled = true; actions.remove(); hint.remove();
+        input.disabled = true; input.classList.add(ok ? "right" : "wrong"); actions.remove(); hint.remove();
         answer(cur, S.quality({ correct: ok, hinted }), { given: input.value.trim(), expected: cur.answer });
         const extra = ok ? null : h("button.link", { onclick: () => {
           // «Lo mío también vale»: otra forma correcta que el contenido no tenía prevista.
@@ -346,8 +373,16 @@
       const { toks, end } = C.Train.orderTokens(cur.sentence);
       const order = C.Train.shuffleOrder(toks.length);
       const picked = [];
-      const line = h("p.sentence.built", "…"), pool = h("div.tokens"), out = h("div");
-      const redraw = () => { line.textContent = picked.length ? picked.map((k) => toks[k]).join(" ") + (picked.length === toks.length ? end : "") : "…"; };
+      const line = h("p.sentence.built", { lang: "en", "aria-live": "polite" }, h("span.ph", "…")), pool = h("div.tokens"), out = h("div");
+      // Cada palabra elegida entra como una ficha; al deshacer, se quita la última.
+      const redraw = () => {
+        const full = picked.length === toks.length;
+        line.classList.toggle("done", full);
+        if (!picked.length) return line.replaceChildren(h("span.ph", "…"));
+        const have = line.querySelectorAll(".bw").length;
+        if (have > picked.length) line.lastElementChild.remove();
+        else { if (!have) line.replaceChildren(); line.append(h("span.bw", toks[picked[picked.length - 1]] + (full ? end : ""))); }
+      };
       order.forEach((k) => pool.append(h("button.tok", { onclick: (e) => {
         picked.push(k); e.currentTarget.disabled = true; redraw();
         if (picked.length === toks.length) {
@@ -363,6 +398,77 @@
         pool.querySelectorAll("button")[order.indexOf(k)].disabled = false; redraw();
       } }, "Deshacer");
       return [h("p.prompt", cur.prompt), line, pool, undo, out];
+    },
+
+    /* Empareja: toca una palabra en inglés y su significado (en cualquier orden). Si es su
+     * pareja, las dos se marcan y se apagan; si no, tiemblan. Cada palabra cuenta en tu repaso:
+     * bien a la primera si nunca la emparejaste mal. */
+    match(cur) {
+      const P = cur.pairs, miss = new Map(P.map((p) => [p.id, 0])), out = h("div");
+      let sel = null, left = P.length;
+      const count = h("p.mcount", { "aria-live": "polite" }, `0 de ${P.length}`);
+      const btn = (i, side) => h("button.mt", { type: "button", lang: side, "aria-pressed": "false", "data-i": String(i), "data-side": side,
+        onclick: (e) => tap(e.currentTarget) }, side === "en" ? P[i].en : P[i].es);
+      const colEn = h("div", cur.en.map((i) => btn(i, "en"))), colEs = h("div", cur.es.map((i) => btn(i, "es")));
+      const tap = (b) => {
+        if (!sel || sel.dataset.side === b.dataset.side) {
+          if (sel) sel.setAttribute("aria-pressed", "false");
+          sel = sel === b ? null : b;
+          if (sel) sel.setAttribute("aria-pressed", "true");
+          return;
+        }
+        const a = sel; sel = null; a.setAttribute("aria-pressed", "false");
+        if (a.dataset.i === b.dataset.i) {
+          [a, b].forEach((x) => { x.classList.remove("miss"); x.classList.add("done"); x.disabled = true; });
+          left--; count.textContent = `${P.length - left} de ${P.length}`;
+          if (!left) finish();
+          return;
+        }
+        // Fallo: cuenta para las dos palabras en inglés implicadas.
+        const en = a.dataset.side === "en" ? a : b;
+        const id = P[Number(en.dataset.i)].id;
+        miss.set(id, miss.get(id) + 1);
+        [a, b].forEach((x) => { x.classList.remove("miss"); void x.offsetWidth; x.classList.add("miss"); setTimeout(() => x.classList.remove("miss"), 450); });
+      };
+      const finish = () => {
+        const secs = Math.min(600, Math.round((Date.now() - run.stepStart) / 1000));
+        const per = Math.max(1, Math.round(secs / P.length));
+        for (const p of P) {
+          const ok = miss.get(p.id) === 0, q = S.quality({ correct: ok });
+          run.results.push({ id: p.id, type: "match", q, secs: per });
+          A.answer({ ...cur, srs: p.id, pool: p.pool }, q, ok ? null : { given: "(emparejada mal)", expected: `${p.en} = ${p.es}` });
+        }
+        const bad = P.filter((p) => miss.get(p.id));
+        out.replaceChildren(
+          h("div.fb" + (bad.length ? ".ko" : ".ok"),
+            h("p.fbh", bad.length ? `${P.length - bad.length} de ${P.length} a la primera` : "✓ Todas a la primera"),
+            bad.length ? h("ul.summary", bad.map((p) => h("li", h("strong", { lang: "en" }, p.en), ` = ${p.es}`))) : null,
+            bad.length ? h("p.small", "Estas vuelven antes en tu repaso.") : null),
+          contBtn());
+      };
+      return [h("p.eyebrow", "Empareja"), h("p.prompt", "Une cada palabra con su significado. Toca una de cada columna."), count, h("div.match", colEn, colEs), out];
+    },
+
+    /* ¿Está bien dicha? Una frase completa: decides si es correcta o tiene un error. */
+    judge(cur) {
+      const card = h("p.jcard", { lang: "en" }, cur.shown), out = h("div");
+      const pick = (saysRight, b) => {
+        const ok = saysRight === cur.isRight;
+        row.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+        b.classList.add("pick");
+        card.classList.add(ok ? "right" : "wrong");
+        answer(cur, S.quality({ correct: ok }), { given: saysRight ? "Correcta" : "Tiene un error", expected: cur.correct });
+        const [pre, post] = cur.parts || [cur.correct, ""];
+        const fix = cur.isRight ? null : h("p.jfix", { lang: "en" }, pre, h("del", cur.used), " ", h("ins", cur.answer), post);
+        out.replaceChildren(feedback(ok, {
+          why: cur.why,
+          extra: cur.isRight ? h("p.small", h("span.muted", "Era correcta: "), h("em", { lang: "en" }, cur.correct)) : [h("p.small.muted", "Así se dice bien:"), fix]
+        }), contBtn());
+      };
+      const row = h("div.jrow",
+        h("button.jbtn.ok", { type: "button", onclick: (e) => pick(true, e.currentTarget) }, "✓ Correcta"),
+        h("button.jbtn.ko", { type: "button", onclick: (e) => pick(false, e.currentTarget) }, "✗ Tiene un error"));
+      return [h("p.eyebrow", "¿Está bien dicha?"), h("p.prompt", "Léela como si la oyeras en una reunión. ¿Un nativo la diría así?"), card, row, out];
     },
 
     /* ---------------- Academia ---------------- */
@@ -564,6 +670,7 @@
         const finishAnd = (then) => { const r = A.finish(run.session, run.results) || {}; stop(); run = null; A.clearRun(); then(r); };
         return [
           h("p.eyebrow", k === "leccion" ? "Lección terminada" : k === "clase" ? "Bloque terminado" : k === "test" ? "Test terminado" : k === "mensual" ? "Revisión mensual terminada" : "Hecho"),
+          pct != null ? ringEl(pct, pct >= pass) : null,
           res.length ? stats : null,
           graded && pct != null ? h("h2", k === "test" ? (pct >= pass ? `Aprobado: ${pct} %` : `${pct} %: toca refuerzo`) : `${pct} %`) : null,
           h("p.muted.small", k === "test"

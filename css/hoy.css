@@ -110,9 +110,6 @@
 .hoy .more summary { cursor: pointer; color: var(--accent); font-size: 14px; padding: 6px 0; }
 .hoy .more .chips { margin-top: 6px; }
 
-.hoy .fade { animation: hoy-fade .2s ease-out both; }
-@keyframes hoy-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .hoy .fade { animation: none; } .hoy .bar span { transition: none; } }
 
 /* Academia: teoría, escribir, hablar 1 minuto y listening real */
 .hoy .points { padding-left: 20px; margin: 0 0 10px; }
@@ -163,3 +160,74 @@
 .hoy .fx-wrong { text-decoration: line-through; color: var(--ko); margin-bottom: 2px; }
 .hoy .fx-right { color: var(--ok); font-weight: 700; }
 .hoy .fx-us { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 12px; }
+
+/* ---- Movimiento del reproductor ----
+ * Cada paso entra desde la derecha; los botones bajan al pulsarlos; el acierto «salta»,
+ * el fallo tiembla y la corrección sube desde abajo. Una sola curva para todo. */
+.hoy { --ease: cubic-bezier(.2, .8, .2, 1); }
+.hoy .fade { animation: hoy-in .32s var(--ease) both; }
+.hoy .bar span { transition: width .6s var(--ease); }
+.hoy .primary, .hoy .secondary, .hoy .opt, .hoy .tok, .hoy .segbtn, .hoy .chipbtn, .hoy .mt, .hoy .jbtn {
+  transition: transform .14s var(--ease), border-color .14s, background-color .14s, box-shadow .14s, opacity .2s;
+}
+.hoy button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+@media (hover: hover) and (pointer: fine) {
+  .hoy .primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15, 23, 42, .14); }
+  .hoy .opt:hover:not(:disabled), .hoy .tok:hover:not(:disabled), .hoy .mt:hover:not(:disabled), .hoy .jbtn:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+}
+.hoy .opt.right, .hoy .tok.right, .hoy input.right { animation: hoy-pop .36s var(--ease); }
+.hoy .opt.wrong, .hoy .tok.picked, .hoy input.wrong, .hoy .shake { animation: hoy-shake .38s ease; }
+.hoy input[type=text].right { border-color: var(--ok); background: var(--ok-bg); }
+.hoy input[type=text].wrong { border-color: var(--ko); background: var(--ko-bg); }
+.hoy .fb { animation: hoy-rise .3s var(--ease) both; }
+.hoy .fb.ok .fbh { color: var(--ok); }
+.hoy .fb.ko .fbh { color: var(--ko); }
+/* La frase que vas construyendo: cada palabra entra como una ficha. */
+.hoy .built { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.hoy .bw { display: inline-block; padding: 4px 10px; border-radius: 10px; background: var(--accent-bg); color: var(--text); animation: hoy-drop .26s var(--ease) both; }
+.hoy .built.done .bw { background: transparent; padding: 4px 2px; }
+.hoy .built .ph { color: var(--muted); }
+@keyframes hoy-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes hoy-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes hoy-pop { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes hoy-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@keyframes hoy-drop { from { opacity: 0; transform: translateY(-8px) scale(.9); } to { opacity: 1; transform: none; } }
+
+/* ---- Ejercicio nuevo: Empareja (inglés ↔ español) ---- */
+.hoy .match { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.hoy .match > div { display: grid; gap: 8px; align-content: start; }
+.hoy .mt { background: var(--bg); border: 1px solid var(--line); text-align: left; padding: 8px 12px; font-size: 15px; line-height: 1.3; min-height: 52px; }
+.hoy .mt[lang=en] { font-weight: 600; }
+.hoy .mt[aria-pressed=true] { border-color: var(--accent); background: var(--accent-bg); box-shadow: 0 0 0 1px var(--accent) inset; }
+.hoy .mt.done { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); animation: hoy-match .55s var(--ease) forwards; }
+.hoy .mt.miss { border-color: var(--ko); background: var(--ko-bg); animation: hoy-shake .38s ease; }
+@keyframes hoy-match { 0% { transform: scale(1); } 30% { transform: scale(1.05); } 100% { transform: scale(.96); opacity: .4; } }
+.hoy .mcount { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); }
+
+/* ---- Ejercicio nuevo: ¿Está bien dicha? ---- */
+.hoy .jcard { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; margin: 10px 0 12px; font-size: 20px; line-height: 1.45; text-align: center; }
+.hoy .jcard.right { border-color: var(--ok); background: var(--ok-bg); animation: hoy-pop .36s var(--ease); }
+.hoy .jcard.wrong { border-color: var(--ko); background: var(--ko-bg); animation: hoy-shake .38s ease; }
+.hoy .jrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hoy .jbtn { background: var(--bg); border: 1px solid var(--line); font-weight: 600; }
+.hoy .jbtn.ok { color: var(--ok); } .hoy .jbtn.ko { color: var(--ko); }
+.hoy .jbtn.pick { border-width: 2px; border-color: currentColor; }
+.hoy .jfix { font-size: 17px; }
+.hoy .jfix ins { text-decoration: none; background: var(--ok-bg); color: var(--ok); font-weight: 700; border-radius: 4px; padding: 0 3px; }
+.hoy .jfix del { color: var(--ko); }
+
+/* ---- Final de la lección: anillo con el porcentaje ---- */
+.hoy .ring { display: grid; place-items: center; margin: 4px auto 14px; width: 132px; height: 132px; position: relative; }
+.hoy .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.hoy .ring circle { fill: none; stroke-width: 10; }
+.hoy .ring .trk { stroke: var(--line); }
+.hoy .ring .val { stroke: var(--ok); stroke-linecap: round; transition: stroke-dashoffset 1.1s var(--ease); }
+.hoy .ring.low .val { stroke: var(--accent); }
+.hoy .ring b { position: absolute; font-size: 30px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hoy .fade, .hoy .fb, .hoy .bw, .hoy .opt, .hoy .tok, .hoy input, .hoy .mt, .hoy .jcard, .hoy .shake { animation: none !important; }
+  .hoy .mt.done { opacity: .55; }
+  .hoy .bar span, .hoy .ring .val, .hoy button { transition: none; }
+  .hoy button:active:not(:disabled) { transform: none; }
+}

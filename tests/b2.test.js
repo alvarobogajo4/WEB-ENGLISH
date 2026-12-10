@@ -104,3 +104,39 @@ test("Estado: las lecciones y las unidades B2 se guardan, se validan y se fusion
   const old = C.State.normalizeAcademia({ done: { "u01.A.1": "2026-11-01" } });
   assert.deepEqual(old.lessons, {}); assert.equal(old.done["u01.A.1"], "2026-11-01");
 });
+
+test("¿Está bien dicha?: frase completa con la respuesta o con una opción incorrecta del mismo ejercicio", () => {
+  const it = D.BLOCKS.grammar.find((x) => x.id === "G-173");
+  const yes = B2.judgeStep(it, () => 0.1), no = B2.judgeStep(it, () => 0.9);
+  assert.equal(yes.type, "judge"); assert.equal(yes.srs, "G-173"); assert.equal(yes.pool, "grammar");
+  assert.ok(yes.isRight); assert.equal(yes.shown, yes.correct); assert.ok(!yes.shown.includes("___"));
+  assert.ok(!no.isRight); assert.notEqual(no.shown, no.correct);
+  assert.ok(it.options.includes(no.used) && no.used !== it.answer);
+  assert.equal(no.parts.join(it.answer), no.correct);
+  // Cada lección de gramática lleva al menos uno, en el bloque de práctica.
+  for (const l of B2.unitById("b01").lessons.filter((x) => x.type === "gram")) {
+    const s = B2.buildLesson(ctx(), "b01", l.key);
+    const j = s.steps.filter((x) => x.type === "judge");
+    assert.ok(j.length >= 1, l.key); assert.ok(j.every((x) => x.block === "learn"), l.key);
+    const ids = s.steps.filter((x) => x.block === "learn" && x.srs).map((x) => x.srs);
+    assert.equal(new Set(ids).size, ids.length, `${l.key}: ejercicio repetido en la práctica`);
+  }
+});
+
+test("Empareja: las palabras de cada lección de vocabulario con su equivalente corto (term y gloss)", () => {
+  for (const l of B2.unitById("b01").lessons.filter((x) => x.type === "voc")) {
+    for (const id of l.ids) {
+      const it = D.BLOCKS.everydayVocab.find((x) => x.id === id);
+      assert.ok(it.term && it.gloss, `${id} sin term o gloss`);
+      assert.ok(it.gloss.length <= 26, `${id}: gloss demasiado largo para una pareja`);
+    }
+    const s = B2.buildLesson(ctx(), "b01", l.key);
+    const m = s.steps.find((x) => x.type === "match");
+    assert.ok(m && m.block === "final", l.key);
+    assert.equal(m.pairs.length, l.ids.length);
+    assert.ok(m.pairs.every((p) => p.pool === "everydayVocab"));
+    assert.deepEqual([...m.en].sort(), m.pairs.map((_, i) => i));
+    assert.deepEqual([...m.es].sort(), m.pairs.map((_, i) => i));
+    assert.equal(new Set(m.pairs.map((p) => p.es)).size, m.pairs.length, "dos significados iguales");
+  }
+});

@@ -116,6 +116,25 @@
   const session = (kind, unit, key, ctx, blocks, steps, extra = {}) =>
     ({ kind, unit: unit.id, key, date: ctx.today, blocks, steps: [...steps, { block: "close", type: "close", srs: null }], learnIds: [], ...extra });
 
+  /* ¿Está bien dicha? Una frase de gramática completa, con la respuesta correcta o con una
+   * de sus opciones incorrectas (las mismas del ejercicio de elegir, así que el error es
+   * el que ya está comprobado). Mitad y mitad, al azar. */
+  function judgeStep(it, rnd) {
+    const wrongs = (it.options || []).filter((o) => o !== it.answer);
+    const right = !wrongs.length || rnd() < 0.5;
+    const used = right ? it.answer : wrongs[Math.floor(rnd() * wrongs.length)];
+    const fill = (w) => it.sentence.replace("___", w);
+    return { type: "judge", srs: it.id, pool: "grammar", shown: fill(used), correct: fill(it.answer), isRight: right,
+      used, answer: it.answer, parts: it.sentence.split("___"), why: it.rule || "", ref: it.ref || null };
+  }
+  /* Empareja: las palabras de la lección con su equivalente corto en español (campo gloss). */
+  function matchStep(mat, rnd, S30) {
+    const pairs = mat.filter((x) => x.it.term && x.it.gloss).map((x) => ({ id: x.it.id, pool: x.pool, en: x.it.term, es: x.it.gloss }));
+    if (pairs.length < 3) return null;
+    const en = S30.shuffle(pairs.map((_, i) => i), rnd), es = S30.shuffle(pairs.map((_, i) => i), rnd);
+    return { type: "match", srs: null, pairs, en, es };
+  }
+
   function buildGram(ctx, unit, l) {
     const { ex, used, steps } = prep(ctx);
     const mat = lessonMaterial(ctx.D, unit, l);
@@ -126,6 +145,7 @@
     const F = (ctx.D.FICHAS || {})[l.ficha];
     if (F) steps.push({ block: "learn", type: "ficha", srs: null, ...F, lesson: l.title, unitN: unit.n });
     ACAD.pick(ctx, gr, 4, used).forEach((x) => add("learn", x, "guided"));
+    ACAD.pick(ctx, gr, 2, used).forEach((x) => { used.add(x.it.id); steps.push({ block: "learn", ...judgeStep(x.it, ctx.rnd) }); });
     ACAD.pick(ctx, mat.filter((x) => x.pool === "errorSpot"), 2, used).forEach((x) => add("learn", x));
     ACAD.pick(ctx, mat.filter((x) => x.pool === "wordOrder"), 2, used).forEach((x) => add("learn", x));
     ACAD.pick(ctx, gr, 2, used).forEach((x) => add("learn", x, "practice"));
@@ -142,11 +162,13 @@
     const { ex, steps } = prep(ctx);
     const mat = lessonMaterial(ctx.D, unit, l);
     for (const x of mat) { steps.push({ block: "learn", ...ctx.S30.Ex.card(x.pool, x.it, ctx.D) }); steps.push({ block: "learn", ...ex(x.pool, x.it, "guided") }); }
+    const m = matchStep(mat, ctx.rnd, ctx.S30);
+    if (m) steps.push({ block: "final", ...m });
     for (const x of ctx.S30.shuffle(mat, ctx.rnd)) steps.push({ block: "final", ...ctx.S30.Ex.gapType(x.pool, x.it, ctx.rnd) });
     const label = `Unidad ${unit.n} · ${l.title}`;
     return session("leccion", unit, lessonKey(unit.id, l.key), ctx, [
       { key: "learn", n: 1, minutes: 7, title: "Palabras para entender", subtitle: `${mat.length} palabras de reunión: qué significan, un ejemplo y una pregunta para fijarlas.`, label: `${label} · 1 de 2` },
-      { key: "final", n: 2, minutes: 4, title: "Escríbelas tú", subtitle: "Las mismas palabras, ahora sin opciones (con pista si la necesitas).", label: `${label} · 2 de 2` },
+      { key: "final", n: 2, minutes: 5, title: "Empareja y escríbelas tú", subtitle: "Primero une cada palabra con su significado; después, las mismas palabras sin opciones (con pista si la necesitas).", label: `${label} · 2 de 2` },
       close(3)], steps, { lesson: l.key, learnIds: mat.map((x) => x.it.id) });
   }
 
@@ -312,7 +334,7 @@
     return { ac: out, score: ACAD.score(results) };
   }
 
-  const B2 = { TYPES, UNITS, unitById, isB2, lessonOf, lessonKey, lessonMaterial, material, buildLesson, buildTest, buildRefuerzo, buildMonthly, buildReengage, build, unitProgress, lastActivity, next, finish };
+  const B2 = { TYPES, UNITS, unitById, isB2, lessonOf, lessonKey, lessonMaterial, material, judgeStep, matchStep, buildLesson, buildTest, buildRefuerzo, buildMonthly, buildReengage, build, unitProgress, lastActivity, next, finish };
   if (typeof module !== "undefined" && module.exports) module.exports = B2;
   else root.E20_B2 = B2;
 })(typeof window !== "undefined" ? window : globalThis);

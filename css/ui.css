@@ -52,8 +52,8 @@ img,video{max-width:100%;height:auto}
   --ui-accent: #2b4acb; --ui-accent-bg: #e8edff; --ui-on-accent: #ffffff;
   --ui-ok: #14744a; --ui-ok-bg: #e2f5ea; --ui-ko: #c0392b; --ui-ko-bg: #fdeceb;
   --ui-gram: #2b6fd6; --ui-gram-bg: #e6f0ff; --ui-voc: #0f8a7e; --ui-voc-bg: #def5f1;
-  --ui-uoe: #7a4fd0; --ui-uoe-bg: #efe8fd; --ui-lis: #b35f00; --ui-lis-bg: #fff1dc;
-  --ui-spk: #c8434f; --ui-spk-bg: #fde8ea; --ui-hero: linear-gradient(135deg, #2b4acb, #4a2fbd);
+  --ui-uoe: #5b7b0e; --ui-uoe-bg: #eef5dc; --ui-lis: #b35f00; --ui-lis-bg: #fff1dc;
+  --ui-spk: #c8434f; --ui-spk-bg: #fde8ea; --ui-hero: linear-gradient(135deg, #2b4acb, #0f5fb8);
   --ui-radius: 16px; --ui-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 6px 20px rgba(16, 24, 40, .06);
   color-scheme: light;
 }
@@ -61,11 +61,11 @@ img,video{max-width:100%;height:auto}
   :root:not([data-theme="light"]) {
     --ui-bg: #0b0f19; --ui-surface: #141a28; --ui-surface-2: #1b2232; --ui-line: #262f42;
     --ui-text: #eef1f7; --ui-text-2: #b3bccc; --ui-text-3: #8f99ab;
-    --ui-accent: #7d95ff; --ui-accent-bg: #1c2550; --ui-on-accent: #0b0f19;
+    --ui-accent: #7aa7ff; --ui-accent-bg: #13284d; --ui-on-accent: #0b0f19;
     --ui-ok: #4fd08f; --ui-ok-bg: #12301f; --ui-ko: #ff7b6e; --ui-ko-bg: #3a1714;
     --ui-gram: #6ea4ff; --ui-gram-bg: #16264a; --ui-voc: #3cc7b6; --ui-voc-bg: #10302c;
-    --ui-uoe: #b392ff; --ui-uoe-bg: #271c45; --ui-lis: #ffb24d; --ui-lis-bg: #3a2810;
-    --ui-spk: #ff8590; --ui-spk-bg: #3d1a1e; --ui-hero: linear-gradient(135deg, #2a3f9e, #3d2a8f);
+    --ui-uoe: #a3c94a; --ui-uoe-bg: #1f2a0c; --ui-lis: #ffb24d; --ui-lis-bg: #3a2810;
+    --ui-spk: #ff8590; --ui-spk-bg: #3d1a1e; --ui-hero: linear-gradient(135deg, #2a3f9e, #123a7a);
     --ui-shadow: none;
     color-scheme: dark;
   }
@@ -73,11 +73,11 @@ img,video{max-width:100%;height:auto}
 :root[data-theme="dark"] {
   --ui-bg: #0b0f19; --ui-surface: #141a28; --ui-surface-2: #1b2232; --ui-line: #262f42;
   --ui-text: #eef1f7; --ui-text-2: #b3bccc; --ui-text-3: #8f99ab;
-  --ui-accent: #7d95ff; --ui-accent-bg: #1c2550; --ui-on-accent: #0b0f19;
+  --ui-accent: #7aa7ff; --ui-accent-bg: #13284d; --ui-on-accent: #0b0f19;
   --ui-ok: #4fd08f; --ui-ok-bg: #12301f; --ui-ko: #ff7b6e; --ui-ko-bg: #3a1714;
   --ui-gram: #6ea4ff; --ui-gram-bg: #16264a; --ui-voc: #3cc7b6; --ui-voc-bg: #10302c;
-  --ui-uoe: #b392ff; --ui-uoe-bg: #271c45; --ui-lis: #ffb24d; --ui-lis-bg: #3a2810;
-  --ui-spk: #ff8590; --ui-spk-bg: #3d1a1e; --ui-hero: linear-gradient(135deg, #2a3f9e, #3d2a8f);
+  --ui-uoe: #a3c94a; --ui-uoe-bg: #1f2a0c; --ui-lis: #ffb24d; --ui-lis-bg: #3a2810;
+  --ui-spk: #ff8590; --ui-spk-bg: #3d1a1e; --ui-hero: linear-gradient(135deg, #2a3f9e, #123a7a);
   --ui-shadow: none;
   color-scheme: dark;
 }
@@ -355,3 +355,30 @@ a.ui-accent { text-decoration: underline; text-underline-offset: 2px; }
 .ui-tag.t-gram { background: var(--ui-gram-bg); color: var(--ui-gram); } .ui-tag.t-voc { background: var(--ui-voc-bg); color: var(--ui-voc); }
 .ui-tag.t-uoe { background: var(--ui-uoe-bg); color: var(--ui-uoe); } .ui-tag.t-listen { background: var(--ui-lis-bg); color: var(--ui-lis); }
 .ui-tag.t-frases, .ui-tag.t-usalo { background: var(--ui-spk-bg); color: var(--ui-spk); }
+
+/* ---- Movimiento: responde al dedo y al ratón, entra una vez al cargar ----
+ * Curva única para todo (sale rápido y frena suave). Con «reducir movimiento»
+ * del sistema, todo queda quieto y visible. */
+:root { --ui-ease: cubic-bezier(.2, .8, .2, 1); }
+.ui-node .ui-pdot, .ui-node .ui-lbl, .ui-go { transition: transform .18s var(--ui-ease), box-shadow .18s var(--ui-ease); }
+.ui-node:active .ui-pdot { transform: translateY(3px); border-bottom-width: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .ui-node:hover .ui-pdot { transform: translateY(-2px); }
+  .ui-node.is-cur:hover .ui-lbl { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(15, 23, 42, .12); }
+  .ui-node:hover .ui-go { transform: translateY(-1px); }
+}
+.ui-hero { animation: ui-enter .45s var(--ui-ease) both; }
+.ui-hero .ui-prog i { transform-origin: left center; animation: ui-grow .9s .15s var(--ui-ease) both; }
+.ui-path .ui-node { animation: ui-enter .4s var(--ui-ease) both; }
+.ui-path .ui-node:nth-child(2) { animation-delay: .04s; } .ui-path .ui-node:nth-child(3) { animation-delay: .08s; }
+.ui-path .ui-node:nth-child(4) { animation-delay: .12s; } .ui-path .ui-node:nth-child(5) { animation-delay: .16s; }
+.ui-path .ui-node:nth-child(n+6) { animation-delay: .2s; }
+/* La lección que toca late tres veces para que se vea dónde seguir, y se queda quieta. */
+.ui-node.is-cur .ui-pdot { animation: ui-beat 1.8s .6s var(--ui-ease) 3; }
+@keyframes ui-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ui-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ui-beat { 0%, 100% { box-shadow: 0 0 0 6px var(--ui-accent-bg); } 50% { box-shadow: 0 0 0 12px var(--ui-accent-bg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-hero, .ui-hero .ui-prog i, .ui-path .ui-node, .ui-node.is-cur .ui-pdot { animation: none; }
+  .ui-node .ui-pdot, .ui-node .ui-lbl, .ui-go { transition: none; }
+}
